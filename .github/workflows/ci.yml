@@ -30,22 +30,12 @@ jobs:
         with:
           node-version: '22'
       - name: Install dependencies
-        run: |
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            pnpm install --no-frozen-lockfile
-          fi
+        run: pnpm install --frozen-lockfile
       - uses: actions/upload-artifact@v4
         with:
           name: dependency-lockfile
           path: pnpm-lock.yaml
           if-no-files-found: error
-      - name: Bootstrap lockfile transfer
-        if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
-        run: |
-          sha256sum pnpm-lock.yaml
-          base64 -w 120 pnpm-lock.yaml | sed 's/^/LIFEOS_LOCK:/'
       - run: pnpm typecheck
       - run: pnpm build
       - name: Local application smoke test

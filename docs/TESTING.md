@@ -9,4 +9,4 @@ Foundation CI 使用标准 Ubuntu runner，core job 包含模块状态、持久�
 - [第二次 PR CI](https://github.com/itangqiao/LifeOS/actions/runs/48557270978)：核心测试、依赖安装、类型检查、Next.js 生产构建通过，服务已启动；POST 返回 403，推断 Next.js 内部 URL 规范化与 Origin 不一致。
 - 本轮修复改为校验实际 Host 与严格 HTTP loopback Origin，补充三个单元测试和跨来源拒绝 smoke test；[修复提交 CI](https://github.com/itangqiao/LifeOS/actions/runs/48557717334) 的 core 与 application 均通过，包括合法及跨来源写入 smoke。PR #1 提前合并旧提交，另开修复分支将已验证的树同步到 main。该防护不替代认证，禁止公网部署。
 
-锁文件上传前移到安装步骤之后，便于独立核查。后续提交 lockfile 并强制 frozen 安装。浏览器及真实插件生命周期验收仍待完成。
+PR #2 的 CI 48558193101 已全部通过。锁文件从成功运行导入，移除临时日志传输步骤，CI 强制 frozen 安装；提交后的新 CI 待确认。浏览器及真实插件生命周期验收仍待完成。
