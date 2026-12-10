@@ -8,6 +8,8 @@ const {chromium}=require('playwright');
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
+ let blockedRequests=0;
+ page.on('request',r=>{if(r.url().endsWith('/blocked-plugin-resource.png'))blockedRequests++;});
  await page.goto('http://127.0.0.1:3000/plugins');
  await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
  async function install(){
@@ -28,8 +30,17 @@ try{
  assert.match(await source.innerText(),/<script>document.body.setAttribute/);
  assert.equal(await page.locator('body').getAttribute('data-executed'),null);
  assert.equal(await source.locator('script').count(),0);
+ await page.getByRole('button',{name:'独立页面',exact:true}).click();
+ const iframe=page.locator('iframe[title="插件独立页面"]');
+ await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');
+ assert.equal(await iframe.getAttribute('src'),'http://127.0.0.1:3001/view/ci.web');
+ const frame=page.frameLocator('iframe[title="插件独立页面"]');
+ await frame.getByRole('heading',{name:'LifeOS 插件示例'}).waitFor();
+ assert.equal(await frame.locator('body').getAttribute('data-executed'),null);
+ assert.equal(blockedRequests,0);
+ assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,200);
  await row.getByRole('button',{name:'停用',exact:true}).click();
- await row.getByText('已停用',{exact:true}).waitFor();await source.waitFor({state:'detached'});
+ await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
  await row.getByRole('button',{name:'卸载',exact:true}).click();
  await page.getByRole('button',{name:'下一步',exact:true}).click();
  assert.equal(await page.getByRole('radio',{name:'保留业务数据（默认）'}).isChecked(),true);
@@ -49,5 +60,6 @@ try{
  await confirmation.fill('ci.web');await purge.click();
  await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
  await assert.rejects(access(note),e=>e.code==='ENOENT');
- console.log('Chromium plugin interaction, retention, reinstall and purge smoke passed');
+ assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
+ console.log('Chromium plugin interaction, isolated static page, retention, reinstall and purge smoke passed');
 }finally{await browser.close();}
