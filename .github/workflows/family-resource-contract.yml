@@ -18,4 +18,4 @@ jobs:
         with:
           node-version: '22'
       - name: Deterministic resource and host contract tests
-        run: node --experimental-strip-types --test tests/family-graph-resource.test.ts tests/family-graph-resource-host-contract.test.ts
+        run: node --experimental-strip-types --test tests/family-graph-resource.test.ts tests/family-graph-resource-host-contract.test.ts tests/family-graph-resource-postgres-plan.test.ts
