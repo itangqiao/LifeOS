@@ -59,3 +59,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 恢复清理终结（第二十三轮，待 CI）
 原 recover CLI 返回 observation=removed/absent。持有收据锁、核对 daemon 与容器名称/标签/完整 ID，实际 rm 成功并检查残留后，记录 cleaned 及 cleanupEvidence（execution/recovery、容器 ID、观察时间、前一状态）。若仅观察到缺失，pending/uncertain 保持 uncertain；已 cleaned 记录重复检查保持终结及首次证据。原执行者的已确认创建与常规清理规则保留；丢失创建回复后若实际找到并移除也可终结。清理状态与执行成功及退出码独立，未知退出码留空。运行记录页面仅显示恢复清理标识，不暴露容器 ID。崩溃仍须明确确认所有执行进程退出后备份并人工核查遗留锁；不得伪造记录。managed 安装/运行/卸载对未决记录的阻断保持，仅经过验证的 cleaned 可以解除。已恢复但从未找到容器的记录仍待进一步终结设计。
+
+## 统一插件目录（第二十四轮，待 CI）
+GET /api/plugin-catalog 与「统一目录」Tab 展示实际安装的静态插件和 managed 工具，按来源/名称/ID 查询，查看父子、依赖、反向依赖及停用/卸载结构影响。完整图使用 SDK 校验重复 ID、缺失关系、版本及循环，最多 200 项，超限或损坏明确报错。静态 status 获取既有锁并可正常恢复事务；managed/approval 快照不取得写锁。跨注册表非事务一致，查询失败标注旧快照。实际启停卸载继续走既有入口与权限/资源/收据验证，目录预览不是执行计划令牌。见 ADR 0004。
