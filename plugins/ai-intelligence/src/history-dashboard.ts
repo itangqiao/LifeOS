@@ -43,6 +43,6 @@ export function renderHistoryDashboard(view:HistoryDashboard){
  (review.length?'<details><summary>查看候选与确认状态</summary><ul>'+review.map(r=>'<li><strong>'+esc(r.candidate.event.source)+' · '+esc(r.candidate.event.title)+'</strong><p>'+ (r.state==='reviewed'?'已人工确认':'待人工确认')+' · 观测时间 '+esc(r.candidate.observedAt)+'</p><small>候选 ID：'+esc(r.candidate.id)+'</small></li>').join('')+'</ul></details>':'<p class="muted">本归档日无可列出的候选。</p>')+
  (view.latest.truncated?'<p class="muted">候选索引存在截断或不可靠观测，显示范围有限。</p>':''):'';
  return '<section aria-label="历史档案与待确认情报" class="history-dashboard"><h2>历史档案与待确认情报</h2><p class="muted">本地已保存档案 · '+view.totalDays+' 个观测日 · 最多展示最近 30 日。独立于本页产品采集时间；请求次数包含历史兼容来源。人工确认不代表通知投递。</p>'+latest+
- (rows?'<details><summary>查看历史日期索引</summary><div class="history-table"><table><thead><tr><th>观测日期</th><th>产品采集</th><th>会员采集</th><th>成功</th><th>失败</th><th>未采集</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>':'<p class="muted">暂无归档观测。</p>')+
+ (rows?'<details><summary>查看历史日期索引</summary><div class="history-table" tabindex="0" aria-label="历史日期表"><table><thead><tr><th>观测日期</th><th>产品采集</th><th>会员采集</th><th>成功</th><th>失败</th><th>未采集</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>':'<p class="muted">暂无归档观测。</p>')+
  '<p class="muted">使用 daily-cli report 回看指定日，history-review-cli list / ack 显式确认候选。本静态页面只读，确认后重新刷新报告。</p></section>';
 }
