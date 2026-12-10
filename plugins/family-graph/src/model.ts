@@ -84,6 +84,20 @@ export function parseFamily(value: unknown): Family {
 }
 type Step = {to:string; word:string; known:boolean; edge:'up'|'down'|'spouse';parentType?:ParentType};
 export type Relation = {person:Person; path:string[]; titles:string[]; status:'self'|'resolved'|'uncertain'|'disconnected'};
+/** Cache only within a single trusted generation/query. Bound cache size and
+ * retain independent returned arrays; no personal data is written to disk. */
+export function memoizeCalculator(calculate:Calculator):Calculator {
+  const cache=new Map<string,string[]>();
+  return options=>{
+    const k=JSON.stringify([options.sex,options.type,options.text]);
+    const existing=cache.get(k);
+    if(existing) return [...existing];
+    const result=calculate(options);
+    if(!Array.isArray(result)||result.length>100||result.some(t=>typeof t!=='string'||t.length>100)) throw Error('invalid calculator result');
+    if(cache.size<4096) cache.set(k,[...result]);
+    return [...result];
+  };
+}
 export function derive(family: Family, calculate: Calculator, target?:string): Relation[] {
   const persons = new Map(family.people.map(p=>[p.id,p]));
   const adjacency = new Map(family.people.map(p=>[p.id,[] as Step[]]));
@@ -168,7 +182,11 @@ export function derive(family: Family, calculate: Calculator, target?:string): R
         if(!Array.isArray(result)||result.length>100||result.some(t=>typeof t!=='string'||t.length>100)) throw Error('invalid calculator result');
         const titles=result.filter(t=>t && t!=='自己' && t!=='本人');
         if(!titles.length) uncertain=true;
-        for(const title of titles) all.add(title);
+        for(const title of titles) {
+          if(all.has(title)) continue;
+          if(all.size>=100){uncertain=true;break;}
+          all.add(title);
+        }
       }
     }
     if(focusSex==='unknown' && all.size!==1) uncertain=true;

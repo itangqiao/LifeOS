@@ -31,6 +31,10 @@ try {
     await page.getByText('示例父亲 · 成员资料',{exact:true}).click();
     await page.getByText('成员 ID：father',{exact:false}).waitFor();
     assert.equal(await page.locator('#panel-map').isVisible(),false);
+    await page.locator('#tab-members').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.locator('#tab-query').isChecked(),true);
+    await page.locator('label[for="tab-members"]').click();
     await page.getByText('示例外祖父 · 2 位已记录生亲子女 · 年份可排序',{exact:true}).click();
     await page.getByRole('cell',{name:'1 / 2',exact:true}).waitFor();
     await page.locator('label[for="tab-query"]').click();

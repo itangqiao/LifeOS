@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { derive, changeFocus } from './src/model.ts';
+import { derive, changeFocus, memoizeCalculator } from './src/model.ts';
 import { familyDot, buildFamilyPackage } from './src/report.ts';
 
 import { decodeFamily } from './src/archive.ts';
@@ -11,8 +11,9 @@ async function main() {
   if(!input||!output||(extra.length!==0&&(extra.length!==2||extra[0]!=='--focus'))||!output.endsWith('.lifeos-plugin')) throw Error('Usage: node --experimental-strip-types plugins/family-graph/generate.mjs <private.json> <output.lifeos-plugin> [--focus ID]');
   const original=decodeFamily(await readPrivate(input));
   const family=extra.length?changeFocus(original,extra[1]):original;
-  const calculate=createRequire(import.meta.url)('relationship.js');
-  if(typeof calculate!=='function') throw Error('relationship.js unavailable');
+  const engine=createRequire(import.meta.url)('relationship.js');
+  if(typeof engine!=='function') throw Error('relationship.js unavailable');
+  const calculate=memoizeCalculator(engine);
   const relations=derive(family,calculate);
   const reverse=new Map();
   for(const person of family.people) if(person.id!==family.focus) reverse.set(person.id,derive(changeFocus(original,person.id),calculate,family.focus)[0]);
