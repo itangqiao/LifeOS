@@ -53,3 +53,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 受控 managed 离线工具（第二十一轮，待 CI）
 本机操作者预先可信准备 digest 镜像与 manifest/approval JSON（ID 以 managed. 开头，kind=tool，无 parent、dependencies、UI、Kernel capability 或业务资源）。先按实验 CLI approve，再 `pnpm plugin:managed install <manifest.json> <approval.json> --confirm-local-install`。`pnpm plugin:managed list` 获取 stateVersion；`pnpm plugin:managed enable <id> <token>`；`pnpm plugin:managed run <id> --confirm-local-run`；使用当前 token `disable <id> <token>`，按原审批 CLI revoke，再 `pnpm plugin:managed uninstall <id> <token> --confirm-local-uninstall`。安装默认停用，执行独立校验原审批 ID 和 Linux daemon 最小基线；审批变更需重装。活动运行持有 managed 锁，停止仍用实验 stop CLI；崩溃需确认所有执行进程停止并人工核实遗留锁。卸载要求无未决收据；uncertain 目前仍需后续安全终结协议。仅删除登记，保留操作者预拉取的共享镜像及审计记录，无业务数据。独立目录 LIFEOS_MANAGED_HOME（默认 .lifeos/managed-tools），不接入静态包管理、依赖图或 Web。旧实验入口拒绝 managed.*，新静态安装保留该前缀；已有同名静态收据需人工核查。仅可信本机使用。
+
+## 动态工具只读管理（第二十二轮，待 CI）
+插件管理「动态工具」Tab 显示注册记录、名称/ID、版本、启用设置、当前审批 ID 匹配情况、查询时间与锁提示。支持搜索/刷新；不取得 managed 写锁、不调用 Docker、不公开镜像或状态 token，最多返回 100 条。跨注册表和审批快照非事务一致，实际执行仍核查完整条件。安装检查已有静态同名插件；当前仍通过 CLI 修改。未决 uncertain 收据终结尚未实现，维持阻断；仅发现不存在不能证明迟到创建已终结。

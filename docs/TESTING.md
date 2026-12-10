@@ -46,3 +46,5 @@ PR #12 CI 48574714895 全部成功，日志确认 OCI in-container policy isolat
 PR #13 最终 CI 48575692013 全部成功（102 项核心及 application/oci-experiment）。第二十轮新增 4 项 stop 所有权/状态/并发清理测试、1 项锁内指定收据读取测试（共 107 项）。OCI CI 使用官方 memcached:alpine 当前 digest，经实际运行入口验证活动容器停止与 writer 清理；另杀死真实执行进程组并验证容器仍运行、遗留锁、显式恢复及残留清理。仅隔离 fixture 确认 writer 死亡后人工解除双锁。新 CI 待确认；不代表生产 daemon 安全或持续服务支持。
 
 PR #14 最终 CI 48576887626 全部成功，日志明确 OCI active stop and writer cleanup passed 与 OCI actual execution interruption and running orphan recovery passed。第二十一轮新增 7 项核心测试（共 114 项），覆盖 daemon baseline、安装准入、默认停用、审批变更、卸载条件、未决收据及不支持配置；真实 OCI CI 扩展 managed hello-world 完整生命周期及残留检查。新 CI 待确认。
+
+PR #15 首次 CI 48578036455 核心 114 项通过，OCI managed smoke daemon baseline 失败。依据 Docker API/Moby 定义修正 CpuCfsQuota 字段，仍要求所有资源条件。新增 2 项测试（共 116 项）：只读摘要字段/审批状态与静态同名冲突拒绝；Chromium 增加动态工具 Tab 查询搜索。新 CI 待确认。

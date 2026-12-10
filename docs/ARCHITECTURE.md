@@ -48,3 +48,5 @@ src/supervisor/filesystem.ts 消费 SDK 的已验证包，在独立用户私有�
 第二十轮：本机显式停止通道只读 pending 运行收据并检查 daemon/容器所有权，允许与执行锁并行；仅向已经观察为 running 的容器发送 stop。执行进程仍独占最终收据及清理。停止返回观察值而非事务性的取消许可；不存在/未启动的容器可能稍后启动，迟到创建仍需人工核查。无 Web 控制或自动重启。
 
 第二十一轮引入独立 ManagedTools 注册表，复用 RuntimeApprovals、RunReceipts 和受控 adapter。锁顺序为 managed → approval → receipts；安装/启用/执行与卸载检查均默认拒绝未满足门槛的请求。daemon 基线为 Linux cgroup v2、资源控制和默认 seccomp；仅初步检查，不替代完整隔离验收。共享镜像由操作者准备，卸载当前只删除注册记录，不删除共享镜像和审计。静态/动态统一依赖、程序归属与资源事务尚待实现。
+
+第二十二轮：managed 注册表提供锁外只读摘要，单独 GET API 与统一插件管理动态工具 Tab；与当前审批快照比较 ID，仅展示匹配/撤销/缺失/变化，不宣称实际运行资格。安装前检查静态目录同名冲突。daemon API 字段改为 CpuCfsQuota（Docker API 定义），保留其他准入条件。
