@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-07c/d：受信 PostgreSQL 事务连接与保留迁移原型
+- 基线 #35 04d786e；Foundation 48608706365 四 job 均成功（含 live probe），PostgreSQL 48608711735 成功。main f6c61fe。本轮提交期间集成窗口已合并 #35，main 196c22a；六个目标文件经逐项核对无冲突，独立分支 feat/kernel-database-migrations 从新主线提交增量。
+- database-transaction.ts 定义可信 kernel 注入的单连接 session 工厂；BEGIN 后限制 search_path/超时，核对 DB name/OID、system_identifier 与 session/current admin，使用资源身份导出的 signed bigint pg_try_advisory_xact_lock；争用 fail-fast、失败 rollback、连接关闭，COMMIT 异常须重新核查结果。仅合作写者；pg_control_system 权限与数据库基线需管理员准备。
+- database-migrations.ts 内部受限 additive 原型（create-table/add-column、integer/text/boolean），连续版本、固定 SQL 摘要、事务内归属复核，独立管理员迁移账本拒绝插件访问；initialize 只允许空 schema，resume 必须验证账本与完整历史，拒绝降级、历史篡改及既有对象认领；失败 DDL 与账本原子 rollback。无 purge、任意 SQL、生产入口或真实插件生命周期接入，Drizzle 正式迁移仍待协调。
+- 专项 workflow 保留原无网络容器；另建隔离 Runner 上仅 loopback 随机端口 PostgreSQL fixture，临时安装固定 pg@8.16.3（不改应用依赖或 lockfile），验证真实 pinned session、资源竞争、错误 DB OID、保留重装式 resume、增量迁移、重复运行、历史不匹配、DDL rollback、账本权限漂移与原始数据保留。两项核心测试。最新 CI 待核实。
+- 下轮：真实生产配置、可信迁移来源与 Drizzle 适配设计、持久授权/生命周期绑定。此轮未读取或操作用户数据库，现有静态与 managed profile 仍拒绝 database；不把测试适配器作为正式连接池。
+
 ## D-05e / D-07b：事务物理根绑定与数据库归属复核
 - 基线 #35 8131af6；Foundation 48607930444 确定性三 job 成功，外部 probe 失败；PostgreSQL 48607928512 成功。main 46832a7。按集成 I-13 安全审查 7594918887 调整两任务优先级，先修复恢复根漂移，数据库迁移生命周期顺延。
 - 卸载日志 schema 2 包含四根绑定 SHA256（配置规范路径、真实路径、设备号、inode、角色顺序）；预览 token 同时绑定根身份；start/恢复及每步前后验证，恢复不得创建缺失 peer 根；拒绝重叠、别名、路径替换、遗留 schema 1 执行（仍可观察）；旧记录需人工核查。内部步骤拒绝无绑定日志。合作 owner-controlled 存储边界，不承诺对抗恶意宿主并发替换或跨设备备份迁移。
