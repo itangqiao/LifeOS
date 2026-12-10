@@ -82,3 +82,14 @@ test('journal must be persisted before create and retain uncertain lost replies'
  const f=fake();await assert.rejects(executeOffline(manifest,approval,f.command,15000,{begin:async()=>{throw Error('receipt write failed');},finish:async()=>{}}),/receipt write failed/);
  assert.equal(f.calls.some(x=>x[0]==='create'),false);
 });
+
+test('journal records execution approval and only verified exit status',async()=>{
+ const approvalId='12345678-1234-4234-8234-123456789abc';
+ for(const unknownExit of [false,true]){
+  const f=fake({unknownExit});let recordedId:string|undefined,recordedExit:number|undefined;
+  const journal={begin:async(r:Parameters<NonNullable<Parameters<typeof executeOffline>[4]>['begin']>[0])=>{recordedId=r.approvalId;},finish:async(_id:string,_state:string,exitCode?:number)=>{recordedExit=exitCode;}};
+  const run=executeOffline(manifest,approval,f.command,15000,journal,approvalId);
+  if(unknownExit)await assert.rejects(run,/exit status unconfirmed/);else await run;
+  assert.equal(recordedId,approvalId);assert.equal(recordedExit,unknownExit?undefined:0);
+ }
+});
