@@ -1,0 +1,47 @@
+name: Kernel live intelligence task
+on:
+  push:
+    branches: ['feat/kernel-intelligence-task']
+    paths:
+      - 'src/supervisor/kernel-intelligence-task.ts'
+      - 'scripts/kernel-task.ts'
+      - '.github/workflows/kernel-live-intelligence-task.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/supervisor/kernel-intelligence-task.ts'
+      - 'scripts/kernel-task.ts'
+      - 'plugins/ai-intelligence/**'
+      - '.github/workflows/kernel-live-intelligence-task.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-task:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real official-source task in isolated plugin store
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp=$(mktemp -d)
+          trap 'rm -rf "$temp"' EXIT
+          export LIFEOS_PLUGIN_HOME="$temp/plugins" LIFEOS_MANAGED_HOME="$temp/managed" LIFEOS_RUNTIME_HOME="$temp/runtime" LIFEOS_APPROVAL_HOME="$temp/approvals"
+          node --experimental-strip-types scripts/ai-intelligence-fixture.ts "$temp/initial.lifeos-plugin"
+          node --experimental-strip-types scripts/plugin-supervisor.ts install "$temp/initial.lifeos-plugin"
+          node --experimental-strip-types scripts/plugin-supervisor.ts status > "$temp/status.json"
+          token=$(node -p "require('$temp/status.json').token")
+          node --experimental-strip-types scripts/plugin-supervisor.ts enable ai.intelligence "$token"
+          node --experimental-strip-types scripts/kernel-task.ts preview ai.intelligence.refresh > "$temp/plan.json"
+          token=$(node -p "require('$temp/plan.json').token")
+          sha=$(node -p "require('$temp/plan.json').sha256")
+          node --experimental-strip-types scripts/kernel-task.ts run ai.intelligence.refresh "$token" "$sha" --confirm-local-task > "$temp/result.json"
+          node --experimental-strip-types scripts/kernel-task.ts list > "$temp/history.json"
+          node --experimental-strip-types scripts/kernel-task.ts preview ai.intelligence.refresh > "$temp/after.json"
+          node -e 'const [r,h,p]=process.argv.slice(1).map(x=>require(x));if(r.state!=="succeeded"||h.length!==1||h[0].id!==r.id||p.sha256!==r.sha256||!r.changed)process.exit(1);console.log("Published official collection task; historical sources: "+r.historicalSources);if(r.historicalSources!==0)process.exit(2)' "$temp/result.json" "$temp/history.json" "$temp/after.json"
