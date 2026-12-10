@@ -1,0 +1,11 @@
+import type { ModelNotes } from './model-notes.ts';
+const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+const types={retirement:'退役公告',release:'发布公告',update:'能力 / 可用性更新'};
+const surfaces={chat:'ChatGPT',work:'Work',codex:'Codex'};
+export function renderModelNotesContent(notes:ModelNotes){
+ return '<div class="model-notes"><h2>OpenAI 模型动态</h2><p>采集时间（北京时间）：'+esc(new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyle:'medium',timeStyle:'short'}).format(new Date(notes.checkedAt)))+'</p><p class="muted">官方公告日期索引 · 最近 90 个日历日 · '+notes.items.length+' 条'+(notes.truncated?'（已截断）':'')+' · 最近相关公告日期：'+esc(notes.latestRelevantDate??'未识别')+'</p><p class="source">'+esc(notes.source)+'</p><p class="muted">分类及产品标签为标题/正文关键词索引；公告日期不代表生效日期，提及产品不代表该账户可用。API 专项公告不收录，更多详情核查原文。</p>'+
+ (notes.items.length?'<table><thead><tr><th>公告日期</th><th>类别</th><th>官方标题 / 提及产品</th></tr></thead><tbody>'+notes.items.map(n=>'<tr><td>'+esc(n.date)+'</td><td>'+types[n.kind]+'</td><td><strong>'+esc(n.title)+'</strong><br><small>'+n.mentionedSurfaces.map(s=>surfaces[s]).join(' · ')+'</small></td></tr>').join('')+'</tbody></table>':'<p>本次识别的索引中无符合条件的近期公告。</p>')+'</div>';
+}
+export function renderModelNotesReport(notes:ModelNotes){
+ return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenAI 模型动态</title><style>body{font:14px/1.6 system-ui,sans-serif;background:#f4f6f8;color:#243044;margin:0;padding:18px}main{max-width:1000px;margin:auto;background:white;padding:18px;border:1px solid #dde3ea;border-radius:8px}h2{margin:0;font-size:20px}.muted,small,.source{color:#64748b}.source{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:10px;border-bottom:1px solid #dde3ea;vertical-align:top}td:first-child{white-space:nowrap}@media(max-width:500px){td,th{padding:6px}td:first-child{white-space:normal}}@media(prefers-color-scheme:dark){body{background:#111827;color:#e5e7eb}main{background:#1f2937;border-color:#374151}td,th{border-color:#374151}.muted,small,.source{color:#a3b0c1}}</style></head><body><main>'+renderModelNotesContent(notes)+'</main></body></html>';
+}
