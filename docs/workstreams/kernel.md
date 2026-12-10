@@ -1,5 +1,32 @@
 # 窗口 D · 插件引擎交接
 
+## D-10e：P0 构建修复与 Web 实际执行/取消验收
+- 基线 #78 be1635a；Foundation 48626227187 core/OCI/live probe 成功、application TS2339 失败，三业务 48626227227 build 同因失败，真实任务 48626227197 与 Family 48626227300 成功。main 0c41dad；继续独立 D PR，不沿用旧成功冒充本轮验收。
+- 显式 TaskSummary 判别联合修复 finishedAt/phase 类型错误，继续脱敏 GET；取消终结分支 await 控制锁内写入再释放外层 task lock，避免提前释放。观察时容忍已释放的短控制锁；其他异常文件继续拒绝。受信 Manifest 以标准 JSON import 固定打包，兼容 Node22 CLI/Next 构建，避免依赖编译后的 import.meta.url 路径。
+- 扩展实际 Chromium 操作：通过真实 POST preview/run 完成任务，核对持久收据、全新鲜来源和 HTML；再经页面取消第二次执行，断言精确任务 ID、拒绝取消已完成记录、持久 cancel-requested、最终 cancelled、旧页面字节完全相同。仅 Foundation application 的 CI 启动命令使用 Node preload 测试 fixture（固定官方 URL 响应与临时 gate），无产品测试后门；原真实联网 CLI 专项仍独立。新验收需最新 CI 实际通过，未经验证不得宣称完成。
+- 本轮未新增产品功能、业务模块、SDK 或依赖。P0：本轮 core/typecheck/build/Chromium、三业务与集成审查；用户本机拉取重启验收。P1：定时任务/日报、家谱统一 Broker、正式认证/DB 与升级回滚按需求。P2：界面及额外适配器暂缓。首个任务闭环验收通过后停止无必要扩展，交集成窗口合并。
+
+## D-10d：P0 本机业务任务执行与提交前取消
+- 基线 #78 dcc078c，Foundation 48625550366 core/OCI 成功、独立旧 live probe 失败、application 运行；真实任务 48625532947/48625550322 均通过；Family/三业务查询时运行，main db08357。沿独立 D PR。
+- 复用固定 AI 刷新与 CAS；POST /api/kernel-tasks 仅本机 Host + exact Origin、拒绝跨来源、JSON 2KiB 严格字段、固定 preview/run/cancel 与精确确认、任务 plan token/page SHA。Web 请求等待实际任务结束，状态继续轮询；无通用命令、路径、URL、注入 collector 或任意任务。非生产认证，禁止公网/反向代理暴露。返回仅 id/state 或预览所需 token/SHA，历史 GET 继续脱敏。
+- 增加持久 collecting/cancel-requested/publishing 阶段、独立短控制锁；取消仅 collecting 接受，写入 durable cancel-requested，原 CAS 前在同一锁中检查并标记 publishing。取消后禁止该任务发布，既有网络请求可能继续结束；已进入提交拒绝取消，不假称即时停止或回滚。终结结果 cancelled/succeeded/unconfirmed，旧 running phase unknown 不允许取消，恢复保守标记 unconfirmed。遗留控制锁同样人工核查，禁止盲删。CLI cancel <id> --confirm-local-cancel。未新增生产调度、认证或 DB。
+- 任务 Tab 增加预览/确认执行/取消确认、已取消状态、提交阶段提示、轮询时防重复提交；两项核心测试覆盖取消前后边界；Chromium 验证固定任务预览、错误计划/参数/来源拒绝，已有真实 fixture 展示。真实 Web 执行/取消端到端尚待后续验收（真实 CLI 网络专项已成功）。
+- P0：最新 CI/集成审查、Web 执行/取消实际验收；P1：定时调度/日报、家谱宿主、升级回滚按用户需求；P2：界面增强暂缓。无共享 SDK/依赖/业务模块修改。用户本机拉取/重启验收仍需操作者。
+
+## D-10b/c：P0 中断恢复与 P1 业务任务只读管理
+- #78 515663f 基线；Foundation 48624791464 core/OCI/live probe、Family 48624791880 成功；application/三业务 48624791553 查询时运行。main db08357 已合并 A #77；#78 mergeable true。独立 D PR，集成窗口负责合并。
+- kernel-intelligence-task.ts 增加只读 status 快照（记录状态非进程 liveness；锁前后观察；仅最近 100 条摘要、无 token/sha/内容）；显式 CLI recover <taskId> --confirm-local-interruption，需操作者确认旧写入者退出并手工处理遗留锁，恢复本身取得同一任务锁，仅唯一 running 记录标记 unconfirmed，禁止推断成功、自动重试、删除锁或改业务页。已终结记录拒绝重复恢复。新增实际 SIGKILL 子进程测试：锁仍阻断、人工确认后恢复、页面保留、显式新计划重新运行。
+- /api/kernel-tasks 只读本机 GET，复用 web-policy、no-store；插件中心业务任务 Tab 自动刷新、筛选、完成/未确认/未终结、锁提示。Chrome 测试空状态、真实 fixture 任务结果、筛选、跨来源拒绝、POST 405 及摘要脱敏。未开放 Web 执行、生产认证、定时调度或写接口。
+- 新增独立 Kernel live intelligence task CI，临时安装真实业务包、CLI preview/run/list、真实联网 collector、页面 SHA 与收据一致性验收；外部可用性与确定性 CI 分开，历史来源非零不记为全新鲜；最新执行待核实。无共享依赖或业务模块变更。
+- P0：最新 CI/安全复审、任务实际联网链路；生产认证与受控执行入口按实际需求推进。P1：定时任务与真实进度/取消、家谱宿主、升级回滚。P2：管理视觉、额外通信适配器暂缓。用户本机实际验收优先。核心任务完成后停止预研性迭代。
+
+## D-10a：P0 首个实际业务任务闭环（AI 情报刷新）
+- 基线 #76 aa73a67，Foundation 48624066950 四 job、Family 48624066954 成功，三业务 48624066913 查询时运行；提交期间 #76 已合并；main 0f17f2c，四文件基线一致，新分支 feat/kernel-intelligence-task。选择复用 A 已有 ai.intelligence 原地刷新、完整采集与历史展示，不修改 A 模块或新增采集来源（既有历史兼容来源保留）。独立 D 分支。
+- kernel-intelligence-task.ts 与 scripts/kernel-task.ts：可信本机固定任务 ai.intelligence.refresh，preview 返回现有启用状态 token 与页面 SHA，run 需二者及显式确认。复用 refreshIntelligenceResilient、collectFullIntelligence、已保存 membership/history 和 FilesystemSupervisor CAS；禁用/重装/页面变化导致旧计划不能发布。网络 I/O 不持有全局锁，单任务互斥，独立私有 .kernel-tasks 收据记录 running/succeeded/unconfirmed、时间/变化数/历史来源数/页面 SHA；无原始报告、URL、错误或个人数据入任务记录。终结写入失败可能留下 running，保守阻断；不自动删遗留锁、重跑或断言回滚。最多 500 收据；人工恢复/历史管理后续实施。
+- CLI: node --experimental-strip-types scripts/kernel-task.ts preview ai.intelligence.refresh | run ai.intelligence.refresh <token> <sha256> --confirm-local-task | list。当前 CLI 前台执行，未新增 Web 执行、第三方插件任意命令、调度 worker、通知或生产 DB。宿主固定 handler，独立于 OCI offline service，不声称容器已开放业务能力。
+- 三项确定性测试，真实临时安装目录及业务刷新函数（可控采集 fixture），验证新页面、持久收据、无原始数据、并发拒绝、停用 CAS 阻断及遗留锁。实际联网采集由既有 Foundation live probe 独立验证；本轮真实联网任务端到端及新 CI 尚未验证。
+- P0：最新 CI/复审、真实联网任务端到端、任务状态/中断恢复与受控入口、生产认证/DB 按实际需要推进。P1：任务中心/定时调度、家谱 Broker、动态页面及升级回滚。P2：多种通信适配器、视觉/自动重启优化暂缓。用户本机验收优先，P0 继续按钮。无 SDK、共享依赖、业务模块修改；集成窗口负责全局文档与合并。
+
 ## D-09d：P0 真实常驻服务受控通信与作用域准入
 - 基线 #76 28d9f91；Foundation 48623088956 四 job、三业务 48623088880 成功，Family 48623088868 查询时执行。main 472571c，集成 I-23 要求实际任务闭环。独立 D 分支。
 - 首个固定宿主通信适配器 resident-service-probe.ts：仅精确 digest 的 docker.io/library/memcached 镜像，使用容器内 BusyBox nc 的 loopback 11211，固定只读 version/quit 协议，非 root、双重时限、输入输出上限及严格响应。无开放端口、挂载、通用 exec/URL/SQL 或用户输入拼接；此是技术验收服务适配器，不代表业务插件能力。
