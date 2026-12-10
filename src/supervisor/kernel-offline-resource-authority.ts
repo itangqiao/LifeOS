@@ -7,9 +7,9 @@ import type {ResourceEvidenceProvider} from './kernel-resource-grants.ts';
 import {PersistentResourceAuthority} from './kernel-resource-grants.ts';
 
 /** Bind the existing local registries to the internal resource authority.
- * Current managed receipt parser accepts only offline-tool-v1. Neither an
+ * Current managed receipt parser accepts only isolated offline profiles. Neither an
  * enabled receipt, a pending offline run nor an approved image proves that a
- * database service is ready. Until the service profile and authoritative
+ * database service is ready. Until an authorized database service profile and authoritative
  * runtime lease exist, this adapter deliberately never grants data access.
  * Caller supplies operator-controlled roots; no client-selected filesystem.
  * PersistentResourceAuthority holds the common catalog lock on every call. */

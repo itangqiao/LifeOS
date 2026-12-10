@@ -13,13 +13,13 @@ import { planCatalogActivation } from './catalog-activation.ts';
 import { assertManagedCatalogAdmission } from './catalog-admission.ts';
 import { assertNoDrainRequest,hasDrainRequest,requestDrainMarker,clearDrainMarker } from './managed-drain.ts';
 export type { ManagedTool } from './managed-registry.ts';
-import { RunReceipts,assertNoUnresolvedRuns,type RunReceipt } from './run-receipts.ts';
+import { RunReceipts,assertNoUnresolvedRuns,type RunReceipt,type ServiceRunBinding } from './run-receipts.ts';
 import { preflightManagedImage,runManagedOffline,type OfflineResult } from './oci-adapter.ts';
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 type Dependencies={
  approvals:Pick<RuntimeApprovals,'withApproved'|'withRevokedOrMissing'>;
  preflight:(image:string)=>Promise<string>;
- run:(manifest:PluginManifest,approval:RuntimeApproval,approvalId:string)=>Promise<OfflineResult>;
+ run:(manifest:PluginManifest,approval:RuntimeApproval,approvalId:string,binding?:Pick<ServiceRunBinding,'installationId'|'stateVersion'>)=>Promise<OfflineResult>;
  assertNoUnresolved:(id:string)=>Promise<void>;
  observeRuns?:()=>Promise<{records:readonly RunReceipt[];locked:boolean}>;
  assertNoStaticCollision?:(id:string)=>Promise<void>;
@@ -174,7 +174,7 @@ export class ManagedTools{
    // this invocation as in-flight; finishDrain cannot pass its writer lock.
    await assertNoDrainRequest(root,r);
    // Real execution reacquires approval and receipts, verifies daemon baseline.
-   return this.deps.run(r.manifest,r.approval,r.approvalId);
+   return this.deps.run(r.manifest,r.approval,r.approvalId,r.approval.profile==='offline-service-v1'?{installationId:r.installationId,stateVersion:r.stateVersion}:undefined);
   });
  }
  /** Preflight every managed target before publishing a joint journal. Actual
@@ -222,7 +222,7 @@ export const localManagedTools=()=>{
  const staticRoot=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
  return new ManagedTools(process.env.LIFEOS_MANAGED_HOME??resolve('.lifeos/managed-tools'),{
  coordinationRoot:staticRoot,
- approvals:localApprovals(),preflight:preflightManagedImage,run:runManagedOffline,
+ approvals:localApprovals(),preflight:preflightManagedImage,run:(m,a,id,binding)=>runManagedOffline(m,a,id,binding?60000:15000,binding),
  observeRuns:()=>new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs')).snapshot(),
  assertNoStaticCollision:async id=>{const plugins=await new FilesystemSupervisor(staticRoot).list();if(plugins.some(p=>p.id===id))throw Error('existing static plugin ID conflicts with managed installation');},
  assertNoUnresolved:async id=>{

@@ -1,9 +1,12 @@
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { mkdtemp,rm,stat } from 'node:fs/promises';
+import { randomUUID,createHash } from 'node:crypto';
+import { parseManifest } from '../../packages/plugin-sdk/src/index.ts';
+import { readManagedRecords } from './managed-registry.ts';
+import { hasDrainRequest } from './managed-drain.ts';
+import { mkdtemp,rm,stat,lstat,realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join,resolve } from 'node:path';
-import { RunReceipts,assertNoUnresolvedRuns,type RunJournal } from './run-receipts.ts';
+import { RunReceipts,assertNoUnresolvedRuns,type RunJournal,type ServiceRunBinding } from './run-receipts.ts';
 import { localApprovals } from './runtime-approvals.ts';
 import { assertDaemonBaseline } from './daemon-policy.ts';
 import { planOfflineRuntime } from './runtime-policy.ts';
@@ -89,22 +92,26 @@ export async function stopOwned(command:DockerCommand,name:string,runId:string):
  throw Error('container stop unconfirmed (exit '+result.code+'); inspect locally');
 }
 /** Trusted operator experiment only. No Web route, no install/activation integration. */
-export async function executeOffline(manifest:unknown,approval:unknown,command:DockerCommand,timeoutMs=15000,journal?:RunJournal,approvalId?:string):Promise<OfflineResult>{
+export async function executeOffline(manifest:unknown,approval:unknown,command:DockerCommand,timeoutMs=15000,journal?:RunJournal,approvalId?:string,binding?:Pick<ServiceRunBinding,'installationId'|'stateVersion'>):Promise<OfflineResult>{
  if(!Number.isInteger(timeoutMs)||timeoutMs<100||timeoutMs>60000)throw Error('invalid execution timeout');
  const p=planOfflineRuntime(manifest,approval);
+ if(p.profile==='offline-service-v1'&&(!journal||!approvalId||!binding))throw Error('managed service requires a bound durable run receipt');
+ if(p.profile!=='offline-service-v1'&&binding)throw Error('service binding requires service profile');
  const imageId=inspectApprovedImage(checked(await command(['image','inspect',p.image],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect image'),p.image);
  const runId=randomUUID(),name=p.containerName+'-'+runId.slice(0,12);
- if(journal)await journal.begin({runId,pluginId:p.pluginId,version:p.version,image:p.image,name,...(approvalId===undefined?{}:{approvalId})});
+ const serviceBinding=binding?{...binding,manifestHash:createHash('sha256').update(JSON.stringify(parseManifest(manifest))).digest('hex'),imageId}:undefined;
+ if(journal)await journal.begin({runId,pluginId:p.pluginId,version:p.version,image:p.image,name,...(approvalId===undefined?{}:{approvalId}),...(serviceBinding?{serviceBinding}:{})});
  const flags=p.args.slice(1,-1).filter(a=>a!=='--rm'&&!a.startsWith('--name='));
  // Disable implicit image health checks and daemon-side logging. Output is captured via attach.
  let result:CommandResult|undefined,failure:unknown,createdConfirmed=false,verifiedExitCode:number|undefined;
  try{
-   const created=checked(await command(['create',...flags,'--name='+name,'--label=lifeos.run='+runId,'--no-healthcheck','--log-driver=none',imageId],CONTROL_TIMEOUT,CONTROL_LIMIT),'create container').trim();
+   const created=checked(await command(['create',...flags,'--name='+name,'--label=lifeos.run='+runId,...(serviceBinding?['--label=lifeos.service-instance='+serviceBinding.installationId,'--label=lifeos.service-revision='+serviceBinding.stateVersion]:[]),'--no-healthcheck','--log-driver=none',imageId],CONTROL_TIMEOUT,CONTROL_LIMIT),'create container').trim();
    if(!containerId.test(created))throw Error('invalid created container ID');
    createdConfirmed=true;
    const info=single(checked(await command(['container','inspect',created],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect created container'));
    const h=info.HostConfig,c=info.Config;
    if(info.Id!==created||info.Name!=='/'+name||info.Image!==imageId||c?.Labels?.['lifeos.run']!==runId||
+     (serviceBinding&&(c?.Labels?.['lifeos.service-instance']!==serviceBinding.installationId||c?.Labels?.['lifeos.service-revision']!==serviceBinding.stateVersion))||
      c?.User!=='65532:65532'||c?.Healthcheck?.Test?.[0]!=='NONE'||h?.NetworkMode!=='none'||h?.IpcMode!=='none'||h?.ReadonlyRootfs!==true||
      h?.Privileged!==false||h?.Memory!==134217728||h?.MemorySwap!==134217728||h?.NanoCpus!==500000000||h?.PidsLimit!==64||
      !Array.isArray(h?.CapDrop)||!h.CapDrop.includes('ALL')||h?.CapAdd?.length||
@@ -152,7 +159,7 @@ export async function preflightManagedImage(image:string){
   return inspectApprovedImage(checked(await command(['image','inspect',image],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect image'),image);
  });
 }
-async function admittedRun(manifest:unknown,approval:unknown,timeoutMs:number,expectedApprovalId?:string){
+async function admittedRun(manifest:unknown,approval:unknown,timeoutMs:number,expectedApprovalId?:string,binding?:Pick<ServiceRunBinding,'installationId'|'stateVersion'>){
  const store=receipts();
  return localApprovals().withApproved(manifest,approval,record=>{
   if(expectedApprovalId!==undefined&&record.approvalId!==expectedApprovalId)throw Error('managed installation approval changed; reinstall required');
@@ -161,7 +168,7 @@ async function admittedRun(manifest:unknown,approval:unknown,timeoutMs:number,ex
    if(expectedApprovalId!==undefined)assertNoUnresolvedRuns(await store.list(root),record.approval.pluginId);
    return localCommand(async(command,daemon)=>{
     if(expectedApprovalId!==undefined)await checkManagedDaemon(command);
-    return executeOffline(manifest,record.approval,command,timeoutMs,store.journal(root,daemon),record.approvalId);
+    return executeOffline(manifest,record.approval,command,timeoutMs,store.journal(root,daemon),record.approvalId,binding);
    });
   });
  });
@@ -171,9 +178,9 @@ export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutM
  return admittedRun(manifest,approval,timeoutMs);
 }
 /** Internal entrypoint called under the managed installation lock. */
-export async function runManagedOffline(manifest:unknown,approval:unknown,approvalId:string,timeoutMs=15000){
+export async function runManagedOffline(manifest:unknown,approval:unknown,approvalId:string,timeoutMs=15000,binding?:Pick<ServiceRunBinding,'installationId'|'stateVersion'>){
  if(!planOfflineRuntime(manifest,approval).pluginId.startsWith('managed.')||!approvalId)throw Error('managed installation required');
- return admittedRun(manifest,approval,timeoutMs,approvalId);
+ return admittedRun(manifest,approval,timeoutMs,approvalId,binding);
 }
 /** Explicit local stop can coexist with the active writer; writer owns final cleanup and receipt. */
 export async function stopLocalRun(id:string){
@@ -201,5 +208,39 @@ export async function recoverLocalRun(id:string){
    await store.journal(root,daemon).finish(id,state,undefined,cleanup.kind==='removed'?{source:'recovery',containerId:cleanup.containerId}:undefined);
    return {runId:id,currentlyAbsent:true,state,observation:cleanup.kind};
   });
+ });
+}
+
+/** A fresh daemon observation for a specific durable service invocation.
+ * This is liveness evidence only; it never grants a database capability,
+ * issues a bearer credential or claims application-level readiness. */
+export async function observeLocalServiceRun(id:string){
+ const store=receipts(),r=await store.readCurrent(id),b=r.serviceBinding;
+ if(!b)throw Error('bound service receipt required');
+ const inactive=(reason:string)=>({runId:id,pluginId:r.pluginId,installationId:b.installationId,stateVersion:b.stateVersion,running:false,reason,advisory:true as const});
+ if(r.state!=='pending')return inactive(r.state);
+ const requested=resolve(process.env.LIFEOS_MANAGED_HOME??'.lifeos/managed-tools'),stat=await lstat(requested);
+ if(!stat.isDirectory()||stat.isSymbolicLink())throw Error('unsafe managed tool root');
+ const root=await realpath(requested);
+ async function current(){
+  const records=await readManagedRecords(root),m=records.find(x=>x.manifest.id===r.pluginId);
+  if(!m||!m.enabled||m.installationId!==b!.installationId||m.stateVersion!==b!.stateVersion||m.approvalId!==r.approvalId||m.approval.profile!=='offline-service-v1'||m.approval.image!==r.image||
+   createHash('sha256').update(JSON.stringify(parseManifest(m.manifest))).digest('hex')!==b!.manifestHash)return false;
+  if(await hasDrainRequest(root,m))return false;
+  const a=(await localApprovals().snapshot()).records.find(x=>x.approval.pluginId===r.pluginId);
+  if(!a||a.state!=='approved'||a.approvalId!==r.approvalId||a.manifestHash!==b!.manifestHash||a.approval.profile!=='offline-service-v1'||a.approval.image!==r.image||a.approval.version!==r.version)return false;
+  const observed=await store.readCurrent(id);
+  return observed.state==='pending'&&JSON.stringify(observed.serviceBinding)===JSON.stringify(b)&&observed.daemon===r.daemon;
+ }
+ if(!await current())return inactive('lifecycle-changed-or-draining');
+ return localCommand(async(command,daemon)=>{
+  if(daemon!==r.daemon)throw Error('runtime daemon mismatch; observation refused');
+  const owned=await findOwned(command,r.name,id);
+  if(!owned||owned.state!=='running')return inactive('container-not-running');
+  const info=single(checked(await command(['container','inspect',owned.id],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect live service'));
+  if(info.Id!==owned.id||info.Name!=='/'+r.name||info.Image!==b.imageId||info.Config?.Labels?.['lifeos.run']!==id||
+   info.Config?.Labels?.['lifeos.service-instance']!==b.installationId||info.Config?.Labels?.['lifeos.service-revision']!==b.stateVersion)throw Error('service container binding mismatch');
+  if(info.State?.Running!==true||info.State?.Status!=='running'||!await current())return inactive('lifecycle-changed-or-not-running');
+  return {runId:id,pluginId:r.pluginId,installationId:b.installationId,stateVersion:b.stateVersion,running:true,containerId:owned.id,observedAt:new Date().toISOString(),advisory:true as const};
  });
 }
