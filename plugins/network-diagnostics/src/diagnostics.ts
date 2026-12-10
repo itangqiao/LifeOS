@@ -52,7 +52,7 @@ export function parseMacRoute(raw:string,family:4|6):Gateway[]{
  return [{family,gateway:gateway&&isIP(gateway)===family?gateway:null,interface:device??null}];
 }
 async function routes(family:4|6):Promise<Gateway[]>{
- const options={timeout:2000,maxBuffer:64*1024,encoding:'utf8' as const,env:{PATH:'/usr/sbin:/usr/bin:/sbin:/bin',LC_ALL:'C'}};
+ const options={timeout:2000,maxBuffer:64*1024,encoding:'utf8' as const,env:{PATH:'/usr/sbin:/usr/bin:/sbin:/bin',LC_ALL:'C',NODE_ENV:'production' as const}};
  if(platform()==='linux'){
   const {stdout}=await run('ip',['-j',family===4?'-4':'-6','route','show','default'],options);
   return parseLinuxRoutes(stdout,family);
@@ -64,7 +64,7 @@ async function gatewayEvidence():Promise<Result<Gateway[]>>{
  if(!['linux','darwin'].includes(platform()))return unavailable('PLATFORM_UNSUPPORTED');
  const start=performance.now();
  const results=await Promise.allSettled([routes(4),routes(6)]);
- // Preserve partial evidence rather than presenting a missing family as proof of no route.
+ // A failed family makes the combined route result incomplete; do not claim no route.
  if(results.every(r=>r.status==='fulfilled'))return {status:'ok',value:results.flatMap(r=>r.status==='fulfilled'?r.value:[]),elapsedMs:elapsed(start)};
  return {status:'unavailable',reason:'DEFAULT_ROUTE_INCOMPLETE_OR_TOOL_MISSING',elapsedMs:elapsed(start)};
 }
@@ -99,7 +99,7 @@ export function proxyConnect(port:number):Promise<{port:number;statusCode:200}>{
   req.end();
  });
 }
-export function proxyVariableNames(env:NodeJS.ProcessEnv=process.env):string[]{
+export function proxyVariableNames(env:Readonly<Record<string,string|undefined>>=process.env):string[]{
  return ['HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','NO_PROXY','http_proxy','https_proxy','all_proxy','no_proxy'].filter(key=>Boolean(env[key]));
 }
 export type Probes = {
