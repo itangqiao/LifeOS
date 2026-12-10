@@ -55,8 +55,10 @@ async function boundedRead(path:string,limit:number):Promise<Buffer>{
 }
 /** Trusted, quiescent local build directory only. Does not execute any package code. */
 export async function packDirectory(directory:string):Promise<PluginPackage>{
-  const root=resolve(directory);
-  if(!(await lstat(root)).isDirectory()||await realpath(root)!==root)throw new Error('package root must be a real directory');
+  const requested=resolve(directory);
+  if(!(await lstat(requested)).isDirectory())throw new Error('package root must be a real directory');
+  // Canonicalize ancestor aliases (e.g. macOS /var -> /private/var).
+  const root=await realpath(requested);
   const manifest=parseManifest(JSON.parse((await boundedRead(join(root,'manifest.json'),128*1024)).toString('utf8')));
   const files:PackageFile[]=[];let total=0;
   async function walk(dir:string){
