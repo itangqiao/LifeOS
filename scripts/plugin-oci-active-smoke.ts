@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { RunReceipts } from '../src/supervisor/run-receipts.ts';
 import { localManagedTools } from '../src/supervisor/managed-tools.ts';
 import { localApprovals } from '../src/supervisor/runtime-approvals.ts';
-import { stopLocalRun,recoverLocalRun,observeLocalServiceRun } from '../src/supervisor/oci-adapter.ts';
+import { stopLocalRun,recoverLocalRun,observeLocalServiceRun,stopLocalResidentService } from '../src/supervisor/oci-adapter.ts';
 const image=process.argv[2],home=process.env.LIFEOS_RUNTIME_HOME,approvalHome=process.env.LIFEOS_APPROVAL_HOME,managedHome=process.env.LIFEOS_MANAGED_HOME;
 if(process.env.GITHUB_ACTIONS!=='true'||!image||!home||!approvalHome||!managedHome)throw Error('isolated CI fixture only');
 const staticHome=process.env.LIFEOS_PLUGIN_HOME;
@@ -118,4 +118,51 @@ for(const scenario of ['stop','crash','managed-stop','managed-crash','managed-se
   if(child.exitCode===null&&child.signalCode===null&&child.pid){process.kill(-child.pid,'SIGKILL');await ended;}
   if(runId&&container&&call('ps','-aq','--no-trunc','--filter','label=lifeos.run='+runId)===container)call('rm','-f',container);
  }
+}
+
+{
+// Detached start is a separate real CLI process which exits while the
+// container survives. The catalog/approval/runtime locks must be released.
+const pluginId='managed.ci-resident',parentId='ci.resident-parent',s=new FilesystemSupervisor(staticHome),tools=localManagedTools();
+const parent={apiVersion:1,id:parentId,name:'Resident parent',version:'1.0.0',kind:'composite',dependencies:[],entrypoints:{},capabilities:[],resources:[]};
+await s.install(Buffer.from(JSON.stringify({format:1,manifest:parent,files:[]})));
+await s.setEnabled(parentId,true,(await s.status()).token);
+const manifest={...parent,id:pluginId,parent:parentId,name:'Resident fixture',kind:'service',entrypoints:{service:'dist/worker'}};
+const approval={pluginId,version:manifest.version,image,profile:'offline-service-v1'};
+await localApprovals().approve(manifest,approval);
+const installed=await tools.install(manifest,approval);
+const enabled=await tools.setEnabled(pluginId,true,installed.stateVersion);
+let runId='',container='';
+try{
+ const raw=execFileSync(process.execPath,['--experimental-strip-types','scripts/plugin-managed.ts','start-service',pluginId,enabled.stateVersion,'--confirm-local-start'],{encoding:'utf8',timeout:30000});
+ const started=JSON.parse(raw);runId=started.runId;container=started.containerId;
+ assert.equal(started.mode,'resident');assert.equal(started.cleaned,false);
+ assert.equal(call('inspect','--format','{{.State.Running}}',container),'true');
+ assert.equal((await store.readCurrent(runId)).resident,true);
+ assert.equal((await observeLocalServiceRun(runId)).running,true);
+ assert.equal((await tools.snapshot()).locked,false);assert.equal((await store.snapshot()).locked,false);
+ assert.equal((await localApprovals().snapshot()).locked,false);
+ await assert.rejects(lstat(catalogLock),{code:'ENOENT'});
+ // Independent catalog mutation succeeds while resident service lives.
+ const unrelated={...parent,id:'ci.resident-unrelated'};
+ await s.install(Buffer.from(JSON.stringify({format:1,manifest:unrelated,files:[]})));
+ const other=await s.plan(unrelated.id);await s.uninstall(unrelated.id,{token:other.token,data:'keep'});
+ await assert.rejects(tools.startService(pluginId,enabled.stateVersion),/unresolved run receipt/);
+ await assert.rejects(tools.setEnabled(pluginId,false,enabled.stateVersion),/unresolved run receipt/);
+ await assert.rejects(localApprovals().revoke(pluginId),/unresolved run receipt/);
+ await assert.rejects(s.setEnabled(parentId,false,(await s.status()).token),/unresolved run receipt/);
+ await tools.requestDrain(pluginId,enabled.stateVersion);
+ assert.equal((await observeLocalServiceRun(runId)).running,false);
+ assert.equal(call('inspect','--format','{{.State.Running}}',container),'true');
+ await assert.rejects(tools.finishDrain(pluginId,enabled.stateVersion),/unresolved run receipt/);
+ const stopped=JSON.parse(execFileSync(process.execPath,['--experimental-strip-types','scripts/plugin-runtime-experiment.ts','stop-service',runId,'--confirm-local-stop'],{encoding:'utf8',timeout:30000}));
+ assert.equal(stopped.state,'cleaned');assert.equal(call('ps','-aq','--filter','label=lifeos.run='+runId),'');
+ assert.equal((await stopLocalResidentService(runId)).alreadyCleaned,true);
+ const disabled=await tools.finishDrain(pluginId,enabled.stateVersion);
+ await localApprovals().revoke(pluginId);await tools.uninstall(pluginId,disabled.record.stateVersion);
+ const plan=await s.plan(parentId);await s.uninstall(parentId,{token:plan.token,data:'keep'});
+ console.log('OCI resident launcher exit, independent mutation, duplicate/disable/revoke blockers and CLI stop cleanup verified');
+}finally{
+ if(runId&&container&&call('ps','-aq','--no-trunc','--filter','label=lifeos.run='+runId)===container)call('rm','-f',container);
+}
 }

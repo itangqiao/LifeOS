@@ -2,6 +2,7 @@ import { createHash,randomUUID } from 'node:crypto';
 import { mkdir,lstat,realpath,readFile,writeFile,rename,rm,readdir } from 'node:fs/promises';
 import { join,resolve } from 'node:path';
 import { parseManifest } from '../../packages/plugin-sdk/src/index.ts';
+import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
 import { planOfflineRuntime,type RuntimeApproval } from './runtime-policy.ts';
 
 export type ApprovalRecord={schema:1;approvalId:string;approval:RuntimeApproval;manifestHash:string;state:'approved'|'revoked';updatedAt:string};
@@ -20,7 +21,8 @@ function parseRecord(raw:unknown):ApprovalRecord{
 }
 export class RuntimeApprovals{
  private location:string;
- constructor(root:string){this.location=resolve(root);}
+ private runtimeRoot:string|undefined;
+ constructor(root:string,runtimeRoot?:string){this.location=resolve(root);this.runtimeRoot=runtimeRoot;}
  async locked<T>(fn:(root:string)=>Promise<T>){
   await mkdir(this.location,{recursive:true,mode:0o700});const s=await lstat(this.location);
   if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe approval root');
@@ -52,6 +54,10 @@ export class RuntimeApprovals{
  async revoke(id:string){
   return this.locked(async root=>{
    const old=await this.read(root,id);if(!old||old.state!=='approved')throw Error('active approval not found');
+   if(old.approval.profile==='offline-service-v1'&&this.runtimeRoot){
+    const receipts=new RunReceipts(this.runtimeRoot);
+    await receipts.locked(async runtime=>assertNoUnresolvedRuns(await receipts.list(runtime),id));
+   }
    const record:ApprovalRecord={...old,state:'revoked',updatedAt:new Date().toISOString()};
    await this.write(root,record);return record;
   });
@@ -95,4 +101,4 @@ export class RuntimeApprovals{
   });
  }
 }
-export const localApprovals=()=>new RuntimeApprovals(process.env.LIFEOS_APPROVAL_HOME??resolve('.lifeos/runtime-approvals'));
+export const localApprovals=()=>new RuntimeApprovals(process.env.LIFEOS_APPROVAL_HOME??resolve('.lifeos/runtime-approvals'),process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));

@@ -14,12 +14,13 @@ import { assertManagedCatalogAdmission } from './catalog-admission.ts';
 import { assertNoDrainRequest,hasDrainRequest,requestDrainMarker,clearDrainMarker } from './managed-drain.ts';
 export type { ManagedTool } from './managed-registry.ts';
 import { RunReceipts,assertNoUnresolvedRuns,type RunReceipt,type ServiceRunBinding } from './run-receipts.ts';
-import { preflightManagedImage,runManagedOffline,type OfflineResult } from './oci-adapter.ts';
+import { preflightManagedImage,runManagedOffline,startManagedResidentService,type OfflineResult,type ResidentServiceResult } from './oci-adapter.ts';
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 type Dependencies={
  approvals:Pick<RuntimeApprovals,'withApproved'|'withRevokedOrMissing'>;
  preflight:(image:string)=>Promise<string>;
  run:(manifest:PluginManifest,approval:RuntimeApproval,approvalId:string,binding?:Pick<ServiceRunBinding,'installationId'|'stateVersion'>)=>Promise<OfflineResult>;
+ startService?:(manifest:PluginManifest,approval:RuntimeApproval,approvalId:string,binding:Pick<ServiceRunBinding,'installationId'|'stateVersion'>)=>Promise<ResidentServiceResult>;
  assertNoUnresolved:(id:string)=>Promise<void>;
  observeRuns?:()=>Promise<{records:readonly RunReceipt[];locked:boolean}>;
  assertNoStaticCollision?:(id:string)=>Promise<void>;
@@ -146,7 +147,8 @@ export class ManagedTools{
    const save=()=>this.saveEnabled(root,r,enabled);
    if(!enabled){
     planCatalogActivation(catalog,{id,enabled:false,revision});
-    // Preserve the existing emergency disable semantics; pending receipts
+    if(r.approval.profile==='offline-service-v1')await this.deps.assertNoUnresolved(id);
+    // Preserve the existing emergency disable semantics for tools; pending receipts
     // still block any future re-enable. The old revision marker is obsolete.
     const record=await save();if(r.enabled)await clearDrainMarker(root,r);return record;
    }
@@ -175,6 +177,24 @@ export class ManagedTools{
    await assertNoDrainRequest(root,r);
    // Real execution reacquires approval and receipts, verifies daemon baseline.
    return this.deps.run(r.manifest,r.approval,r.approvalId,r.approval.profile==='offline-service-v1'?{installationId:r.installationId,stateVersion:r.stateVersion}:undefined);
+  });
+ }
+ /** Explicit resident start. All graph/approval/receipt checks precede
+  * creation. Adapter owns a durable pending receipt before releasing locks. */
+ async startService(id:string,token:string){
+  return this.mutate(async root=>{
+   const r=await this.required(root,id);
+   if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
+   if(r.approval.profile!=='offline-service-v1'||!this.deps.startService)throw Error('resident service adapter required');
+   if(!r.enabled)throw Error('managed service disabled');
+   await assertNoDrainRequest(root,r);
+   const catalog=await this.catalog(root);
+   await this.deps.approvals.withApproved(r.manifest,r.approval,async a=>{
+    this.match(r,a);await this.deps.assertNoUnresolved(id);
+    assertManagedCatalogAdmission(catalog,r,a);
+   });
+   await assertNoDrainRequest(root,r);
+   return this.deps.startService(r.manifest,r.approval,r.approvalId,{installationId:r.installationId,stateVersion:r.stateVersion});
   });
  }
  /** Preflight every managed target before publishing a joint journal. Actual
@@ -223,6 +243,7 @@ export const localManagedTools=()=>{
  return new ManagedTools(process.env.LIFEOS_MANAGED_HOME??resolve('.lifeos/managed-tools'),{
  coordinationRoot:staticRoot,
  approvals:localApprovals(),preflight:preflightManagedImage,run:(m,a,id,binding)=>runManagedOffline(m,a,id,binding?60000:15000,binding),
+ startService:startManagedResidentService,
  observeRuns:()=>new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs')).snapshot(),
  assertNoStaticCollision:async id=>{const plugins=await new FilesystemSupervisor(staticRoot).list();if(plugins.some(p=>p.id===id))throw Error('existing static plugin ID conflicts with managed installation');},
  assertNoUnresolved:async id=>{
