@@ -7,7 +7,9 @@ import type { Duplex } from 'node:stream';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-export const TARGET = 'www.cloudflare.com';
+import { TRACE_HOST,type QualityRow } from './curl-evidence.ts';
+
+export const TARGET = TRACE_HOST;
 const TIMEOUT = 4000;
 export type Result<T> = { status:'ok'; value:T; elapsedMs:number } | { status:'failed'|'unavailable'; reason:string; elapsedMs:number };
 export type InterfaceAddress = { name:string; family:4|6; address:string; cidr:string|null; internal:boolean };
@@ -17,7 +19,7 @@ export type ProxyReport = { connect:Result<{port:number;statusCode:200}>; tls:Re
 export type NetworkReport = {
  checkedAt:string; platform:string; target:string; interfaces:InterfaceAddress[];
  dnsServers:string[]; comparisonServer:string|null; families:FamilyReport[];
- proxyVariables:string[]; proxy:ProxyReport;
+ proxyVariables:string[]; proxy:ProxyReport; quality?:QualityRow[];
 };
 const elapsed = (start:number)=>Math.round(performance.now()-start);
 function reason(error:unknown):string {

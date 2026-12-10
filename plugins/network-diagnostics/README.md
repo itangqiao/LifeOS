@@ -1,4 +1,4 @@
-# 网络诊断中心（B-02）
+# 网络诊断中心（B-03）
 
 独立可安装静态报告插件，ID `network.diagnostics`，复用 SDK v1 与现有文件 Supervisor。规划占位 network / network.local / network.trace / network.probe 不变；当前实际插件为独立根节点，无公共 API 变更、无第三方依赖。后续父子插件映射需与集成窗口协调，避免双重登记。
 
@@ -7,17 +7,22 @@
 Node >=22.16，仓库根目录执行：
 
 ```sh
-node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/exports/network-$(date +%Y%m%d-%H%M%S).lifeos-plugin --confirm-network-probe --proxy-port=7890 --dns-server=1.1.1.1
+node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/exports/network-$(date +%Y%m%d-%H%M%S).lifeos-plugin --confirm-network-probe --proxy-port=7890 --dns-server=1.1.1.1 --socks-port=7891 --egress
 ```
 
 代理端口和对照 DNS 均可省略；仅在明确指定 IP 时向该 DNS 服务器发出固定域名查询（会暴露查询域名及来源地址）。显式确认后读取执行主机网卡与 DNS 服务器、Linux/macOS 默认路由，向配置 DNS 解析固定 www.cloudflare.com 的 A/AAAA，并对各族首个地址直接做验证证书的 TCP/TLS 443 握手。显式端口测试 127.0.0.1 HTTP CONNECT 固定目标，并在同一隧道验证目标 TLS 证书；两阶段分开记录，无认证或凭据。Node Resolver 不是系统 getaddrinfo；DNS 无记录、网络失败、未测试分别记录。测试耗时不是 RTT、网速或运营商质量。网关按 IPv4/IPv6 独立记录，命令失败不覆盖其他地址族证据；不推断网关在线。容器内部观测不代表宿主机/手机。
 
 在 /plugins 导入包、安装、启用、打开独立页面。静态 HTML 无脚本、外链或自动探测。卸载清理安装副本；外部导出由操作者手动删除。重新运行生成新文件，不覆盖现有文件；原地刷新及历史持久化待后续方案。报告含本机 IP、DNS 与网卡名称，属于私有数据，建议只存放忽略目录 .lifeos/，文件创建权限 0600；不要上传报告、提交日志或共享公开截图。
 
+## SOCKS5 与出口观测（可选）
+- `--socks-port=<port>`：Linux/macOS 系统 curl（固定安全 PATH；未安装显示未确认），显式 127.0.0.1 无认证 SOCKS5h，由代理解析固定目标，默认 HTTPS HEAD 验证证书与 HTTP 响应。
+- `--egress`：对有配置 DNS 地址的 IPv4/IPv6 直连、已指定 HTTP/SOCKS5 代理分别执行独立 HTTPS GET https://www.cloudflare.com/cdn-cgi/trace。保留服务端观测 IP、地址族和 Cloudflare colo（官方说明：https://developers.cloudflare.com/fundamentals/reference/cdn-cgi-endpoint/）。目标服务可看到请求来源；报告仅本地私有保存，原始响应不保留。
+- curl 禁用配置文件及隐式代理、禁止重定向和不安全 TLS，固定目标、限定超时和输出。各路径独立请求；直连指定解析地址，透明代理仍可能影响出口。时间为累计 TCP/TLS/HTTP 时间；代理 TCP 可能仅到本机端口。服务节点不代表运营商、回程或地理出口位置。单次观测不代表长期质量。
+
 ## 验证
 
 ```sh
-node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts
+node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts
 node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagnostics/manifest.json
 ```
 
@@ -25,4 +30,4 @@ node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagn
 
 ## 后续
 
-SOCKS / 系统代理、出口证据、多目标与重复测量；NextTrace、MTR（固定参数/二进制版本与受控网络执行）；Globalping（远程探针与配额/超时）；ASN、运营商和回程证据分离；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
+系统代理、多目标与重复测量；NextTrace、MTR（固定参数/二进制版本与受控网络执行）；Globalping（远程探针与配额/超时）；ASN、运营商和回程证据分离；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
