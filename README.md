@@ -3,7 +3,7 @@
 AI 驱动的个人插件化应用平台。主要参考 1Panel 的管理界面与应用生命周期。
 
 ## 当前状态
-V0.1 Foundation 开发中。当前为本机模块登记原型，支持父子依赖、启停、卸载数据意向及操作日志。真实插件包、数据库、认证和业务插件待实现。
+V0.1 Foundation 开发中。主分支已具备真实插件包管理、文件事务恢复、父子依赖启停、Web/CLI 安装卸载及数据保留、重装与二次确认清除。规划模块登记与真实插件管理分别展示。数据库、认证、动态运行及业务插件待实现。
 
 ## 本地开发
 Node.js >=22.16，pnpm 10.11.0。
@@ -20,6 +20,7 @@ SDK API v1 声明校验已合并：`pnpm plugin:validate plugins/example/manifes
 
 ## 文档
 - [AGENTS.md](AGENTS.md)
+- [HANDOFF.md · 当前开发交接](docs/HANDOFF.md)
 - [产品设计](docs/PRODUCT.md)
 - [架构](docs/ARCHITECTURE.md)
 - [插件规范](docs/PLUGIN_SPEC.md)
