@@ -1,0 +1,31 @@
+name: AI membership live probe
+on:
+  push:
+    branches:
+      - 'feat/intelligence-membership-*'
+    paths:
+      - 'plugins/ai-intelligence/**'
+      - 'tests/plugin-ai-membership*.test.ts'
+      - '.github/workflows/intelligence-membership-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  membership-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect actual official membership evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          node --experimental-strip-types plugins/ai-intelligence/membership-history-cli.ts collect "$temp/archive" "$temp/report.html" > "$temp/status.json"
+          cat "$temp/status.json"
+          test -s "$temp/report.html"
+          node -e "const s=require(process.argv[1]); if(s.sources.length!==4||s.sources.some(x=>x.status!=='ok')) process.exit(1)" "$temp/status.json"

@@ -4,6 +4,10 @@ import { join, dirname, resolve } from 'node:path';
 import { parseManifest, validateManifestSet, type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { decodePackage, safePayloadPath, LIMITS } from '../../packages/plugin-sdk/src/package.ts';
 import { recoverTransactions, transact } from './transactions.ts';
+import { withCatalogWriteLock } from './catalog-write-lock.ts';
+import { assertIndependentCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
+import { readManagedCatalogPeer } from './managed-registry.ts';
+import { planCatalogActivation } from './catalog-activation.ts';
 
 type Receipt={manifest:PluginManifest; installation:string; desiredEnabled:boolean; stateVersion:string};
 export type PluginStatus={manifest:PluginManifest; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
@@ -45,7 +49,13 @@ function signature(m:PluginManifest){return JSON.stringify({id:m.id,version:m.ve
  */
 export class FilesystemSupervisor{
   private location:string;
-  constructor(root:string){this.location=resolve(root);}
+  private managedRoot:string|undefined;
+  constructor(root:string,managedRoot?:string){
+    this.location=resolve(root);
+    // Custom stores used by tests/embedders remain isolated unless explicitly paired.
+    const configured=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
+    this.managedRoot=managedRoot??(this.location===configured?resolve(process.env.LIFEOS_MANAGED_HOME??'.lifeos/managed-tools'):undefined);
+  }
   private async run<T>(fn:(root:string)=>Promise<T>):Promise<T>{
     await mkdir(this.location,{recursive:true,mode:0o700});
     if(!(await lstat(this.location)).isDirectory())throw Error('unsafe store root');
@@ -60,6 +70,21 @@ export class FilesystemSupervisor{
       return await fn(root);
     }finally{await rm(lock,{recursive:true,force:true});}
   }
+  private mutate<T>(fn:(root:string,all:CatalogWriteRecord[])=>Promise<T>){
+    return withCatalogWriteLock(this.location,async()=>{
+      const peer=this.managedRoot===undefined?[]:await readManagedCatalogPeer(this.managedRoot);
+      return this.run(async root=>{
+        const all=[...this.project(await this.receipts(root)),...peer];
+        assertIndependentCatalog(all);
+        return fn(root,all);
+      });
+    });
+  }
+  private project(records:Receipt[]):CatalogWriteRecord[]{
+    return records.map(r=>({manifest:r.manifest,source:'static',revision:r.installation+':'+r.stateVersion,desiredEnabled:r.desiredEnabled}));
+  }
+  /** Internal authoritative revision read; callers coordinating writes own the outer lock. */
+  catalogWriteRecords(){return this.run(async root=>this.project(await this.receipts(root)));}
   private async receipts(root:string):Promise<Receipt[]>{
     const list:Receipt[]=[];
     for(const name of (await readdir(join(root,'installed'))).sort()){
@@ -77,13 +102,14 @@ export class FilesystemSupervisor{
   list(){return this.run(async root=>(await this.receipts(root)).map(r=>r.manifest));}
   status(){return this.run(async root=>snapshot(await this.receipts(root)));}
   setEnabled(id:string,enabled:boolean,token:string){
-    return this.run(async root=>{
+    return this.mutate(async (root,all)=>{
       const records=await this.receipts(root),current=snapshot(records);
       if(token!==current.token)throw Error('stale activation state; refresh plugin list');
       if(typeof enabled!=='boolean')throw Error('invalid activation state');
       const r=records.find(r=>r.manifest.id===id),s=current.statuses.find(s=>s.manifest.id===id);
       if(!r||!s)throw Error('plugin not installed');
       if(enabled&&s.blockedBy.length)throw Error('inactive dependencies: '+s.blockedBy.join(', '));
+      planCatalogActivation(all,{id,enabled,revision:r.installation+':'+r.stateVersion});
       if(r.desiredEnabled===enabled)return current;
       const dir=join(root,'installed',key(id)),target=join(dir,'receipt.json'),temp=join(dir,'receipt-'+randomUUID()+'.tmp');
       const next={...r,desiredEnabled:enabled,stateVersion:randomUUID()};
@@ -126,7 +152,7 @@ export class FilesystemSupervisor{
   async refreshStaticPage(bytes:Buffer,expected:{token:string;sha256:string}){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     if(m.kind!=='native'||m.resources.length||pkg.files.length!==1||pkg.files[0].path!==m.entrypoints.ui)throw Error('refresh requires one stateless static HTML entrypoint');
-    return this.run(async root=>{
+    return this.mutate(async root=>{
       const current=snapshot(await this.receipts(root));
       if(expected?.token!==current.token)throw Error('stale activation state; refresh plugin list');
       const s=current.statuses.find(s=>s.manifest.id===m.id);
@@ -148,10 +174,11 @@ export class FilesystemSupervisor{
   async install(bytes:Buffer){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     if(m.id.startsWith('managed.'))throw Error('unsupported runtime, capability or resource: managed namespace reserved');
-    return this.run(async root=>{
+    return this.mutate(async (root,all)=>{
       const records=await this.receipts(root);
       if(records.some(r=>r.manifest.id===m.id))throw Error('plugin already installed');
       validateManifestSet([...records.map(r=>r.manifest),m]);
+      planCatalogWrite(all,{action:'install',source:'static',manifest:m});
       const id=key(m.id),data=join(root,'business',id);
       const hasData=await exists(data);
       if(hasData){
@@ -198,12 +225,14 @@ export class FilesystemSupervisor{
   }
   plan(id:string){return this.run(root=>this.makePlan(root,id));}
   uninstall(id:string,decision:Decision){
-    return this.run(async root=>{
+    return this.mutate(async (root,all)=>{
       const plan=await this.makePlan(root,id);
       if(decision?.token!==plan.token)throw Error('stale uninstall plan; generate a new plan');
       if(plan.blockers.length)throw Error('dependent plugins block uninstall: '+plan.blockers.join(', '));
       if(!['keep','purge'].includes(decision.data))throw Error('explicit data decision required');
       if(decision.data==='purge'&&decision.confirmPurge!==id)throw Error('second confirmation required: confirm exact plugin ID');
+      const graph=planCatalogWrite(all,{action:'uninstall',id});
+      if(graph.affected.length!==plan.affected.length||graph.affected.some(x=>!plan.affected.includes(x)))throw Error('cross-registry uninstall requires coordinated transaction');
       await transact(root,'uninstall',[
         ...plan.affected.map(target=>({area:'installed' as const,key:key(target)})),
         ...(decision.data==='purge'?plan.businessData.map(target=>({area:'business' as const,key:key(target)})):[])

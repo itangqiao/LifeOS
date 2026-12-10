@@ -1,0 +1,56 @@
+# 窗口 D · 插件引擎交接
+
+## D-03c：持久停用请求与收据清理确认
+- 本轮开始 main 877aeb5，PR #32 head 4e7c59c 的 CI 48594235832 四个 job 全成功。继续独立分支，提交前重新核实归属。
+- 新增 managed-drain.ts：以插件 ID、installationId、stateVersion 的 SHA256 绑定 .drain-<hash> 目录，原子 mkdir、幂等、异常标记 fail-closed。读取器识别安全标记目录。停用请求可在现有运行锁占用期间通过原子收据读取登记；无锁读取只用于请求/观察，不作为清理确认。
+- 新增 CLI request-drain <id> <token> --confirm-local-drain、drain-status <id>、finish-drain <id> <token> --confirm-local-drain；保留既有命令。request 不执行 stop、不宣称停止；run 在准备及最终准入点拒绝同 revision 标记，已准入运行仍可能启动/完成；finish 在 catalog/managed 锁中核实 revision、规划及所有历史未决收据清除后提交 disabled，再清理旧标记。运行期间通过现有 stop/recover 通道由操作者控制；finish fail-fast，重试前刷新。
+- 旧 disable 继续只保存期望状态、允许应急停用，重启用仍须审批和未决收据检查。旧 revision 标记不会影响重装/新版本；崩溃或并发旧请求可能留下无效标记目录，当前保留、待安全 GC；不可自动删锁。持久性指正常文件系统与进程重启，未承诺断电 fsync 或分布式一致性。
+- 新增 2 项测试：真实持久审批/运行收据及注入活动运行、独立实例请求、持锁拒绝 finalize、后续调度阻断、未决收据阻断、清理后停用、旧 token 与兼容 disable。CI 待核实。SDK/HTTP API/数据库格式保持，新增本地 CLI 命令及 managed store 内部标记目录（旧二进制升级前停机）。
+- 仍限制独立 managed tool；未开放混合依赖、自动主动停止、跨表事务。下一轮优先扩展真实 OCI 活动停用与异常恢复验收，完善调度门状态观察。
+
+## D-03b：权威准入与实际启停/运行门
+- 基线 main 36c869f（集成窗口已合并 PR #30），其 PR CI 48593113777 四个 job 全成功。新独立分支 feat/kernel-runtime-admission。
+- 静态启停调用 planCatalogActivation，保留旧 token、错误语义与独立依赖限制。managed 停用调用规划，启用在现有 approval 锁及未决收据检查后，由 catalog-admission.ts 核实审批 ID、规范 Manifest 摘要、版本、digest、profile、注册 revision 与期望开关，仅目标标记 ready。其他动态模块仍 unknown。
+- managed run 在外层 catalog/managed 锁内先用真实 approval 与收据检查及图规划；释放审批锁后由实际 adapter 再次获取并核对审批及 ID。新增执行层在 receipt 锁内再次检查任何版本的该插件未决收据，再调用 Docker，关闭检查与执行之间的收据竞态；不改变非 managed 实验路径。仍保留 daemon/镜像/隔离检查。
+- 新增 2 项 node:test：真实持久 approval/receipt store、旧版本 pending、撤销/替换审批、阻断执行与实际 adapter 在 Docker 调用前拒绝。当前 CI 待核实；保持公共 SDK/API/CLI 签名、依赖、数据格式及业务插件行为。
+- 决策：准入证据来自现有锁内检查，未引入新持久许可；运行时复核仍独立，审批可在两次检查间变化并导致拒绝。停用只保存期望，未承诺停止遗留容器；混合边继续关闭。
+- 下一轮：建立停止新调度、活动运行确认、可恢复停用事务设计与故障测试，逐步开放混合依赖。
+
+## D-02c / D-03a：真实进程竞争与有效状态规划
+- 基线 main ce39be4（集成窗口已合并 PR #26）；D-02b head 20a3ca6 的 PR CI 48592469905 四个 job 全通过。新分支 feat/kernel-activation-planning；集成窗口统一合并。
+- 新增独立子进程锁测试：真实进程持锁，另一个生命周期写入被拒绝，正常退出释放；SIGKILL 后遗留锁继续阻断，隔离测试确认唯一持有者退出后才人工解除并验证原状态继续使用。既有 OCI 崩溃恢复 fixture 保留。
+- 新增内部 catalog-activation.ts：复用完整图校验，依赖优先推导 desiredEnabled 与 eligibility，managed admission 缺失/阻断 fail-closed，传递父子/依赖阻断。模拟单一目标开关，保留后代期望状态；计算失去资格的逆拓扑顺序、恢复资格的正拓扑顺序与停用时全部结构影响范围（含原已不具资格节点）。拒绝过期目标 revision、无效图及不满足准入的启用。
+- eligibility 仅为图资格，不能推断实际进程健康、停止或运行许可。规划器未接入真实写入，未允许混合边；实际执行需在权威锁域重新校验审批、收据、调度门、活动任务和可恢复事务。
+- 新增 5 项 node:test（4 个状态规划、1 个真实进程测试）；当前新 head CI 待核实。无公共接口、依赖或数据格式变化。仅内核及专属交接文件。
+- 下一轮优先落实权威 admission 证据与状态规划接入，保持现有 managed 独立限制，随后推进停止新调度、实际停止确认及联合事务。
+
+## D-02b：权威注册表写入预检
+- D-02a head febf3c9 的 PR CI 48591778399 四个 job 全通过；本轮开始时 main aad37dc，PR #26 尚在途，继续同一独立分支（提交前再次核实）。
+- 从 managed-tools 提取原有收据校验及读取至 managed-registry.ts；保持 schema 1、ID、审批与 digest 校验。静态写入口在共同锁内读取 managed peer（拒绝遗留锁、无效收据），随后取得静态锁并恢复事务后投影真实安装 ID/stateVersion；managed 写入口在共同锁及 managed 锁内读取静态权威 revision。
+- 所有八个写入/运行入口检查完整图及独立注册表限制，安装/卸载额外调用 D-01 planCatalogWrite；静态仍校验原卸载 token、数据决定与二次确认，managed 仍校验原审批/未决收据。联合卸载范围必须与旧单表范围一致。尚不接受跨表边；旧重复 ID/无效 peer 需人工修复，禁止自动删数据。
+- 静态生产构造器识别 LIFEOS_PLUGIN_HOME，读取对应 LIFEOS_MANAGED_HOME；自定义静态存储默认隔离，嵌入调用必须明确传 managedRoot。ManagedTools 注入实例仍需 coordinationRoot。共同锁域依赖同版本合作进程和统一配置。
+- 新增 3 个核心测试，验证真实收据、旧 token、损坏/遗留 peer 锁、旧重复 ID 阻断及跨表边限制。CI 待核实；无公共 SDK/API/CLI 签名、依赖、迁移或其他窗口业务变更；内部构造器新增可选参数。
+- 下一步：验证跨进程故障、恢复与锁作用域，设计有效状态、停止调度与事务协议后再支持混合父子依赖。
+
+## D-02a：注册表外层协调锁
+- 基线 main 748cffe（集成窗口已合并 PR #22）；D-01 head 04cce65 的 push CI 48590771998 四个 job 均成功。D-02a 独立分支 feat/kernel-catalog-coordination，保留 D-01 已合并成果，未继续修改已关闭的 PR。
+- 新增 catalog-write-lock.ts：以 LIFEOS_PLUGIN_HOME 解析的静态存储根为共同锁域，mkdir 原子获取 .catalog-write.lock，竞争立即失败，普通退出 rmdir；既有锁、异常文件及符号根安全拒绝。进程崩溃保留锁，不自动猜测持有者。
+- FilesystemSupervisor install、setEnabled、refreshStaticPage、uninstall 与 localManagedTools install、setEnabled、run、uninstall 共用外层门；现有 CLI/Web 复用方法，不改请求或 token。ManagedTools 直接注入测试/嵌入实例须显式指定 coordinationRoot 才加入跨注册表锁域；本机生产 factory 固定配置。
+- 锁序：catalog → managed → static（安装时碰撞检查，读锁结束后再进入 approval）/approval → receipts；静态写入为 catalog → static。读查询保留原锁，静态读可能触发既有事务恢复；独立审批、实验 stop/recover 仍用既有锁，不接入 catalog，避免阻断活动运行停止与恢复。managed run 保守持有外层锁到实际执行返回。
+- 新增 4 项 node:test；扩展真实 managed 进程崩溃 fixture，验证遗留协调锁阻止生命周期操作、确认原进程退出并实际恢复容器后才移除锁。当前未实现自动遗留锁恢复或跨注册表 saga。
+- 本地 git ls-remote 因 DNS 失败；完整 CI 依赖 GitHub Actions，D-02a 新 head 结果提交后核查。无依赖、迁移、SDK/API 签名改动，不触碰全局文档、业务插件或其他窗口 PR。核查 #21/#23 文件列表，当前无路径交集。
+
+## D-01 已完成内容
+- 内部 catalog-write-plan.ts 复用 SDK 完整图验证，模拟 install、replace、uninstall；校验重复 ID、精确版本、循环、后代逆序和外部依赖阻塞。绑定声明、来源、期望开关、revision 与请求。
+- 新增 6 项核心测试；仅内部图预检，仍未连接权威执行。managed 独立离线工具限制保持原样，预检 token 不构成授权。
+
+## 协调声明
+- 新的合作锁协议要求同一套 LIFEOS_PLUGIN_HOME 且所有实际写入进程使用相同版本。升级时必须停止旧 Shell/CLI/运行任务，再启用新版本；旧二进制、直接篡改存储或配置不同根目录可绕过协调。锁仅用于可信本机同一文件系统，不提供分布式锁、断电保证或授权。
+- 其他窗口沿用 Manifest v1、静态包与刷新接口；竞争时可能收到既有 store locked 类错误，刷新后由操作者重试。新锁遗留时须确认所有写入者已停止，依次核实注册表/运行收据及恢复，再人工解除；严禁直接批量删锁。
+- 集成窗口负责合并及全局文档。
+
+## 下一轮
+1. 核实 D-02a 新 PR 最新 head 的 core、application、oci-experiment、独立 live probe；通过后交集成窗口。
+2. 权威 revision、资格规划、准入及持久停用请求/收据确认已接入；下一步真实 OCI 停用与恢复验收。
+3. 混合父子启停、调度准入、活动运行确认、可恢复事务。逐步开放动态依赖声明，禁止提前扩大 managed profile。
+4. 资源归属、数据库隔离、升级/回滚、权限与任务调度。
