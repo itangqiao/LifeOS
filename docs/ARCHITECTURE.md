@@ -56,3 +56,5 @@ src/supervisor/filesystem.ts 消费 SDK 的已验证包，在独立用户私有�
 第二十四轮（ADR 0004）：统一目录复用 SDK 图验证，将静态状态与 managed 安装/审批摘要投影为完整目录，计算后代、传递停用影响及卸载结构范围。静态 status 保持原锁与事务恢复，其他快照锁外读取；查询不持有多注册表锁或调用 Docker。跨注册表写入前需统一协调入口、确定锁序及可恢复事务，当前未改变任何执行准入。
 
 第二十五轮首个业务切片 ai.intelligence：独立 Manifest 与采集/报告源代码，可信本机显式采集 CLI 请求固定官方 GitHub Releases，标准静态包经现有 Supervisor 安装。HTML 在独立回环静态服务中显示，不联网/执行代码；采集尚不由 Kernel 调度。跨注册表协调沿用 ADR 0004，暂未更改生命周期写入。
+
+第二十六轮：受限原地静态内容刷新复用 FilesystemSupervisor 单锁与严格包校验。原 activation token + 页面 SHA-256 用于乐观并发校验，完全相同 Manifest、无资源 native、单 HTML 入口内容替换；同目录原子 rename，不修改安装收据。AI 情报在锁外采集，全成功才提交；无通用升级或跨注册表写入。

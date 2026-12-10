@@ -1,32 +1,32 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-10，第二十五轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
+更新：2026-12-10，第二十六轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
 
 ## 快速恢复
 1. 读 AGENTS.md 和本文件；核实工作区、git status、分支、HEAD、远端 main、在途 PR 的 head/base/draft/CI。优先读取在途分支最新 HANDOFF；保留本地未提交改动。
-2. 优先修复验证及合并阻塞；只在当前 head 完整 CI 通过后按授权推进合并。
+2. 优先修复验证及合并阻塞；只在当前 head 完整确定性 CI 通过后按授权推进合并；外部联网探测单独记录。
 3. 按有序 TodoList 继续，只读必要专题文档。
 4. 完成或受阻时同步 HANDOFF、受影响文档、CHANGELOG、ROADMAP、版本档案；如实区分已提交、已验证和待验证。
 
 ## 检查点
-- main 已合并 PR #17：49d369acf5827aaf9bbf1a98d884fce616615d5a。
-- 本轮分支 feat/ai-release-intelligence；代码与测试检查点 ee17feba0c35e560c1c6d882c3949b425dfeb4e6；最终 head 与 PR 编号实时核实。
-- 版本档案：[v0.1.0-dev.25](releases/v0.1.0-dev.25.md)；业务插件：[AI 产品情报](../plugins/ai-intelligence/README.md)。
-- 远程 GitHub 提交，未读取用户本地工作区或真实本地数据。
+- main 已合并 PR #18：89aa1cd886f09d5ea7af2e4cbbfca8cd19a0626c。
+- 本轮分支 feat/ai-intelligence-refresh；代码与测试检查点 aaa03c9b4284571cb66435a847177a9a211109da；最终 head 与 PR 编号实时核实。
+- 版本档案：[v0.1.0-dev.26](releases/v0.1.0-dev.26.md)；业务插件：[AI 产品情报](../plugins/ai-intelligence/README.md)。
+- 使用远程 GitHub 提交；分支更新曾两次失败，核实原提交后按原 lease 重试成功。未读取用户本地工作区或真实本地数据。
 
 ## 实际进度
-- PR #17 CI 48582320030 全部通过并合并，125 项核心测试、统一目录和依赖影响预览、Chromium、真实 OCI 回归及生产构建通过。
-- 第二十五轮优先交付首个业务插件切片 ai.intelligence：官方 Codex 与 Gemini CLI GitHub Releases，独立源代码与 Manifest，可信本机显式采集命令 pnpm ai:intelligence <output.lifeos-plugin>，输出标准静态包；通过既有安装、启停、隔离 HTML 预览及物理卸载流程使用。
-- 固定 4 个 API 请求（各项目 latest 与最近 10 条），12 秒单请求超时、4 MiB 响应限额、禁止重定向，发布元数据和官方 URL 校验，去重/排序、正式版与预发布区分。报告展示北京时间、最近 10 条中过去 24 小时的发布、有限说明节选与复制核查的来源地址；部分失败明确标示，全部失败拒绝生成，输出文件拒绝覆盖。HTML 转义，无脚本或外链加载。
-- 新增 6 项核心测试（共 131 项）、固定 fixture 的 Chromium 安装/启用/独立预览/停用/卸载流程；新 CI 待确认。公开来源已核实存在，尚未实际运行新采集 CLI 或验证用户网络。
-- 范围仅 Codex/Gemini CLI 版本；非 ChatGPT/Gemini 网页产品完整日报，不使用 LLM 摘要、不自动更新/归档。刷新需生成新包后显式卸载旧快照、安装并启用；无业务资源。采集程序位于可信开发 CLI，未接入动态插件网络权限/任务 broker。卸载移除安装副本，外部导出及仓库源码由操作者管理。
-- 跨注册表生命周期协调仍遵循 ADR 0004，本轮未开放跨注册表写入、动态依赖或更改现有运行准入；优先验证可用业务切片。仅可信本机，禁止公网。
+- PR #18 CI 48583510683 全部通过并合并；131 项核心测试、固定 fixture 浏览器 AI 产品情报安装/启用/隔离预览/停用/卸载、真实 OCI 回归及生产构建通过。固定 fixture 并非真实联网采集。
+- 第二十六轮新增受限静态内容刷新：仅已启用/实际生效的无资源 native HTML 页面、完全相同的规范化 Manifest、单一入口文件的标准包；计划包含原 activation token 与内容 SHA-256，更新时重新验证。锁内同目录原子 rename，保留安装收据、开关、依赖关系及其它文件，不变更卸载计划。属于内容更新，不是任意软件包升级。
+- AI 情报 `pnpm ai:intelligence:refresh --confirm-local-refresh` 先取计划再联网，四个请求全部成功才生成并替换现有快照；失败或并发状态/内容变化保留已安装快照。刷新需重新打开或刷新浏览器页面；无自动历史、自动调度或 Web 写入口。
+- 新增 5 项核心测试（共 136 项）、固定 fixture Chromium 原地刷新验证；新 CI 待确认。另增独立非阻断 intelligence-live-probe，实际运行公开 GitHub API 采集 CLI，验证包和四个请求的结果；必须查看 job/步骤日志，不能把总 CI 绿色等同于联网成功。尚未看到新探测实际结果。
+- 仍为可信本机开发 CLI；仅覆盖 Codex/Gemini CLI 官方版本，暂无 ChatGPT/Gemini 网页产品源。无 fsync 断电保证，异常退出可能遗留临时文件（随插件卸载清理），无自动回滚历史；跨注册表生命周期协调未改变。
 
 ## 下一轮有序 TodoList
-- [ ] 核实 feat/ai-release-intelligence 在途 PR 最新 head 的完整 CI；修复失败，通过后合并。
-- [ ] 真实联网采集验证（不把 fixture 当真实发布），增加官方 ChatGPT/Gemini 产品更新源、时间窗口与稳定快照刷新方案；按网络授权、源级状态与任务进度逐步接入业务。
-- [ ] 按 ADR 0004 落实可恢复跨注册表协调、明确锁序与父子/依赖准入，禁止旧 CLI/Web 绕过；共享镜像引用/物理卸载、业务数据二次确认与故障注入。
-- [ ] 动态前端、Kernel broker、PostgreSQL/Drizzle 归属权限、历史归档、审批审计、升级回滚与真实任务进度；网络诊断及亲属图谱。
+- [ ] 核实 feat/ai-intelligence-refresh 在途 PR 最新 head 的确定性 CI（core、application、oci-experiment）及单独 intelligence-live-probe 的实际步骤结果；修复失败，通过后合并。
+- [ ] 按探测证据处理网络/源兼容；增加官方 ChatGPT/Gemini 产品更新源及结构化时间窗口，明确各源范围与失败状态。
+- [ ] 建设安全的快照历史/差异与授权采集任务、真实进度；避免无意义轮询和重复更新。
+- [ ] 按 ADR 0004 落实可恢复跨注册表协调、父子/依赖准入，禁止旧 CLI/Web 绕过；共享镜像引用、物理卸载、业务数据二次确认及故障注入。
+- [ ] 动态前端、Kernel broker、PostgreSQL/Drizzle 归属权限、完整审批审计、升级回滚；网络诊断及亲属图谱。
 
 ## 长期决策
 - 独立插件如 DLC，父子关系、依赖、独立开关、真实程序与运行资源卸载；业务数据默认保留，二次明确确认清除；共享资源保留。

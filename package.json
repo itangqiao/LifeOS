@@ -29,7 +29,8 @@
     "start:shell": "next start --hostname 127.0.0.1",
     "plugin:runtime-experiment": "node --experimental-strip-types scripts/plugin-runtime-experiment.ts",
     "plugin:managed": "node --experimental-strip-types scripts/plugin-managed.ts",
-    "ai:intelligence": "node --experimental-strip-types scripts/ai-intelligence.ts"
+    "ai:intelligence": "node --experimental-strip-types scripts/ai-intelligence.ts",
+    "ai:intelligence:refresh": "node --experimental-strip-types scripts/ai-intelligence-refresh.ts"
   },
   "dependencies": {
     "next": "^16.0.0",

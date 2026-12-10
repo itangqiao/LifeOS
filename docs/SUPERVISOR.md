@@ -65,3 +65,6 @@ GET /api/plugin-catalog 与「统一目录」Tab 展示实际安装的静态插�
 
 ## AI 产品情报首个业务插件（第二十五轮，待 CI）
 运行 `pnpm ai:intelligence .lifeos/exports/ai-intelligence-YYYYMMDD.lifeos-plugin`（替换为未使用文件名），通过 /plugins 检查、安装、启用、独立预览和卸载。收集官方 Codex/Gemini CLI latest 和最近 10 条；全部失败不生成，部分失败明确标记。刷新暂用先生成并检查新包、卸载旧包再安装启用；无自动覆盖、无业务数据资源。卸载仅删除实际安装副本，导出文件与开发源码由本机操作者管理。详见 plugins/ai-intelligence/README.md。
+
+## 静态情报原地刷新（第二十六轮，待 CI）
+已安装且实际启用 ai.intelligence 后，可信本机执行 `pnpm ai:intelligence:refresh --confirm-local-refresh`。先取 activation token 与旧 HTML SHA-256，锁外采集；四个请求全部成功后在原锁内核对启用、完全相同 Manifest、原内容摘要及无资源单入口限制，使用同目录原子 rename 替换 HTML。失败保留原快照；并发刷新、停用或其它状态变化会拒绝过期计划。安装身份、开关、依赖、卸载令牌不变；重新打开独立页面或刷新浏览器查看。仅内容替换，无通用包升级、历史回滚、自动调度或 Web 写操作。进程强制终止可能遗留临时文件，卸载时随安装副本清除；无 fsync 断电保证。

@@ -36,5 +36,7 @@ SDK API v1、独立打包、静态/受控 OCI 生命周期详见 [插件规范](
 
 PR #9 已合并：`pnpm dev` / `pnpm start` 统一启动两个服务；单独调试可用 `pnpm dev:shell`、`pnpm start:shell`、`pnpm plugin:serve`。固定回环端口 3000/3001，健康状态可在插件管理中心查看。该统一启动流程已通过 CI。
 
-## 首个业务插件（开发分支）
-[AI 产品情报](plugins/ai-intelligence/README.md) 提供 Codex/Gemini CLI 官方版本快照，可生成独立安装包；当前新 CI 待确认，尚未实测联网采集 CLI。
+## 首个业务插件
+[AI 产品情报](plugins/ai-intelligence/README.md) 提供 Codex/Gemini CLI 官方版本快照，可生成独立安装包；PR #18 已通过确定性生命周期 CI；真实联网采集需单独核查。
+
+第二十六轮开发分支支持 `pnpm ai:intelligence:refresh --confirm-local-refresh` 原地更新已启用情报插件，四请求全部成功才提交；待新 CI。
