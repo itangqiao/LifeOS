@@ -52,3 +52,5 @@ PR #15 首次 CI 48578036455 核心 114 项通过，OCI managed smoke daemon bas
 PR #15 CI 48578851968 全部通过，日志确认 OCI managed tool installation, approval, execution and removal passed。第二十三轮新增 4 项核心测试（共 120 项），覆盖丢失创建回复后的移除证据、恢复证据持久化和非法证据拒绝、只读摘要脱敏；更新真实未启动孤儿/运行中孤儿/缺失记录测试，并增加真实 managed 执行中断→人工确认解除测试隔离锁→恢复→停用→撤销→卸载登记。新 CI 待确认；无用户本机测试。
 
 PR #16 CI 48581067211 全部通过，日志确认 OCI managed crash recovery and uninstall passed。第二十四轮新增 5 项核心测试（共 125 项）：混合目录与敏感字段剔除、父子/传递影响和卸载阻塞、状态区分、重复/缺失/版本/循环拒绝及超限拒绝；Chromium 增加实际静态包和 managed fixture 同页、类型筛选、影响详情及搜索。新 CI 待确认，浏览器 fixture 不执行 managed 镜像。
+
+PR #17 CI 48582320030 全部通过，125 项核心、应用及 OCI 回归通过。第二十五轮新增 6 项核心测试（共 131 项）：官方来源/元数据、固定请求与排序去重、部分/全部失败、响应限额、报告转义/时间窗口及真实文件 Supervisor 生命周期；Chromium 使用固定 fixture 验证业务插件安装、启用、隔离页面、停用及卸载。fixture 不是联网采集；最新 CI 待确认。

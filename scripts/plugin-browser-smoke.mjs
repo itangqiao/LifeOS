@@ -45,8 +45,8 @@ try{
  await page.getByText('页面服务就绪',{exact:true}).waitFor();
  await page.getByRole('button',{name:'检测服务',exact:true}).click();
  await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
- async function install(){
-  await page.locator('input[type=file]').setInputFiles(process.argv[2]);
+ async function install(file=process.argv[2]){
+  await page.locator('input[type=file]').setInputFiles(file);
   await page.getByRole('button',{name:'检查安装包',exact:true}).click();
   await page.getByRole('button',{name:'确认安装文件',exact:true}).click();
  }
@@ -118,4 +118,26 @@ try{
  await assert.rejects(access(note),e=>e.code==='ENOENT');
  assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
  console.log('Chromium plugin interaction, isolated static page, retention, reinstall and purge smoke passed');
+ if(process.argv[3]){
+  await install(process.argv[3]);
+  const intel=page.getByRole('row').filter({hasText:'ai.intelligence'});
+  await intel.getByRole('button',{name:'启用',exact:true}).click();
+  await intel.getByText('已启用',{exact:true}).waitFor();
+  await intel.getByRole('button',{name:'打开预览',exact:true}).click();
+  await page.getByRole('button',{name:'独立页面',exact:true}).click();
+  const intelligence=page.frameLocator('iframe[title="插件独立页面"]');
+  await intelligence.getByRole('heading',{name:'AI 产品情报',exact:true}).waitFor();
+  await intelligence.getByRole('heading',{name:'OpenAI Codex',exact:true}).waitFor();
+  await intelligence.getByRole('heading',{name:'Google Gemini CLI',exact:true}).waitFor();
+  assert.equal(await intelligence.locator('script').count(),0);
+  await intel.getByRole('button',{name:'停用',exact:true}).click();
+  await intel.getByText('已停用',{exact:true}).waitFor();
+  await intel.getByRole('button',{name:'卸载',exact:true}).click();
+  await page.getByRole('button',{name:'下一步',exact:true}).click();
+  await page.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();
+  await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
+  assert.equal((await fetch('http://127.0.0.1:3001/view/ai.intelligence')).status,404);
+  console.log('AI intelligence independent plugin browser lifecycle passed (deterministic fixture)');
+ }
+
 }finally{try{if(browser)await browser.close();}finally{probe.closeAllConnections();await new Promise(resolve=>probe.close(resolve));}}

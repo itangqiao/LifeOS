@@ -145,7 +145,8 @@ jobs:
           node -e "const fs=require('node:fs'),p='plugins/ci.web/manifest.json',m=JSON.parse(fs.readFileSync(p));m.resources=[{kind:'file',key:'notes',retention:'business'}];fs.writeFileSync(p,JSON.stringify(m))"
           node --experimental-strip-types scripts/plugin-package.ts pack plugins/ci.web /tmp/ci-web.lifeos-plugin
           node scripts/plugin-web-smoke.mjs /tmp/ci-web.lifeos-plugin
-          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node scripts/plugin-browser-smoke.mjs /tmp/ci-web.lifeos-plugin
+          node --experimental-strip-types scripts/ai-intelligence-fixture.ts "$LIFEOS_DATA_DIR/ai-intelligence.lifeos-plugin"
+          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node scripts/plugin-browser-smoke.mjs /tmp/ci-web.lifeos-plugin "$LIFEOS_DATA_DIR/ai-intelligence.lifeos-plugin"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/business")"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/transactions")"
