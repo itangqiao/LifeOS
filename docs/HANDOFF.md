@@ -1,39 +1,42 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-10，第二十七轮（用户确认范围调整）。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
+更新：2026-12-11，第二十八轮（并行集成 I-01）。Git、PR、CI 实际结果优先于本快照。
 
 ## 快速恢复
-1. 读 AGENTS.md 和本文件；核实工作区、git status、分支、HEAD、远端 main、在途 PR 的 head/base/draft/CI。优先读取在途分支最新 HANDOFF；保留本地未提交改动。
-2. 优先修复验证及合并阻塞；只在当前 head 完整确定性 CI 通过后按授权推进合并；外部联网探测单独记录。
-3. 按有序 TodoList 继续，只读必要专题文档。
-4. 完成或受阻时同步 HANDOFF、受影响文档、CHANGELOG、ROADMAP、版本档案；如实区分已提交、已验证和待验证。
+1. 读 AGENTS.md、本文件、ROADMAP、PRODUCT，再核实 main、所有在途 PR 最新 head/base/draft/CI 及各分支 docs/workstreams/。本地开发使用独立 worktree，远程使用独立分支。
+2. A/B/C/D 分别负责 AI 情报、网络诊断、亲属图谱、插件引擎；仅集成窗口维护全局 ROADMAP、HANDOFF、CHANGELOG 和版本档案。禁止覆盖其他窗口成果、强推或擅自合并。
+3. 仅当窗口完成模块验收、PR 非 Draft、最新 head 的 core/application/oci-experiment 均通过且依赖满足，才由集成窗口按依赖合并；联网探测单独记录。每次合并后重新核实剩余 PR 与主线。
 
-## 检查点
-- main 已合并 PR #19：a21240363924c37183beabe1abc9d43fa42efdee。
-- 本轮分支 feat/roadmap-scope-refinement；最终 head、PR 编号与 CI 实时核实。
-- 版本档案：[v0.1.0-dev.27](releases/v0.1.0-dev.27.md)；业务插件：[AI 产品情报](../plugins/ai-intelligence/README.md)。
-- 使用远程 GitHub 提交；分支更新曾两次失败，核实原提交后按原 lease 重试成功。未读取用户本地工作区或真实本地数据。
+## 主线与验收
+- main 基线 8e7df50ce7c927dd27acfd0722ecf399d1648a60，PR #20 已合并；head 543af8d 的 CI 48587153412 四个 job 全部成功（core/application/oci-experiment/intelligence-live-probe）。PR #19 已合并，原有联网探测证据见 dev.27。
+- 用户确认的七项排除持续有效：Gemini 产品功能、Gemini CLI 版本、Google AI Studio、OpenAI API、Google AI API 更新，数字资产中心，独立个人服务器与服务管理。保留已有代码/数据与部署、网络、安全。
+- 版本档案：[v0.1.0-dev.28](releases/v0.1.0-dev.28.md)（集成检查点，非正式发布）。
 
-## 实际进度
-- PR #19 CI 48585565176 四个 job 全部通过并合并；136 项核心测试、原地刷新、Chromium 与真实 OCI 回归均通过；独立 intelligence-live-probe 步骤成功，Codex/Gemini CLI 四个真实请求全部返回 ok。
-- 用户于 2026-12-10 确认删除七项后续开发任务：Gemini 产品功能更新、Gemini CLI 版本更新、Google AI Studio 更新、OpenAI API 更新、Google AI API 更新、数字资产中心、个人服务器与服务管理（独立业务插件）。此为长期范围约束，禁止自行重新加入。
-- 保留 ChatGPT 产品/订阅权益价格额度、Codex、OpenAI 模型发布与能力、每日情报、历史差异、重要通知；完整网络诊断、亲属图谱及全部未取消的插件基座/安全/部署/开发体验任务。
-- 规划模块目录移除 intel.google 和 assets 占位；intel 描述收敛到保留产品。保留已有代码、实际安装、旧登记及历史数据，不修改采集器当前行为；原有 Gemini CLI 代码/测试保留兼容。新增 2 项核心测试（预计共 138 项，待 CI），检查剩余图与旧状态保留。
-- 仍未访问用户本机；范围调整无数据迁移、无主动删除持久化记录。历史版本档案不重写。新 CI 待确认。
+## 各窗口快照（待验收，未进入 main）
+| 窗口 | 分支/head（检查时） | PR/验收 |
+|---|---|---|
+| A | feat/chatgpt-release-notes / 9c695ac | 官方 ChatGPT 更新日志采集、报告、fixture、CI 调整；检查时未见 PR 或对应 pull_request CI，未见独立交接。 |
+| B | feat/network-local-diagnostics / 00150fd | Draft #21；48590697192 core/OCI/live 成功，application 进行中；插件专属浏览器及用户本机实际探测未完成。 |
+| C | feat/family-graph-snapshot / 4be006f | Draft #23；未见对应 pull_request CI；关系库真实安装、Graphviz 中文、浏览器验收待执行。 |
+| D | feat/kernel-graph-preflight / 04cce65 | Draft #22；未见对应 pull_request CI；仅内部纯图预检，未接入执行入口，无公共 SDK 变更。 |
+
+各窗口交接分别在对应分支的 docs/workstreams/network-diagnostics.md、family-graph.md、kernel.md；A 后续补交接。main 目前尚无 workstreams 目录，不从在途分支复制未完成工作。
+
+## 冲突与依赖
+- 四个分支均从上述基线出发，当前 diff 文件路径无交集；A 涉及共享 CI 和情报 fixture，后续与其他验收改动重新比较。B/C/D 仅新增独立文件；当前无共享锁文件或数据库迁移变更。
+- C 使用固定 relationship.js@1.2.9 和系统 Graphviz，真实安装、许可证、可复现依赖与生成包验收待确认；任何新增运行依赖须先协调。
+- 当前静态插件 A/B/C 可沿用 Manifest v1、Supervisor；D 内部预检可独立合并。优先 D（验收满足时），A/B/C 静态交付可独立排序，动态联网、数据持久化及跨注册表写操作等待公共契约。
+- B/C 实际插件 ID 与规划目录映射待协调；不将占位视为已实现。锁序建议、资源归属、授权与数据保留策略由 D 设计、集成窗口审核。
+- 25 条分支（含 main）初次盘点；20 个历史 PR 已合并，旧 foundation 分支有历史修复提交未直接进入 main，后续 PR #2 已包含修复方向；不删除旧分支或重放旧变更。
 
 ## 下一轮有序 TodoList
-- [ ] 核实 feat/roadmap-scope-refinement 在途 PR 的确定性 CI（core、application、oci-experiment），单独核实 intelligence-live-probe；通过后合并。
-- [ ] AI 情报：扩充 ChatGPT 官方产品、会员权益/价格/额度、Codex 功能与版本、OpenAI 模型发布与能力来源；按用户确认范围限制新增源。
-- [ ] 情报历史/变化对比、授权自动日报与重要通知；真实任务进度和来源失败处理。
-- [ ] 网络诊断中心：本机/DNS/IPv4/IPv6、代理、路由、运营商、全球探针、目标/回程、历史趋势与异常检测。
-- [ ] 亲属关系图谱：四川/泸州称谓和关系连线。
-- [ ] 按 ADR 0004 完善跨注册表协调、父子依赖、动态前端/常驻服务、镜像及资源归属、业务数据保留/二次确认、升级回滚、权限/审计、异常恢复与遗留锁、Kernel broker、数据库与任务中心、认证安全。
-- [ ] SDK/CLI、开发者文档/示范插件、UI 组件、移动端、Docker Compose/1Panel 自托管与持续测试。
+- [ ] 复核 A 提交 PR 和独立交接、B/C/D Draft 状态、每个最新 head CI；修复/验收由各窗口完成。
+- [ ] 满足门槛后按依赖逐个合并，核对主线和剩余 PR；更新 CHANGELOG、ROADMAP 和下一版本档案。
+- [ ] D：共享锁域、权威 revision、跨注册表事务与故障注入；公共接口提协调说明。
+- [ ] A：保留范围内官方产品/会员/模型/Codex 来源、历史差异与日报通知。
+- [ ] B：路由/DNS/代理证据、NextTrace/MTR、Globalping、运营商/回程、趋势与通知。
+- [ ] C：真实称谓和图谱验证、带出处的泸州称谓、交互与私有数据生命周期。
+- [ ] 保留 Kernel 安全、数据库、任务中心、认证、SDK/CLI、移动端、Docker Compose/1Panel、自托管、完整测试。
 
 ## 长期决策
-- 独立插件如 DLC，父子关系、依赖、独立开关、真实程序与运行资源卸载；业务数据默认保留，二次明确确认清除；共享资源保留。
-- 1Panel 风格，紧凑表格、Tab、统一操作反馈与骨架屏；进度来自真实事件。
-- Next.js App Router + TypeScript，成熟方案优先，保留 node:test + Playwright。
-- 公开仓库禁止个人数据、密钥和运行日志；每轮同步文档、版本、兼容及真实验收。
-
-专题：README、ROADMAP、docs/ARCHITECTURE.md、docs/PLUGIN_SPEC.md、docs/SUPERVISOR.md、docs/TESTING.md、docs/KNOWN_ISSUES.md、docs/adr/0004-unified-plugin-catalog.md。
+插件 DLC、父子依赖、真实资源卸载；业务数据默认保留并二次确认清除，共享资源保留。1Panel 风格、真实进度、Next.js/TS、node:test + Playwright；公开仓库禁个人数据、密钥、运行日志。每轮记录真实验收、已知问题及兼容性。未访问用户本机；本轮仅远端集成文档，无业务代码和依赖/数据变更。
