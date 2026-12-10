@@ -30,3 +30,5 @@ SDK API v1 声明校验已合并：`pnpm plugin:validate plugins/example/manifes
 - [路线图](ROADMAP.md)
 
 公开仓库用于开发和 CI；个人数据、密钥和运行文件留在私有环境。许可证待确定。
+
+静态插件启停及 Chromium 生命周期测试已通过 PR #7。第十一轮开发分支提供 `pnpm plugin:serve`（独立回环端口 3001），用于插件管理中的静态页面预览；仅可信本机使用，需与主服务共享插件存储。

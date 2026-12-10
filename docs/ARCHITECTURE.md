@@ -25,3 +25,6 @@ src/supervisor/filesystem.ts 消费 SDK 的已验证包，在独立用户私有�
 本机 Web adapter 位于 app/api/plugins，复用文件 Supervisor；/plugins 独立于规划模块登记。上传仅有限体积原始字节、SHA-256 预览绑定，删除计划由服务端校验。禁止插件内容通过 Shell 同源渲染，后续隔离执行独立设计。
 
 文件收据成为静态插件启停状态来源，独立 stateVersion 防止旧状态令牌重放；Web adapter 计算依赖图有效状态，按声明入口安全读取 HTML，经 JSON 传输及 React 纯文本转义展示。出于安全边界，暂缓 iframe 渲染，直到独立来源及导航控制完成。真实运行时与权限仍待建设。
+
+## 静态页面独立来源
+新增 Node HTTP 只读服务 src/supervisor/static-origin.ts，固定 loopback 3001，Shell 3000。仅声明入口和 health，无管理 API；状态和文件读取仍由现有 Supervisor 控制。CSP sandbox + iframe sandbox 禁止脚本、表单及外部子资源；纯文本源码检查入口保留。显式启动独立服务，不改变应用依赖锁。此为可信内容静态预览阶段，尚不支持不可信代码、独立每插件来源、任意导航控制或后端运行隔离。

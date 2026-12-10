@@ -24,3 +24,5 @@ PR #5 首次 CI 48560646492：application 全部通过，core 42/44；两项因 
 PR #6 CI 48562062709 全部通过并合并。新增 6 项启停/预览测试，共 61 项；HTTP smoke 验证禁用、开启、过期令牌和预览访问。CI 单独安装固定 Playwright 1.56.1 + Chromium，真实执行文件选择、检查、安装、启用、源码预览（脚本只显示文本）、停用、保留数据卸载。新 CI 尚待确认；不代表完整视觉验收。
 
 PR #7 首次 CI 48563587402：core 61 项测试、CLI、类型检查及生产构建通过；Playwright 1.56.1 安装 Chromium 因 ubuntu-latest 指向 Ubuntu 26.04 而失败。固定 CI runner 为 ubuntu-24.04，保留 node:test + Playwright，不引入 Vitest。CLI smoke 新增 status/enable/disable；浏览器 smoke 增加写入测试业务文件、保留卸载、重装读取、错误确认阻断、正确确认清除及残留检查。修复后 CI 待确认。
+
+PR #7 最终 CI 48564578423 全部通过，日志确认 Chromium plugin interaction, retention, reinstall and purge smoke passed，已合并 ac7f491。第十一轮新增 3 项独立来源 HTTP 安全测试（合计 64 项），浏览器 smoke 增加独立页面真实渲染、sandbox、脚本拦截、外部图片子资源拦截、停用及卸载后新请求拒绝。新 CI 待确认。

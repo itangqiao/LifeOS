@@ -23,3 +23,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## CLI 启停
 `pnpm plugin:status` 返回真实状态及 token；`pnpm plugin:enable <id> <token>`、`pnpm plugin:disable <id> <token>` 使用与 Web 相同的锁和状态校验。每次操作后使用新 token。原 plugin:list 输出保持兼容。当前启停控制静态源码访问，无进程执行；已加载内容不可强制撤回。
+
+## 独立静态页面来源（开发分支）
+第二终端运行 `pnpm plugin:serve`（与主应用共享 LIFEOS_PLUGIN_HOME），固定监听 127.0.0.1:3001。工作台打开插件预览后选择「独立页面」。服务仅接受精确 Host、GET /health 和 GET /view/<id>，每次读取均复用 Supervisor 的有效启用与入口安全检查。响应使用 CSP sandbox、脚本/连接/嵌套页面禁止、表单禁止、内联样式和 data 图片允许、frame-ancestors 限制主工作台；UI 同时使用空 sandbox iframe。无管理 API、无任意资源路由、无跨域授权或 Cookie 处理。停止服务可保留源码预览。禁止公网/反代；仅可信本机包。不能保证框内自导航或撤回已加载内容；不得视为不可信代码的安全沙箱。动态 JS、相对资源、多插件独立来源、权限与服务端执行仍待后续设计。
