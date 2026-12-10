@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp,rm,stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join,resolve } from 'node:path';
-import { RunReceipts,type RunJournal } from './run-receipts.ts';
+import { RunReceipts,assertNoUnresolvedRuns,type RunJournal } from './run-receipts.ts';
 import { localApprovals } from './runtime-approvals.ts';
 import { assertDaemonBaseline } from './daemon-policy.ts';
 import { planOfflineRuntime } from './runtime-policy.ts';
@@ -156,10 +156,14 @@ async function admittedRun(manifest:unknown,approval:unknown,timeoutMs:number,ex
  const store=receipts();
  return localApprovals().withApproved(manifest,approval,record=>{
   if(expectedApprovalId!==undefined&&record.approvalId!==expectedApprovalId)throw Error('managed installation approval changed; reinstall required');
-  return store.locked(root=>localCommand(async(command,daemon)=>{
-   if(expectedApprovalId!==undefined)await checkManagedDaemon(command);
-   return executeOffline(manifest,record.approval,command,timeoutMs,store.journal(root,daemon),record.approvalId);
-  }));
+  return store.locked(async root=>{
+   // Recheck receipts inside the actual execution lock, before Docker is called.
+   if(expectedApprovalId!==undefined)assertNoUnresolvedRuns(await store.list(root),record.approval.pluginId);
+   return localCommand(async(command,daemon)=>{
+    if(expectedApprovalId!==undefined)await checkManagedDaemon(command);
+    return executeOffline(manifest,record.approval,command,timeoutMs,store.journal(root,daemon),record.approvalId);
+   });
+  });
  });
 }
 export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutMs=15000){

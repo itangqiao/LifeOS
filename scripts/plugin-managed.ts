@@ -9,9 +9,12 @@ async function main(){
  if(cmd==='list'&&!args.length)result=await m.list();
  else if(cmd==='install'&&args.length===3&&args[2]==='--confirm-local-install')result=await m.install(await read(args[0]),await read(args[1]));
  else if((cmd==='enable'||cmd==='disable')&&args.length===2)result=await m.setEnabled(args[0],cmd==='enable',args[1]);
+ else if(cmd==='request-drain'&&args.length===3&&args[2]==='--confirm-local-drain')result=await m.requestDrain(args[0],args[1]);
+ else if(cmd==='drain-status'&&args.length===1)result=await m.drainStatus(args[0]);
+ else if(cmd==='finish-drain'&&args.length===3&&args[2]==='--confirm-local-drain')result=await m.finishDrain(args[0],args[1]);
  else if(cmd==='run'&&args.length===2&&args[1]==='--confirm-local-run'){const r=await m.run(args[0]);result=r;if(r.exitCode!==0)process.exitCode=1;}
  else if(cmd==='uninstall'&&args.length===3&&args[2]==='--confirm-local-uninstall')result=await m.uninstall(args[0],args[1]);
- else throw Error('Usage: plugin:managed list | install <manifest> <approval> --confirm-local-install | enable/disable <id> <token> | run <id> --confirm-local-run | uninstall <id> <token> --confirm-local-uninstall');
+ else throw Error('Usage: plugin:managed list | install <manifest> <approval> --confirm-local-install | enable/disable <id> <token> | request-drain <id> <token> --confirm-local-drain | drain-status <id> | finish-drain <id> <token> --confirm-local-drain | run <id> --confirm-local-run | uninstall <id> <token> --confirm-local-uninstall');
  console.log(JSON.stringify(result,null,2));
 }
 main().catch(e=>{console.error(e instanceof Error?e.message:String(e));process.exitCode=1;});

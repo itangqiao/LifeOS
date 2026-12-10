@@ -7,6 +7,7 @@ import { recoverTransactions, transact } from './transactions.ts';
 import { withCatalogWriteLock } from './catalog-write-lock.ts';
 import { assertIndependentCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
 import { readManagedCatalogPeer } from './managed-registry.ts';
+import { planCatalogActivation } from './catalog-activation.ts';
 
 type Receipt={manifest:PluginManifest; installation:string; desiredEnabled:boolean; stateVersion:string};
 export type PluginStatus={manifest:PluginManifest; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
@@ -101,13 +102,14 @@ export class FilesystemSupervisor{
   list(){return this.run(async root=>(await this.receipts(root)).map(r=>r.manifest));}
   status(){return this.run(async root=>snapshot(await this.receipts(root)));}
   setEnabled(id:string,enabled:boolean,token:string){
-    return this.mutate(async root=>{
+    return this.mutate(async (root,all)=>{
       const records=await this.receipts(root),current=snapshot(records);
       if(token!==current.token)throw Error('stale activation state; refresh plugin list');
       if(typeof enabled!=='boolean')throw Error('invalid activation state');
       const r=records.find(r=>r.manifest.id===id),s=current.statuses.find(s=>s.manifest.id===id);
       if(!r||!s)throw Error('plugin not installed');
       if(enabled&&s.blockedBy.length)throw Error('inactive dependencies: '+s.blockedBy.join(', '));
+      planCatalogActivation(all,{id,enabled,revision:r.installation+':'+r.stateVersion});
       if(r.desiredEnabled===enabled)return current;
       const dir=join(root,'installed',key(id)),target=join(dir,'receipt.json'),temp=join(dir,'receipt-'+randomUUID()+'.tmp');
       const next={...r,desiredEnabled:enabled,stateVersion:randomUUID()};

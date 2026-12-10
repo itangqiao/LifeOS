@@ -4,6 +4,7 @@ import { resolve,join } from 'node:path';
 import { parseManifest,type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { planOfflineRuntime,type RuntimeApproval } from './runtime-policy.ts';
 import type { CatalogWriteRecord } from './catalog-write-plan.ts';
+import { drainMarkerPattern } from './managed-drain.ts';
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 export const managedReceiptKey=(id:string)=>{
@@ -27,6 +28,9 @@ export async function readManagedRecords(root:string){
    const out:ManagedTool[]=[];
    for(const name of (await readdir(root)).sort()){
     if(name==='.lock'||/^\.tmp-[a-f0-9-]{36}$/.test(name))continue;
+    if(drainMarkerPattern.test(name)){
+     const marker=await lstat(join(root,name));if(!marker.isDirectory()||marker.isSymbolicLink())throw Error('unsafe managed drain marker');continue;
+    }
     if(!/^[a-f0-9]{64}\.json$/.test(name))throw Error('unexpected managed receipt');
     const p=join(root,name),s=await lstat(p);
     if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>65536)throw Error('unsafe managed receipt');
