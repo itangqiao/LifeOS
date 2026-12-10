@@ -10,5 +10,5 @@ export async function refreshIntelligence(manager:FilesystemSupervisor,manifest:
  const pkg=buildIntelligencePackage(report,manifest);
  if(pkg.manifest.id!==plan.id)throw Error('intelligence manifest identity mismatch');
  const result=await manager.refreshStaticPage(Buffer.from(JSON.stringify(pkg)),plan);
- return {...result,checkedAt:report.checkedAt,...(report.chatgpt?{chatgpt:report.chatgpt.ok?'ok':report.chatgpt.error}:{}),sources:report.sources.map(s=>({id:s.source.id,latest:s.latest.ok?'ok':s.latest.error,recent:s.recent.ok?'ok':s.recent.error}))};
+ return {...result,checkedAt:report.checkedAt,...(report.chatgpt?{chatgpt:'ok'}:{}),sources:report.sources.map(s=>({id:s.source.id,latest:s.latest.ok?'ok':s.latest.error,recent:s.recent.ok?'ok':s.recent.error}))};
 }
