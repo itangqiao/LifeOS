@@ -37,8 +37,8 @@ pnpm plugin:inspect demo.notes.lifeos-plugin
 
 采用小型 JSON 包（format、manifest、files），每个文件包含 dist/ 相对路径、字节数、SHA-256、规范 Base64。只收录 manifest 和 dist 文件，避免默认收录源码、配置及依赖；dist 内仍须人工审查敏感内容。最多 256 个文件、每文件 2 MiB、总载荷 8 MiB、JSON 12 MiB。拒绝路径穿越、链接、大小写冲突及缺失入口。SHA-256 仅验证内容完整性，不能证明发布者身份。包适合初期小型静态插件，后续评估成熟归档/签名规范；不支持不可信并发修改的构建目录。静态 UI 的隔离及动态服务运行仍由后续 Supervisor 实现。
 
-## Supervisor 文件生命周期（开发分支）
+## Supervisor 文件生命周期（PR #5 已合并）
 
-`pnpm plugin:install <package>`、`pnpm plugin:list`、`pnpm plugin:plan <id>`；从 plan 复制 token 后执行 `pnpm plugin:uninstall <id> <token> --keep-data`。删除业务文件须改为 `--purge-data --confirm-purge=<id>`，确认范围包括受影响的子插件。未明确选择即拒绝；界面未来默认保留。安装只支持无能力请求、无服务入口的静态 native 或 composite，以及 file/cache/config 资源；数据库和执行类资源拒绝。实际落盘、依赖阻断、计划防过期、物理清理和同版本兼容数据恢复由文件 Supervisor 管理。尚不启用/执行插件、不提供 Web 接口或自动升级。见 docs/SUPERVISOR.md。
+`pnpm plugin:install <package>`、`pnpm plugin:list`、`pnpm plugin:plan <id>`；从 plan 复制 token 后执行 `pnpm plugin:uninstall <id> <token> --keep-data`。删除业务文件须改为 `--purge-data --confirm-purge=<id>`，确认范围包括受影响的子插件。未明确选择即拒绝；界面未来默认保留。安装只支持无能力请求、无服务入口的静态 native 或 composite，以及 file/cache/config 资源；数据库和执行类资源拒绝。实际落盘、依赖阻断、计划防过期、物理清理和同版本兼容数据恢复由文件 Supervisor 管理。尚不启用/执行插件或自动升级。本轮新增本机 Web 管理接口（待 CI）。见 docs/SUPERVISOR.md。
 
 文件 Supervisor 增加持久化事务日志：仅在完整暂存与预检后发布事务，提交前回滚、提交后清理。进程遗留锁需确认无活跃持有者后人工解除；断电一致性、运行隔离及数据库事务仍待实现。
