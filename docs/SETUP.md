@@ -26,3 +26,5 @@
 - PR #7 Chromium CI 48564578423 已通过。第十一轮开发分支提供独立静态预览：主应用 `pnpm dev`（127.0.0.1:3000），另一个终端 `pnpm plugin:serve`（127.0.0.1:3001）。两个进程需同一工作目录或同一 LIFEOS_PLUGIN_HOME；端口固定且占用时退出。仅可信本机，禁止反向代理和公网部署。测试依赖不变。
 
 - 第十三轮开发分支：`pnpm dev` 自动启动 3000/3001；`pnpm build && pnpm start` 启动生产构建及静态来源。Ctrl+C 联动停止；端口占用时退出，先停止已有服务。单独调试使用 `pnpm dev:shell` 或 `pnpm start:shell` 加 `pnpm plugin:serve`。共享同一 LIFEOS_PLUGIN_HOME；固定端口和健康匹配，无新增应用依赖。新 CI 待确认。
+
+- PR #9 统一启动 CI 已通过。第十五轮 OCI 实验可选，需要本机 Docker CLI 和可访问 Unix socket、可信预拉取 digest 镜像；不属于默认 pnpm dev/start 依赖。Linux 默认 /usr/bin/docker 与 /var/run/docker.sock，其他本机环境使用 LIFEOS_DOCKER_BIN/LIFEOS_DOCKER_SOCKET 绝对路径。详见 Supervisor；真实 CI 待确认。

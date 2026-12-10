@@ -34,3 +34,5 @@ src/supervisor/filesystem.ts 消费 SDK 的已验证包，在独立用户私有�
 
 ## 动态运行隔离方向（ADR 0003）
 选择成熟 OCI 容器运行时作为动态 service/tool 的隔离方向；Shell 不直接执行上传代码。初期 offline-tool-v1 计划要求操作者独立批准精确 ID/version 和镜像 digest，固定无网络、无挂载、非 root、只读和资源限制。当前仅纯函数计划校验，无容器启动。后续镜像预检、审批、受控 adapter、每插件来源与 Kernel broker 分阶段落实；见 docs/adr/0003-dynamic-plugin-isolation.md。
+
+第十五轮按 ADR 0003 新增 OCI 实验 adapter（开发分支）：从批准的 digest 解析本机不可变镜像 ID，拒绝声明持久卷，创建后核查容器实际配置再启动；固定 Unix socket、隔离 Docker CLI 配置、限制输出/时长、校验退出状态及按运行标签清理。仅操作者本机实验 CLI；不接入 Shell、安装收据或动态启停，尚无 daemon 安全基线及持久化崩溃恢复。

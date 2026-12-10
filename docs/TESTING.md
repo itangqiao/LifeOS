@@ -32,3 +32,5 @@ PR #8 首次 CI 48565763711：64 项核心测试、CLI、类型、生产构建�
 PR #8 CI 48566954891 全部成功，日志确认 Chromium isolated static page、retention、reinstall、purge smoke passed，已合并。第十三轮新增 4 项服务健康测试（共 68 项）；CI 使用统一启动器，检验健康 API/UI、端口占用拒绝、SIGTERM 后两服务不可访问，并保留原生命周期验收。新 CI 待确认。
 
 PR #9 首次 CI 48568445192：68 项核心测试、CLI、frozen install 通过；tests/plugin-service-health.test.ts 的 HeadersInit 类型错误，构建与 Chromium 未执行。已显式标注 HeadersInit[]，新增 5 项离线 OCI 参数计划测试（共 73 项）：固定限制、审批绑定、拒绝非 digest/非法镜像、拒绝额外能力及资源、稳定容器标识。新 CI 待确认；未启动 Docker。
+
+PR #9 最终 CI 48569284462 全部成功，73 项核心测试与统一启动、端口冲突、关闭及 Chromium 通过。第十五轮新增 8 项 OCI adapter 单测（共 81 项）：digest/platform/volume、Hub 名称、退出状态、配置拒绝、超时/丢失创建回复、清理失败/所有权、无效审批及有限命令输出。独立 oci-experiment job 准备官方 hello-world 测试镜像、提取 digest、运行实验并检查实际退出输出及容器残留。新 CI 尚待确认；真实隔离负向测试后续补齐。

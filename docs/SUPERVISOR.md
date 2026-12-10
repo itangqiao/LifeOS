@@ -32,3 +32,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 动态运行计划（开发分支）
 按 ADR 0003 新增 src/supervisor/runtime-policy.ts，校验独立审批并生成默认拒绝的 offline-tool-v1 OCI 参数。该模块不调用运行时；文件 Supervisor 继续拒绝动态入口。待镜像预检、审批存储、受控执行、停止和清理真实验收后才开放。
+
+## OCI 离线实验（开发分支，待 CI）
+仅本机可信操作者使用 `pnpm plugin:runtime-experiment <local-manifest.json> <operator-approval.json> --confirm-local-experiment`。审批 JSON 包含 pluginId、version、profile（offline-tool-v1）、image（完整仓库名@sha256:摘要）；操作者事先可信获取并本地准备镜像。实验不自动拉取镜像，不读取上传包，不支持额外命令或 flags。默认 /usr/bin/docker 和 /var/run/docker.sock，可在本机设置 LIFEOS_DOCKER_BIN/LIFEOS_DOCKER_SOCKET 为绝对路径（仅 Unix socket）。运行前核查镜像和实际容器配置；15 秒默认执行超时、64 KiB 合并输出限制，结束后按唯一运行标签/容器 ID 清理并复查。清理失败时报告 run ID，操作者核对 Docker 容器及标签后手动处理。进程被杀、daemon 不可用或迟到创建可能残留，暂无持久化恢复；不要盲目删除所有容器。此实验并非完整不可信沙箱，不能在公网或 Web 调用。
