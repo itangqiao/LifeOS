@@ -1,4 +1,4 @@
-# 网络诊断中心（B-08）
+# 网络诊断中心（B-09）
 
 独立可安装静态报告插件，ID `network.diagnostics`，复用 SDK v1 与现有文件 Supervisor。规划占位 network / network.local / network.trace / network.probe 不变；当前实际插件为独立根节点，无公共 API 变更、无第三方依赖。后续父子插件映射需与集成窗口协调，避免双重登记。
 
@@ -55,10 +55,18 @@ node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/e
 
 报告分别展示两次测量及目标 RTT；声明端点互换、同工具、实际结束时间相差 ≤15 分钟且两个工具结果成功时标为 matched。工具成功与目标回应分开；不同端点、时间、工具或测量失败均明确降级。导入文件未签名，匹配不证明主机身份或真实源地址；接口/独立 HTTPS 出口仅为来源候选。两次主动探测不等于同一数据包的回程，NAT/防火墙/动态路由可能影响；不推断单向延迟、商业等级或完整 AS 路径。真实双主机实测待完成。
 
+## 私有历史与趋势（可选）
+
+`--history-profile=home-telecom` 显式保存精简快照至仓库根目录 .lifeos/network-history/<profile>/。档案名仅 ASCII 字母数字、下划线及连字符（最多 32），操作者应按主机、网络环境及代理节点分别建档。同一代理端口切换节点仍须换档案。目录要求当前用户私有权限、拒绝最终目录符号链接；记录 0600，以同目录临时文件及排他链接追加，不覆盖，最多读取最近 90 个匹配文件，每个 32 KiB；无效记录计数并跳过。不自动删除既有档案；操作者自行删除或归档，卸载插件不会清理外部文件。
+
+建议与 `--quality-samples=3 --egress --trace=mtr` 配合。仅保留目标、路径、端口、样本数、统计、观测出口 IP、路由指纹和时间；无完整网卡/DNS/原始报告、无第三方上传。序列按档案、目标、路径、端口、采样次数隔离；不同配置不合并。当前报告最多展示 90 份匹配时间点的表格。至少 3 个有效历史（最近 5 份匹配）以中位数为参考：当前耗时至少翻倍且增加 ≥50 ms，或成功率降低 ≥25 个百分点（成功率比较要求无未确认样本）。出口变化及两次目标回应的路由指纹变化作为观察事件，不直接认定故障。路由指纹包含 TTL/IP，ICMP 限速、负载均衡也可导致变化。
+
+默认不开启历史，现有 CLI 可作为外部调度入口，当前无内部定时器或通知发送。输出包先写入，历史追加失败时 CLI 报错、已生成包仍保留；真实长期采样待验证。
+
 ## 验证
 
 ```sh
-node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts tests/plugin-network-asn.test.ts tests/plugin-network-reverse.test.ts
+node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts tests/plugin-network-asn.test.ts tests/plugin-network-reverse.test.ts tests/plugin-network-history.test.ts
 node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagnostics/manifest.json
 ```
 
@@ -66,4 +74,4 @@ node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagn
 
 ## 后续
 
-系统代理、长期趋势；NextTrace/MTR 真实工具验收、更多授权目标与 TCP 模式；Globalping 真实 API 验收、更多受控目标与复用探针；扩展 ASN 标签、双主机真实验收；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
+系统代理、长期趋势；NextTrace/MTR 真实工具验收、更多授权目标与 TCP 模式；Globalping 真实 API 验收、更多受控目标与复用探针；扩展 ASN 标签、双主机真实验收；定时与通知。遵守 docs/PRODUCT.md 七项排除范围。

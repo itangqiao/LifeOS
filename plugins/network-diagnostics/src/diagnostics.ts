@@ -15,6 +15,7 @@ import type { TraceEvidence } from './route-trace.ts';
 import type { GlobalpingReport } from './globalping.ts';
 import type { AsnReport } from './asn-evidence.ts';
 import type { Comparison } from './reverse-evidence.ts';
+import type { HistoryTrend } from './history.ts';
 
 export const TARGET = TRACE_HOST;
 const TIMEOUT = 4000;
@@ -26,7 +27,7 @@ export type ProxyReport = { connect:Result<{port:number;statusCode:200}>; tls:Re
 export type NetworkReport = {
  checkedAt:string; platform:string; target:string; interfaces:InterfaceAddress[];
  dnsServers:string[]; comparisonServer:string|null; families:FamilyReport[];
- proxyVariables:string[]; proxy:ProxyReport; quality?:QualityRow[]; series?:SeriesRow[]; traceTools?:ToolEvidence[]; traces?:TraceEvidence[]; globalping?:GlobalpingReport; asn?:AsnReport; comparisons?:Comparison[];
+ proxyVariables:string[]; proxy:ProxyReport; quality?:QualityRow[]; series?:SeriesRow[]; traceTools?:ToolEvidence[]; traces?:TraceEvidence[]; globalping?:GlobalpingReport; asn?:AsnReport; comparisons?:Comparison[]; history?:HistoryTrend;
 };
 const elapsed = (start:number)=>Math.round(performance.now()-start);
 function reason(error:unknown):string {
