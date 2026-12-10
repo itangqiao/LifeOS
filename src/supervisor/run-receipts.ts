@@ -35,6 +35,12 @@ export class RunReceipts{
   let locked=false;try{const l=await lstat(join(root,'.lock'));if(!l.isDirectory()||l.isSymbolicLink())throw Error('unsafe receipt lock');locked=true;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
   return {records,locked};
  }
+ /** Specific receipt read without taking the writer lock; used by explicit stop. */
+ async readCurrent(id:string){
+  const s=await lstat(this.location);
+  if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe runtime receipt root');
+  return this.read(await realpath(this.location),id);
+ }
  async read(root:string,id:string){
   if(typeof id!=='string'||id.length!==36||!uuid.test(id))throw Error('invalid run ID');
   const p=join(root,id+'.json'),s=await lstat(p);

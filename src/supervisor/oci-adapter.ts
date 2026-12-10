@@ -47,18 +47,43 @@ export function boundedDockerCommand(binary:string,socket:string,config:string):
    child.once('close',code=>{clearTimeout(timer);if(reason)reject(Error(reason));else resolve({code:code??1,stdout:Buffer.concat(out).toString('utf8'),stderr:Buffer.concat(err).toString('utf8')});});
  });
 }
-export async function removeOwned(command:DockerCommand,name:string,runId:string){
- // A unique name permits recovery even when create completed after the client lost its reply.
- // Do not delete a foreign container that happens to use the name.
+async function findOwned(command:DockerCommand,name:string,runId:string){
  const listed=checked(await command(['ps','-a','--no-trunc','--filter','label=lifeos.run='+runId,'--format','{{.ID}}'],CONTROL_TIMEOUT,CONTROL_LIMIT),'list owned containers').trim();
- if(!listed)return;
+ if(!listed)return null;
  const ids=listed.split(/\r?\n/);
  if(ids.length!==1||!containerId.test(ids[0]))throw Error('unexpected owned container set; inspect manually');
- const inspect=single(checked(await command(['container','inspect',ids[0]],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect owned container'));
+ const reply=await command(['container','inspect',ids[0]],CONTROL_TIMEOUT,CONTROL_LIMIT);
+ if(reply.code!==0){
+  // The active writer may have removed the container between list and inspect.
+  const again=checked(await command(['ps','-a','--no-trunc','--filter','label=lifeos.run='+runId,'--format','{{.ID}}'],CONTROL_TIMEOUT,CONTROL_LIMIT),'recheck owned containers').trim();
+  if(!again)return null;
+  throw Error('inspect owned container failed');
+ }
+ const inspect=single(reply.stdout);
  if(inspect.Id!==ids[0]||inspect.Name!=='/'+name||inspect.Config?.Labels?.['lifeos.run']!==runId)throw Error('container ownership mismatch; inspect manually');
- checked(await command(['container','rm','-f',ids[0]],CONTROL_TIMEOUT,CONTROL_LIMIT),'remove owned container');
+ return {id:ids[0],state:inspect.State?.Status as unknown};
+}
+export async function removeOwned(command:DockerCommand,name:string,runId:string){
+ const owned=await findOwned(command,name,runId);
+ if(!owned)return;
+ checked(await command(['container','rm','-f',owned.id],CONTROL_TIMEOUT,CONTROL_LIMIT),'remove owned container');
  const remaining=checked(await command(['ps','-a','--no-trunc','--filter','label=lifeos.run='+runId,'--format','{{.ID}}'],CONTROL_TIMEOUT,CONTROL_LIMIT),'verify cleanup').trim();
  if(remaining)throw Error('container cleanup incomplete');
+}
+export type StopObservation={runId:string;observed:'absent'|'exited'|'not-started';stopRequested:boolean};
+/** Stop a currently running, ownership-checked container. Never remove it or write its receipt. */
+export async function stopOwned(command:DockerCommand,name:string,runId:string):Promise<StopObservation>{
+ const owned=await findOwned(command,name,runId);
+ if(!owned)return {runId,observed:'absent',stopRequested:false};
+ if(owned.state==='created')return {runId,observed:'not-started',stopRequested:false};
+ if(owned.state==='exited')return {runId,observed:'exited',stopRequested:false};
+ if(owned.state!=='running')throw Error('unexpected container state; stop not attempted');
+ const result=await command(['container','stop','--time','2',owned.id],CONTROL_TIMEOUT,CONTROL_LIMIT);
+ const after=await findOwned(command,name,runId);
+ if(!after)return {runId,observed:'absent',stopRequested:true};
+ if(after.id!==owned.id)throw Error('container identity changed during stop');
+ if(after.state==='exited')return {runId,observed:'exited',stopRequested:true};
+ throw Error('container stop unconfirmed (exit '+result.code+'); inspect locally');
 }
 /** Trusted operator experiment only. No Web route, no install/activation integration. */
 export async function executeOffline(manifest:unknown,approval:unknown,command:DockerCommand,timeoutMs=15000,journal?:RunJournal,approvalId?:string):Promise<OfflineResult>{
@@ -116,6 +141,15 @@ const receipts=()=>new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.li
 export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutMs=15000){
  const store=receipts();
  return localApprovals().withApproved(manifest,approval,record=>store.locked(root=>localCommand((command,daemon)=>executeOffline(manifest,record.approval,command,timeoutMs,store.journal(root,daemon),record.approvalId))));
+}
+/** Explicit local stop can coexist with the active writer; writer owns final cleanup and receipt. */
+export async function stopLocalRun(id:string){
+ const r=await receipts().readCurrent(id);
+ if(r.state!=='pending')throw Error('only a pending run can be stopped; use recovery for uncertain receipts');
+ return localCommand(async(command,daemon)=>{
+  if(r.daemon!==daemon)throw Error('runtime daemon mismatch; stop refused');
+  return stopOwned(command,r.name,r.runId);
+ });
 }
 export async function listLocalRuns(){
  const store=receipts();return store.locked(root=>store.list(root));
