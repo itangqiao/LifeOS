@@ -28,7 +28,7 @@ function render(){
 }
 async function load(){
  const opts={query:$('search').value};if($('focus').value)opts.focus=$('focus').value;if($('depth').value)opts.depth=Number($('depth').value);if(selected)opts.selected=selected;
- const r=await api({op:'view',options:opts});if(revision!==r.revision)invalidate();revision=r.revision;showStorage(r.storage);members=r.members;records=r.records;graph=r.graph;$('undo').disabled=!r.history.undo;$('redo').disabled=!r.history.redo;$('history-count').textContent='撤销 '+r.history.undo+' · 重做 '+r.history.redo;
+ const r=await api({op:'view',options:opts});if(revision!==r.revision){invalidate();clearPairResults();}revision=r.revision;showStorage(r.storage);members=r.members;records=r.records;graph=r.graph;$('undo').disabled=!r.history.undo;$('redo').disabled=!r.history.redo;$('history-count').textContent='撤销 '+r.history.undo+' · 重做 '+r.history.redo;
  for(const id of ['focus','from','to','member','target'])options(id,members,id==='to'?members[1]?.id:graph.nodes.find(n=>n.role==='focus')?.id);
  $('route').textContent=r.route.status==='connected'?r.route.nodes.map(id=>members.find(p=>p.id===id)?.name).join(' → '):r.route.status==='disconnected'?'无明确关系路径':'显示 '+graph.nodes.length+' / '+r.total+' 人';
  render();renderQuality(r.quality);const chosen=members.find(p=>p.id===selected);$('node-actions').hidden=!chosen;$('selected-name').textContent=chosen?.name||'';status('匹配 '+r.matched+' 位成员');
@@ -150,10 +150,11 @@ function renderPairComparison(result,leftLabel,rightLabel){
  out.append(table);
  for(const src of sources.values()){const p=document.createElement('p');p.className='compare-source';p.textContent=src.title+' · '+src.url;out.append(p);}
 }
+function clearPairResults(){$('pair-result').replaceChildren();$('pair-comparison').replaceChildren();}
 function pairSelection(){return {from:$('from').value,to:$('to').value,left:$('pair-left').value,right:$('pair-right').value,scope:$('pair-scope').value};}
 async function querySelectedPair(){
  const selected=pairSelection(),out=$('pair-result');
- out.replaceChildren();$('pair-comparison').replaceChildren();
+ clearPairResults();
  if(selected.left===selected.right){status('请选择两个不同地区');return;}
  const r=await api({op:'pair',from:selected.from,to:selected.to,regions:{left:selected.left,right:selected.right,scope:selected.scope}});
  if(JSON.stringify(selected)!==JSON.stringify(pairSelection()))return;
@@ -165,7 +166,7 @@ async function querySelectedPair(){
  renderPairComparison(r.comparison,$('pair-left').selectedOptions[0].textContent,$('pair-right').selectedOptions[0].textContent);status('双向查询完成');
 }
 $('query').onclick=()=>run(querySelectedPair);
-for(const id of ['from','to','pair-left','pair-right','pair-scope'])$(id).onchange=()=>{$('pair-result').replaceChildren();$('pair-comparison').replaceChildren();status('选择已更新，请点击双向查询');};
+for(const id of ['from','to','pair-left','pair-right','pair-scope'])$(id).onchange=()=>{clearPairResults();status('选择已更新，请点击双向查询');};
 $('operation').onchange=fillMember;$('member').onchange=fillMember;$('target').onchange=()=>{const t=records.titles.find(t=>t.from===$('member').value&&t.to===$('target').value);$('title').value=t?.title||'';invalidate();};
 for(const id of ['name','new-id','sex','year','kind','title'])$(id).oninput=invalidate;
 $('refresh').onclick=()=>run(async()=>{await refreshEditor();status('已刷新数据');});
