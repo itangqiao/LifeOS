@@ -9,11 +9,12 @@ import { collectTraces,type TraceMode,type TraceFamily } from './route-trace.ts'
 import { collectGlobalping,parseLocations,type GlobalpingType,type GlobalpingLocation } from './globalping.ts';
 import { validateTraceTarget } from './public-ip.ts';
 import { collectAsnEvidence } from './asn-evidence.ts';
+import { readRouteEvidence,compareRoutes } from './reverse-evidence.ts';
 async function main(){
  const [output,consent,...options]=process.argv.slice(2);
- if(!output||!output.endsWith('.lifeos-plugin')||consent!=='--confirm-network-probe'||options.length>12)
-  throw Error('Usage: node --experimental-strip-types plugins/network-diagnostics/src/cli.ts <output.lifeos-plugin> --confirm-network-probe [--proxy-port=7890] [--dns-server=1.1.1.1] [--socks-port=7891] [--egress] [--quality-samples=3] [--trace-tools] [--trace=both] [--trace-family=6] [--globalping=ping] [--globalping-from=HK,SG,JP] [--trace-target=1.1.1.1] [--asn-lookup]');
- let port:number|undefined,server:string|undefined,socksPort:number|undefined,egress=false,samples:number|undefined,traceTools=false,trace:TraceMode|undefined,traceFamily:TraceFamily|undefined,globalping:GlobalpingType|undefined,locations:GlobalpingLocation[]|undefined,traceTarget:string|undefined,asnLookup=false;
+ if(!output||!output.endsWith('.lifeos-plugin')||consent!=='--confirm-network-probe'||options.length>14)
+  throw Error('Usage: node --experimental-strip-types plugins/network-diagnostics/src/cli.ts <output.lifeos-plugin> --confirm-network-probe [--proxy-port=7890] [--dns-server=1.1.1.1] [--socks-port=7891] [--egress] [--quality-samples=3] [--trace-tools] [--trace=both] [--trace-family=6] [--globalping=ping] [--globalping-from=HK,SG,JP] [--trace-target=1.1.1.1] [--asn-lookup] [--trace-source=<public-IP>] [--reverse-evidence=<file>]');
+ let port:number|undefined,server:string|undefined,socksPort:number|undefined,egress=false,samples:number|undefined,traceTools=false,trace:TraceMode|undefined,traceFamily:TraceFamily|undefined,globalping:GlobalpingType|undefined,locations:GlobalpingLocation[]|undefined,traceTarget:string|undefined,asnLookup=false,traceSource:string|undefined,reversePath:string|undefined;
  for(const option of options){
   if(/^--proxy-port=[0-9]{1,5}$/.test(option)&&port===undefined)port=validateProxyPort(Number(option.split('=')[1]));
   else if(/^--socks-port=[0-9]{1,5}$/.test(option)&&socksPort===undefined)socksPort=validateProxyPort(Number(option.split('=')[1]));
@@ -26,6 +27,8 @@ async function main(){
   else if(option.startsWith('--globalping-from=')&&locations===undefined)locations=parseLocations(option.slice('--globalping-from='.length));
   else if(option.startsWith('--trace-target=')&&traceTarget===undefined)traceTarget=option.slice('--trace-target='.length);
   else if(option==='--asn-lookup'&&!asnLookup)asnLookup=true;
+  else if(option.startsWith('--trace-source=')&&traceSource===undefined)traceSource=option.slice('--trace-source='.length);
+  else if(option.startsWith('--reverse-evidence=')&&reversePath===undefined)reversePath=option.slice('--reverse-evidence='.length);
   else if(option.startsWith('--dns-server=')&&server===undefined)server=validateDnsServer(option.slice('--dns-server='.length));
   else throw Error('Unknown or duplicate option');
  }
@@ -33,6 +36,9 @@ async function main(){
  if(locations!==undefined&&globalping===undefined)throw Error('--globalping-from requires --globalping');
  if(traceTarget!==undefined){if(trace===undefined)throw Error('--trace-target requires --trace');validateTraceTarget(traceTarget,traceFamily??4);}
  if(asnLookup&&trace===undefined)throw Error('--asn-lookup requires --trace');
+ if((traceSource!==undefined||reversePath!==undefined)&&(!traceSource||!reversePath||trace===undefined||traceTarget===undefined))throw Error('Reverse comparison requires --trace, --trace-target, --trace-source and --reverse-evidence');
+ if(traceSource!==undefined)validateTraceTarget(traceSource,traceFamily??4);
+ const reverse=reversePath!==undefined?await readRouteEvidence(reversePath):undefined;
  const manifest=JSON.parse(await readFile(new URL('../manifest.json',import.meta.url),'utf8'));
  const report=await collectNetwork(port,{},server);
  report.quality=await collectQuality(report,{egress,httpPort:port,socksPort});
@@ -41,6 +47,7 @@ async function main(){
  if(trace!==undefined)report.traces=await collectTraces(trace,traceFamily??4,undefined,traceTarget);
  if(globalping!==undefined)report.globalping=await collectGlobalping({type:globalping,locations:locations??parseLocations('HK,SG,JP')});
  if(report.traces||report.globalping)report.asn=await collectAsnEvidence(report,asnLookup);
+ if(reverse&&traceSource)report.comparisons=compareRoutes(report,traceSource,reverse);
  const pkg=buildNetworkPackage(report,manifest);
  const path=resolve(output);
  await mkdir(dirname(path),{recursive:true,mode:0o700});

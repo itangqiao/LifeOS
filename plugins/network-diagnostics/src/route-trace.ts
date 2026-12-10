@@ -13,7 +13,7 @@ export type TraceFamily=4|6;
 export type TraceMode=TraceTool|'both';
 export type Hop={ttl:number;ip:string|null;sent:number;loss:number|null;averageMs:number|null;bestMs:number|null;worstMs:number|null;stdevMs:number|null};
 export type RouteTrace={destination:'replied'|'unreachable'|'max_hops'|'unconfirmed';hops:Hop[]};
-export type TraceEvidence={tool:TraceTool;family:TraceFamily;target:string;result:Result<RouteTrace>};
+export type TraceEvidence={tool:TraceTool;family:TraceFamily;target:string;checkedAt?:string;result:Result<RouteTrace>};
 const MAX_HOPS=20, COUNT=3, MAX_BYTES=256*1024;
 const fail=(code:string)=>Object.assign(Error(code),{code});
 const run=promisify(execFile);
@@ -96,6 +96,6 @@ export async function collectTraces(mode:TraceMode,family:TraceFamily,measure=ru
  validateTraceTarget(address,family);
  const tools=mode==='both'?TRACE_TOOLS:[mode];
  const rows:TraceEvidence[]=[];
- for(const tool of tools)rows.push({tool,family,target:address,result:await measure(tool,family,address)});
+ for(const tool of tools){const result=await measure(tool,family,address);rows.push({tool,family,target:address,checkedAt:new Date().toISOString(),result});}
  return rows;
 }

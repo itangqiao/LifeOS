@@ -1,4 +1,4 @@
-# 网络诊断中心（B-07）
+# 网络诊断中心（B-08）
 
 独立可安装静态报告插件，ID `network.diagnostics`，复用 SDK v1 与现有文件 Supervisor。规划占位 network / network.local / network.trace / network.probe 不变；当前实际插件为独立根节点，无公共 API 变更、无第三方依赖。后续父子插件映射需与集成窗口协调，避免双重登记。
 
@@ -47,10 +47,18 @@ node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/e
 
 自定义目标仅本地 NextTrace/MTR，固定公共 IP 字面值、拒绝域名/私网/特殊地址、不接受任意命令；Globalping 仍固定公共目标，避免误公开私人目标。真实 RIPEstat/API 与工具实测待完成。
 
+## 双向主动探测与目标侧证据（可选）
+
+在获准测试的目标服务器安装可信 MTR 或 NextTrace，执行 `node --experimental-strip-types plugins/network-diagnostics/src/route-evidence-cli.ts .lifeos/exports/reverse.route-evidence.json --confirm-network-probe mtr <服务器公网IP> <本机公网IP>`。仅运行一次受限 trace，记录声明源/目标、地址族、是否在本机接口发现声明源、实际结束时间及逐跳统计；不强制绑定来源接口。文件 0600、拒绝覆盖，不含网卡清单、凭据或原始工具输出。通过可信渠道手动转移文件。
+
+本机执行 CLI，显式指定 `--trace=mtr --trace-target=<服务器公网IP> --trace-source=<本机公网IP> --reverse-evidence=<文件路径>`；IPv6 添加 --trace-family=6。可选 --egress 提供本机独立 HTTPS 出口候选。导入前限制 128 KiB、普通文件、版本/时间/端点/指标校验，仅保留结构化字段。无 SSH 自动连接、远端执行、网络上传或任意命令。源地址须为匹配地址族的公共候选 IP。
+
+报告分别展示两次测量及目标 RTT；声明端点互换、同工具、实际结束时间相差 ≤15 分钟且两个工具结果成功时标为 matched。工具成功与目标回应分开；不同端点、时间、工具或测量失败均明确降级。导入文件未签名，匹配不证明主机身份或真实源地址；接口/独立 HTTPS 出口仅为来源候选。两次主动探测不等于同一数据包的回程，NAT/防火墙/动态路由可能影响；不推断单向延迟、商业等级或完整 AS 路径。真实双主机实测待完成。
+
 ## 验证
 
 ```sh
-node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts tests/plugin-network-asn.test.ts
+node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts tests/plugin-network-asn.test.ts tests/plugin-network-reverse.test.ts
 node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagnostics/manifest.json
 ```
 
@@ -58,4 +66,4 @@ node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagn
 
 ## 后续
 
-系统代理、长期趋势；NextTrace/MTR 真实工具验收、更多授权目标与 TCP 模式；Globalping 真实 API 验收、更多受控目标与复用探针；扩展 ASN 标签、目标侧回程证据；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
+系统代理、长期趋势；NextTrace/MTR 真实工具验收、更多授权目标与 TCP 模式；Globalping 真实 API 验收、更多受控目标与复用探针；扩展 ASN 标签、双主机真实验收；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
