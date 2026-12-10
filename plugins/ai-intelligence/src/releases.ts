@@ -1,12 +1,13 @@
+import type { ChatGPTNotes } from './chatgpt-notes.ts';
 export const SOURCES=[
  {id:'codex',name:'OpenAI Codex',repo:'openai/codex'},
  {id:'gemini-cli',name:'Google Gemini CLI',repo:'google-gemini/gemini-cli'}
 ] as const;
 export type Source=typeof SOURCES[number];
 export type Release={tag:string;title:string;publishedAt:string;prerelease:boolean;url:string;excerpt:string};
-type ReadResult<T>={ok:true;value:T}|{ok:false;error:string};
+export type ReadResult<T>={ok:true;value:T}|{ok:false;error:string};
 export type SourceReport={source:Source;latest:ReadResult<Release>;recent:ReadResult<Release[]>};
-export type ReleaseReport={checkedAt:string;sources:SourceReport[]};
+export type ReleaseReport={checkedAt:string;sources:SourceReport[];chatgpt?:ReadResult<ChatGPTNotes>};
 const LIMIT=4*1024*1024,RECENT_LIMIT=10;
 function text(v:unknown,max:number){if(typeof v!=='string'||!v.trim())throw Error('invalid release text');return v.trim().slice(0,max);}
 export function parseRelease(raw:unknown,source:Source):Release|null{

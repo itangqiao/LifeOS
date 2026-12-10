@@ -50,3 +50,9 @@ test('refresh refuses changed manifest and declared resources; existing snapshot
  await assert.rejects(m.refreshStaticPage(bytes(next(),{...manifest,resources:[{kind:'file',key:'notes',retention:'business'}]}),plan),/stateless/);
  assert.equal((await m.staticRefreshPlan(id)).sha256,plan.sha256);
 }));
+
+test('failed official ChatGPT notes collection retains prior installed report',()=>fixture(async m=>{
+ const old=await m.preview(id),r=next();r.chatgpt={ok:false,error:'HTTP 503'};
+ await assert.rejects(refreshIntelligence(m,manifest,async()=>r),/ChatGPT release notes collection failed/);
+ assert.deepEqual(await m.preview(id),old);
+}));

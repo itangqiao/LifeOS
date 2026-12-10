@@ -10,3 +10,9 @@ export function fixtureReport():ReleaseReport{
   return {source,latest:{ok:true,value:stable},recent:{ok:true,value:[preview,stable]}};
  })};
 }
+
+export function fixtureWithChatGPT(){
+ const r=fixtureReport();
+ r.chatgpt={ok:true,value:{latestDate:'2026-12-09',notes:[{date:'2026-12-09',title:'Fixture ChatGPT update'}],windowDays:14,truncated:false}};
+ return r;
+}
