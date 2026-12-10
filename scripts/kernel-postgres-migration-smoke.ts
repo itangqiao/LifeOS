@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {execFileSync} from 'node:child_process';
+import {PersistentResourceAuthority} from '../src/supervisor/kernel-resource-grants.ts';
+import {withCatalogWriteLock} from '../src/supervisor/catalog-write-lock.ts';
 import {createHash} from 'node:crypto';
 import {parseManifest} from '../packages/plugin-sdk/src/index.ts';
 import {DatabaseArchiveBroker,initializeDatabaseArchive} from '../src/supervisor/database-archive.ts';
@@ -125,3 +130,40 @@ assert.deepEqual(await lossBroker.compareAndSwap(principal(),'records',beforeLos
 assert.deepEqual(cleanupEvents.splice(0),[{stage:'close',outcome:'unknown'}]);
 assert.deepEqual((await broker.read(principal(),'records')).archive,candidate);
 console.log('Actual PostgreSQL archive CAS, retained reinstall, denied access, acknowledged commit and unknown outcome verified');
+
+const grantHome=await mkdtemp(join(tmpdir(),'lifeos-pg-grants-'));
+try{
+ const provider=async()=>({catalog:archiveCatalog(),installationId:instance,runtimeReady:true,draining:false});
+ const persisted=new PersistentResourceAuthority(grantHome,provider);
+ const g=await persisted.approve(principal(),'records',['read','compare-and-swap'],Date.now()+60000,archiveRevision,archivePlan.identity);
+ const restarted=new PersistentResourceAuthority(grantHome,provider);
+ const persistentBroker=new DatabaseArchiveBroker(config,restarted),before=await persistentBroker.read(principal(),'records');
+ // Actual child process uses the same persisted authority and outer lock.
+ const mod=new URL('../src/supervisor/kernel-resource-grants.ts',import.meta.url).href;
+ const lockMod=new URL('../src/supervisor/catalog-write-lock.ts',import.meta.url).href;
+ const worker=`import {PersistentResourceAuthority} from ${JSON.stringify(mod)};import {withCatalogWriteLock} from ${JSON.stringify(lockMod)};const [root,id,op]=process.argv.slice(1);try{if(op==='revoke'){await new PersistentResourceAuthority(root,async()=>{throw Error('unexpected evidence');}).revoke(id);}else await withCatalogWriteLock(root,async()=>{});console.log('ok');}catch(e){console.error(e.message);process.exitCode=1;}`;
+ const invoke=(op:string)=>execFileSync(process.execPath,['--experimental-strip-types','--input-type=module','-e',worker,grantHome,g.grantId,op],{encoding:'utf8',timeout:10000,stdio:['ignore','pipe','pipe']});
+ let contested=false;
+ const guarded:TrustedDatabase={...config,connect:async()=>{
+  const client=await connect();return {close:()=>client.close(),query:async(text,values)=>{
+   const result=await client.query(text,values);
+   if(text.startsWith('UPDATE ')&&text.includes('lifeos_archive_v1')){
+    // UPDATE happened, COMMIT has not been issued. Revoke and lifecycle
+    // writer in a separate process both fail without altering the grant.
+    assert.throws(()=>invoke('revoke'),/catalog write coordination/);
+    assert.throws(()=>invoke('lifecycle'),/catalog write coordination/);
+    contested=true;
+   }
+   return result;
+  }};
+ }};
+ const committed=await new DatabaseArchiveBroker(guarded,restarted).compareAndSwap(principal(),'records',before.version,initial);
+ assert.equal(committed.status,'updated');assert.equal(contested,true);
+ assert.match(invoke('revoke'),/ok/);
+ await assert.rejects(persistentBroker.read(principal(),'records'),/grant/);
+ assert.equal((await persisted.list())[0].state,'revoked');
+ assert.deepEqual((await sql('SELECT archive FROM '+archivePlan.schema+'.lifeos_archive_v1')).rows[0].archive,initial);
+ // Ordinary lifecycle change may now proceed after the committed CAS.
+ await withCatalogWriteLock(grantHome,async()=>{enabled=false;});
+ console.log('Actual PostgreSQL CAS and cross-process persistent grant revocation/lifecycle lock verified');
+}finally{await rm(grantHome,{recursive:true,force:true});}

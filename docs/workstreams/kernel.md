@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-08c/d：P0 持久资源授权及跨进程事务协调
+- 基线 main c3d73ff；#56 cac9c1c 已合并 2b9c7e4，Foundation 48618429893 四 job/369 核心、PostgreSQL 48618429964、Family 48618430016、三业务 48618429971 全成功。新独立分支 feat/kernel-resource-grants，集成窗口统一合并。
+- kernel-resource-grants.ts：内核私有 .resource-grants 目录，每个批准 UUID 单记录、原子 rename、严格字段/文件/目录及 owner/mode 校验；保留 revoked 历史、最多 1000 条，重复批准须撤销，错误/遗留工件 fail closed。显式确认资源 identity、当前 revision、实例、操作及有效期；重启读取权威 grant。未提供 HTTP/CLI 审批入口。
+- PersistentResourceAuthority 持有现有 catalog 外层锁直至 callback/PG COMMIT 返回；approve/revoke、合作式普通生命周期写入均共享锁，busy 即拒绝；待处理卸载 journal 继续阻断。宿主 evidence provider 必须在锁域读取真实状态，不得重入锁，当前仅内部注入契约；现有 offline profile 不支持 DB，不新增生产动态注册或认证。锁外紧急 drain 允许已经准入的写入结束，停用终结仍受锁约束。
+- catalog-write-lock 清理异常仅输出通用诊断，保留成功/原始错误结果，遗留锁继续阻断。新增 3 项确定性测试：持久记录/restart/授权拒绝、共锁/损坏路径、清理异常。真实 PG fixture 在实际 UPDATE 后/COMMIT 前由独立子进程尝试 revoke 与生命周期锁，均拒绝；提交后撤销成功且重读拒绝，数据保留。fixture 仍用虚构宿主 evidence，不代表真实安装/运行 authority；新 CI 待核实。
+- P0：本轮 CI/集成复审；实际安装/运行证据 provider、完整权限与生产连接、真正授权/停用端到端。P1：家谱宿主适配（协调 #60/#68）、动态服务/前端、任务调度/停止、升级回滚。P2：管理界面/历史及开发体验。无用户数据库、SDK/应用依赖/其他业务文件变化；建议继续 P0，P2 可暂缓。
+
 ## D-07f / D-08b：P0 事务结果保护与真实 PostgreSQL CAS
 - 基线 #56 6ce3fa0，Foundation 48610560606 四 job、PostgreSQL 48610560608、Family 48610560593 全成功；main a9e9d84。集成 I-19/评论 7595682417 提出 close 异常覆盖结果，按 P0 优先修复，持久 grant 顺延。后续每轮 TodoList 按 P0 安全/交付阻塞、P1 主要功能、P2 可延期增强，明确是否值得继续。
 - database-transaction.ts：区分已确认提交、原始失败与 DatabaseCommitUncertainError；rollback/close/诊断 sink 异常不覆盖原结果，清理事件只含 stage/outcome，不记录原始驱动错误；连接关闭失败需运维检查，不自动重试。新增确定性三结果回归；真实 PG fixture 注入已提交后的 close failure、丢失 COMMIT 确认并重新读取证据。
