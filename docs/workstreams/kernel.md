@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-07e / D-08a：本机数据库配置与迁移授权、Kernel Broker 资源准入契约
+- 基线 #56 4cac175，Foundation 48609632097 四 job 和 PostgreSQL 48609631759 全成功，main 196c22a。#35 已合并。保持 D 独立 Draft，集成窗口负责合并；未访问真实用户 DB。
+- database-config.ts：第一阶段仅可信操作者私有配置文件、Unix socket/peer authentication 配置；严格字段、DB OID/cluster identity、绝对规范目录，拒绝额外驱动参数/密码/URL、非私有/非本人/链接文件；绑定只读 endpoint 给受信 connector。此为配置与注入契约，无生产 driver/pool 或真实部署。
+- database-migration-approval.ts：Node Ed25519 验签，宿主固定公钥与当前有效批准；签名绑定资源 identity、安装 revision、Manifest hash、DB/admin/OID/cluster、迁移摘要及 mode、approvalId/expiry；仅确认停用且已停止的目标。内核 withCurrent 必须保持权威生命周期及审批排他直到数据库事务结束，接口尚无生产 authority 实现；现有低层迁移函数仍为内部 trusted-only。拒绝错误签名、撤销、过期、变更模式/内容/实例。真实 PostgreSQL fixture 增加正确签名保留重装与拒绝变更/撤销。
+- kernel-resource-access.ts：内部 Broker 准入契约，宿主认证主体 + 安装 instance + 当前 revision/manifest + data.own + 独占 database/business resource + read/CAS grant；结合完整父子图资格、实际 runtimeReady、drain、过期/撤销，默认拒绝。withCurrent 明确要求读取/CAS 事务与授权、停用、卸载协调，固定宿主处理器，禁止插件传 SQL/路径/回调。参考 C #46 提案的原子 CAS、资源版本及未知结果语义；本轮只实现授权策略和事务端口，未实现真实持久 grant、CAS 存储、认证或公开路由；旧 runtime profile 不放宽。
+- 新增 3 项确定性测试与真实 PostgreSQL 签名迁移补充；CI 待核实。无公共 SDK、共享依赖/lockfile 或业务模块变更。后续优先权威持久 grant、原子 CAS、可信连接驱动及真实撤销/停用竞态，协调 C 的单档案适配；正式 Drizzle 迁移/动态来源仍待接入。
+
 ## D-07c/d：受信 PostgreSQL 事务连接与保留迁移原型
 - 基线 #35 04d786e；Foundation 48608706365 四 job 均成功（含 live probe），PostgreSQL 48608711735 成功。main f6c61fe。本轮提交期间集成窗口已合并 #35，main 196c22a；六个目标文件经逐项核对无冲突，独立分支 feat/kernel-database-migrations 从新主线提交增量。
 - database-transaction.ts 定义可信 kernel 注入的单连接 session 工厂；BEGIN 后限制 search_path/超时，核对 DB name/OID、system_identifier 与 session/current admin，使用资源身份导出的 signed bigint pg_try_advisory_xact_lock；争用 fail-fast、失败 rollback、连接关闭，COMMIT 异常须重新核查结果。仅合作写者；pg_control_system 权限与数据库基线需管理员准备。

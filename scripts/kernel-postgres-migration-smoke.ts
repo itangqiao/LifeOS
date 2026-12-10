@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {generateKeyPairSync,randomUUID,sign} from 'node:crypto';
+import {migrationApprovalPayload,migrationApprovalBytes,migrateWithApproval,type MigrationApproval,type MigrationAuthority} from '../src/supervisor/database-migration-approval.ts';
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
 import type {PluginManifest} from '../packages/plugin-sdk/src/index.ts';
@@ -57,3 +59,15 @@ await assert.rejects(withTrustedDatabase({...config,databaseOid:'1'},p.identity,
 assert.equal((await migrate('2.0.0',[v1,v2],'resume')).applied,0);
 assert.deepEqual((await sql('SELECT value,active FROM '+p.schema+'.records')).rows,[{value:'retained',active:null}]);
 console.log('Actual PostgreSQL pinned session, advisory transaction lock, additive migration, rollback, ledger denial and retained reattach verified');
+
+const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+const signedRecords=catalog('2.0.0'),signedPayload=migrationApprovalPayload(config,signedRecords,'ci.migrate','records',[v1,v2],'resume');
+let signedApproval:MigrationApproval={approvalId:randomUUID(),expiresAt:Date.now()+60000,state:'approved',signature:''};
+signedApproval.signature=sign(null,migrationApprovalBytes(signedPayload,signedApproval),privateKey).toString('base64');
+const authority:MigrationAuthority={withCurrent:async run=>run({records:signedRecords,approval:signedApproval,operatorKey:publicKey,stopped:true})};
+assert.equal((await migrateWithApproval(config,authority,'ci.migrate','records',[v1,v2],'resume')).applied,0);
+await assert.rejects(migrateWithApproval(config,authority,'ci.migrate','records',[v1,v2,fail],'resume'),/does not match/);
+signedApproval={...signedApproval,state:'revoked'};
+await assert.rejects(migrateWithApproval(config,authority,'ci.migrate','records',[v1,v2],'resume'),/active migration approval/);
+assert.deepEqual((await sql('SELECT value,active FROM '+p.schema+'.records')).rows,[{value:'retained',active:null}]);
+console.log('Signed migration plan verified against actual retained PostgreSQL resource; tampered and revoked approvals refused');

@@ -6,6 +6,8 @@ on:
       - 'src/supervisor/database-*.ts'
       - 'scripts/kernel-postgres-*.ts'
       - 'tests/kernel-database-*.test.ts'
+      - 'tests/kernel-resource-access.test.ts'
+      - 'src/supervisor/kernel-resource-access.ts'
       - '.github/workflows/kernel-postgres-isolation.yml'
       - 'packages/plugin-sdk/**'
   pull_request:
@@ -14,6 +16,8 @@ on:
       - 'src/supervisor/database-*.ts'
       - 'scripts/kernel-postgres-*.ts'
       - 'tests/kernel-database-*.test.ts'
+      - 'tests/kernel-resource-access.test.ts'
+      - 'src/supervisor/kernel-resource-access.ts'
       - '.github/workflows/kernel-postgres-isolation.yml'
       - 'packages/plugin-sdk/**'
   workflow_dispatch:
