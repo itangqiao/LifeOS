@@ -1,5 +1,18 @@
 # 窗口 D · 插件引擎交接
 
+## D-05d：真实进程故障注入与本机联合卸载 CLI
+- 基线 #35 head 3906ad2，Foundation CI 48605750456 core/OCI/application 全通过；独立 live probe 失败。main 2343845；检查其他 #21/#45/#46/#48/#49/#50/#51，当前无本轮路径交集。保留独立 Draft 与集成窗口合并职责。
+- 新增 scripts/plugin-catalog-removal.ts 本机 CLI（直接 node 调用，暂不改共享 package.json），status/preview/start/resume；start 需完整图 token、--keep-data 和 --confirm-target 精确 ID；resume 需日志 planHash 与 --confirm-local-resume。只保留业务数据；HTTP 无写入口。调用同一 coordinator/生产四根配置。
+- status 只读观察，无外层/日志锁获取、无 mkdir/恢复；显示 operationId/target/planHash、checkpointed/total、步骤、外层与日志锁是否存在。checkpointed 是持久确认数，实际删除可能领先一步；锁存在不区分活动或遗留。异常工件提示 inspection-required，坏日志拒绝。并发快照可能过时，需刷新。
+- 内核内部 observer 仅在实际 step 返回且 registry/approval/receipt 锁释放后及 checkpoint 完成后触发；生产 CLI 不传入。新增 2 项真实独立子进程 SIGKILL 测试，在 managed child 删除后、checkpoint 前/后中断；确认外层锁、持久日志、普通写门和真实状态，再在隔离 fixture 验证唯一进程退出且无内层锁后移除外层锁，通过 CLI resume 恢复父级。另 1 项 CLI 确认/keep-only 测试。
+- 生产恢复必须先停旧版本/确认全部写入者退出、核实运行收据及实际容器、检查内层锁/静态事务与日志工件，再由操作者按实际证据解除遗留锁；CLI 不提供自动删锁或 purge。未承诺断电耐久或任意故障点自动恢复。最新 CI 待核实；无 SDK/HTTP/数据库/依赖变更。
+
+### 本机命令（先停用全部目标、撤销 managed 审批、确认无未决运行）
+- `node --experimental-strip-types scripts/plugin-catalog-removal.ts preview <id>`
+- `node --experimental-strip-types scripts/plugin-catalog-removal.ts start <id> <token> --keep-data --confirm-target <id>`
+- `node --experimental-strip-types scripts/plugin-catalog-removal.ts status`
+- `node --experimental-strip-types scripts/plugin-catalog-removal.ts resume <planHash> --confirm-local-resume`
+
 ## D-05c：内部联合卸载执行器与物理归属
 - 基线 #35 head 68bdad7，CI 48604995366 core/OCI/application 全成功，独立 live probe 失败；另行 family workflow 48604996137 本轮开始在执行。继续原 Draft，提交前核实。
 - 新增 CatalogRemovalCoordinator，内部 preview/start/resume：完整图 token、目标显式确认、全部目标 disabled、保留业务数据。发布 journal 前检查全部静态业务归属与 managed 撤销审批/未决收据；执行时逐步复核全部剩余目标、使用原 registry 适配器删除单个叶节点、观察实际结果后 CAS 写 checkpoint；异常保留 journal 以阻断正常写入。无公开 CLI/HTTP 入口，未开放 purge。

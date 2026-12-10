@@ -67,3 +67,35 @@ export async function assertNoPendingRemoval(staticRoot:string){
  if(!s.isDirectory()||s.isSymbolicLink()||await realpath(root)!==root)throw Error('store locked; unsafe removal journal directory; inspect before recovery');
  if((await readdir(root)).length)throw Error('store locked; catalog removal journal requires recovery');
 }
+
+/** Advisory status can be read while a live or stale writer owns the lock.
+ * It never repairs or deletes artifacts. Report checkpoint count, not actual
+ * deletion count: a registry step may have committed before its checkpoint. */
+export async function observeRemovalJournal(staticRoot:string,outerLockName:string){
+ const requested=resolve(staticRoot);
+ const inspectDir=async(p:string)=>{
+  let s;try{s=await lstat(p);}catch(e){if(missing(e))return false;throw e;}
+  if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe removal status directory');
+  return true;
+ };
+ if(!await inspectDir(requested))return {state:'idle' as const,outerLocked:false,journalLocked:false,advisory:true as const};
+ const root=await realpath(requested),base=join(root,CATALOG_REMOVAL_DIR);
+ const outerLocked=await inspectDir(join(root,outerLockName));
+ if(!await inspectDir(base))return {state:outerLocked?'busy' as const:'idle' as const,outerLocked,journalLocked:false,advisory:true as const};
+ const names=await readdir(base),journalLocked=await inspectDir(join(base,'.lock'));
+ const unexpectedArtifacts=names.some(n=>n!=='.lock'&&n!=='removal.json');
+ if(unexpectedArtifacts)return {state:'inspection-required' as const,outerLocked,journalLocked,advisory:true as const};
+ const path=join(base,'removal.json');
+ let stat;try{stat=await lstat(path);}catch(e){
+  if(missing(e))return {state:outerLocked||journalLocked?'busy' as const:'idle' as const,outerLocked,journalLocked,advisory:true as const};
+  throw e;
+ }
+ if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size>256*1024)throw Error('unsafe removal journal');
+ // Atomic replacement means this read can observe the previous or next
+ // checkpoint. If a concurrent completion removes it, ask for fresh status.
+ const j=validateRemovalJournal(JSON.parse(await readFile(path,'utf8')));
+ return {state:'pending' as const,outerLocked,journalLocked,advisory:true as const,
+  operationId:j.operationId,target:j.target,planHash:j.planHash,checkpointed:j.completed,total:j.steps.length,
+  steps:j.steps.map((s,i)=>({id:s.id,source:s.source,checkpointed:i<j.completed})),
+  data:j.data};
+}

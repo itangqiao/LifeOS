@@ -6,18 +6,22 @@ import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
 import { readManagedCatalogPeer } from './managed-registry.ts';
 import { planCatalogWrite } from './catalog-write-plan.ts';
 import { prepareRemovalJournal,reconcileRemovalJournal,type RemovalJournal } from './catalog-removal-journal.ts';
-import { withCatalogRemovalJournal,type RemovalScope } from './catalog-write-lock.ts';
-import type { RemovalJournalStore } from './catalog-removal-store.ts';
+import { withCatalogRemovalJournal,CATALOG_WRITE_LOCK_NAME,type RemovalScope } from './catalog-write-lock.ts';
+import { observeRemovalJournal,type RemovalJournalStore } from './catalog-removal-store.ts';
 
 type Roots={static:string;managed:string;runtime:string;approval:string};
-/** Internal keep-data executor. No public CLI/HTTP entry yet. Caller supplies
+// Internal test seam, invoked only at fully released registry/receipt locks.
+type StepObserver=(phase:'removed'|'checkpointed',id:string)=>Promise<void>;
+/** Local keep-data executor. CLI invokes the same checked operations; no HTTP entry. Caller supplies
  * the same owner-controlled roots as production; never run alongside old
  * uncoordinated writers. A failure leaves the journal as a recovery barrier. */
 export class CatalogRemovalCoordinator{
  private roots:Roots;
  private statics:FilesystemSupervisor;
  private managed:ManagedTools;
- constructor(roots:Roots){
+ private observeStep:StepObserver|undefined;
+ constructor(roots:Roots,observeStep?:StepObserver){
+  this.observeStep=observeStep;
   this.roots={static:resolve(roots.static),managed:resolve(roots.managed),runtime:resolve(roots.runtime),approval:resolve(roots.approval)};
   if(new Set(Object.values(this.roots)).size!==4)throw Error('distinct removal registry roots required');
   this.statics=new FilesystemSupervisor(this.roots.static,this.roots.managed,this.roots.runtime);
@@ -27,6 +31,9 @@ export class CatalogRemovalCoordinator{
    assertNoUnresolved:id=>receipts.locked(async root=>assertNoUnresolvedRuns(await receipts.list(root),id))});
  }
  private async catalog(){return [...await this.statics.catalogWriteRecords(),...await readManagedCatalogPeer(this.roots.managed)];}
+ /** Lock-free read-only checkpoint observation, not a promise that a step has
+  * not already committed. No transaction recovery or filesystem creation. */
+ status(){return observeRemovalJournal(this.roots.static,CATALOG_WRITE_LOCK_NAME);}
  /** Preview produces a full graph revision token; it does not publish a
   * journal, authorize deletion or expose a physical path. */
  async preview(target:string){
@@ -75,9 +82,20 @@ export class CatalogRemovalCoordinator{
    await this.preflight(scope,journal);
    if(next.source==='static')await this.statics.removeJournalStep(scope,journal.planHash,next.id);
    else await this.managed.removeJournalStep(scope,journal.planHash,next.id);
+   await this.observeStep?.('removed',next.id);
    const after=reconcileRemovalJournal(journal,await this.catalog());
    if(after.journal.completed!==journal.completed+1)throw Error('removal step not durably observed');
    journal=await store.checkpoint(after.journal,journal.completed);
+   await this.observeStep?.('checkpointed',next.id);
   }
  }
+}
+
+export function localCatalogRemoval(){
+ return new CatalogRemovalCoordinator({
+  static:process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store',
+  managed:process.env.LIFEOS_MANAGED_HOME??'.lifeos/managed-tools',
+  runtime:process.env.LIFEOS_RUNTIME_HOME??'.lifeos/runtime-runs',
+  approval:process.env.LIFEOS_APPROVAL_HOME??'.lifeos/runtime-approvals'
+ });
 }
