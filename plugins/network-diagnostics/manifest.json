@@ -1,0 +1,13 @@
+{
+  "apiVersion": 1,
+  "id": "network.diagnostics",
+  "name": "网络诊断中心",
+  "version": "0.1.0",
+  "kind": "native",
+  "dependencies": [],
+  "entrypoints": {
+    "ui": "dist/index.html"
+  },
+  "capabilities": [],
+  "resources": []
+}
