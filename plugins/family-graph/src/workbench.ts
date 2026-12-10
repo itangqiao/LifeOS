@@ -4,6 +4,7 @@ import {dialectCandidates} from './dialect.ts';
 import {siblingEvidence} from './siblings.ts';
 import {inspectQuality} from './quality.ts';
 import {archiveRevision,previewEdits} from './edit-preview.ts';
+import {encodeFamily} from './archive.ts';
 const HISTORY_LIMIT=20;
 /** Fictional in-memory workbench; a monotonic session version prevents ABA
  * after undo/redo. Production requires host-authorized durable transactions. */
@@ -36,6 +37,7 @@ export function createWorkbench(input:Family,calculate:Calculator){
    const pair=queryPair(family,from,to,cached);
    return {...pair,forwardDialect:dialectCandidates(pair.forward),reverseDialect:dialectCandidates(pair.reverse),sibling:from===to?null:siblingEvidence(family,from,to)};
   },
+  exportArchive(expected:string){assertRevision(expected);return encodeFamily(family);},
   preview,
   applyInMemory(expected:string,patch:unknown){
    const next=preview(expected,patch);

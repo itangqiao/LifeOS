@@ -1,7 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id),token=document.querySelector('meta[name=family-token]').content,ns='http://www.w3.org/2000/svg';
 let revision='',members=[],records={focus:'',links:[],titles:[]},graph=null,zoom=1,selected=null,pending=null,busy=false,editEpoch=0;
+let storage={local:false,dirty:false,savedFile:null};
 function status(text){$('status').textContent=text;}
+function showStorage(next){storage=next;$('storage-controls').hidden=!storage.local;$('save').disabled=!storage.local||!storage.dirty;$('storage-status').textContent=storage.dirty?'有未保存的修改':storage.savedFile?'已保存：'+storage.savedFile:'已打开档案';}
 async function api(data){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Family-Token':token},body:JSON.stringify(data)});const j=await r.json();if(!r.ok){const e=Error(j.error||'请求失败');e.conflict=r.status===409;throw e;}return j;}
 async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){if(e.conflict){invalidate();$('preview-result').textContent='版本冲突：请刷新并重新预检。';}status(e.message);}finally{busy=false;}}
 function options(id,values,initial){const el=$(id),old=el.value;el.replaceChildren(...values.map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;return o;}));el.value=values.some(p=>p.id===old)?old:values.some(p=>p.id===initial)?initial:values[0]?.id||'';}
@@ -26,7 +28,7 @@ function render(){
 }
 async function load(){
  const opts={query:$('search').value};if($('focus').value)opts.focus=$('focus').value;if($('depth').value)opts.depth=Number($('depth').value);if(selected)opts.selected=selected;
- const r=await api({op:'view',options:opts});if(revision!==r.revision)invalidate();revision=r.revision;members=r.members;records=r.records;graph=r.graph;$('undo').disabled=!r.history.undo;$('redo').disabled=!r.history.redo;$('history-count').textContent='撤销 '+r.history.undo+' · 重做 '+r.history.redo;
+ const r=await api({op:'view',options:opts});if(revision!==r.revision)invalidate();revision=r.revision;showStorage(r.storage);members=r.members;records=r.records;graph=r.graph;$('undo').disabled=!r.history.undo;$('redo').disabled=!r.history.redo;$('history-count').textContent='撤销 '+r.history.undo+' · 重做 '+r.history.redo;
  for(const id of ['focus','from','to','member','target'])options(id,members,id==='to'?members[1]?.id:graph.nodes.find(n=>n.role==='focus')?.id);
  $('route').textContent=r.route.status==='connected'?r.route.nodes.map(id=>members.find(p=>p.id===id)?.name).join(' → '):r.route.status==='disconnected'?'无明确关系路径':'显示 '+graph.nodes.length+' / '+r.total+' 人';
  render();renderQuality(r.quality);const chosen=members.find(p=>p.id===selected);$('node-actions').hidden=!chosen;$('selected-name').textContent=chosen?.name||'';status('匹配 '+r.matched+' 位成员');
@@ -45,7 +47,7 @@ async function loadDictionary(){
  const data={op:'dictionary',query:$('dialect-search').value,scope:$('dialect-scope').value};
  if($('dialect-region').value)data.region=$('dialect-region').value;
  const rows=await api(data),out=$('dialect-results');out.replaceChildren();$('dialect-count').textContent='共 '+rows.length+' 条';
- for(const r of rows){const article=document.createElement('article');article.className='result';const head=document.createElement('strong');head.textContent=r.term+' · '+r.path;const p=document.createElement('p');p.textContent=r.source.region+' · '+({general:'一般候选',reference:'背称候选',historical:'历史记载'}[r.usage])+(r.note?' · '+r.note:'');const source=document.createElement('small');source.textContent=r.source.title+' · '+r.source.url;article.append(head,p,source);out.append(article);}
+ for(const r of rows){const article=document.createElement('article');article.className='result';const head=document.createElement('strong');head.textContent=r.term+' · '+r.path;const p=document.createElement('p');p.textContent=r.source.region+' · '+({general:'一般候选',reference:'资料候选',historical:'历史记载'}[r.usage])+(r.note?' · '+r.note:'');const source=document.createElement('small');source.textContent=r.source.title+' · '+r.source.url;article.append(head,p,source);out.append(article);}
 }
 $('dialect-find').onclick=()=>run(loadDictionary);
 $('dialect-search').onkeydown=e=>{if(e.key==='Enter')run(loadDictionary);};
@@ -95,5 +97,6 @@ for(const id of ['name','new-id','sex','year','kind','title'])$(id).oninput=inva
 $('refresh').onclick=()=>run(async()=>{await refreshEditor();status('已刷新数据');});
 for(const action of ['undo','redo'])$(action).onclick=()=>run(async()=>{await api({op:action,revision});await refreshEditor();status(action==='undo'?'已撤销':'已重做');});
 $('preview').onclick=()=>run(async()=>{invalidate();const epoch=editEpoch,expected=revision,patch=buildPatch();const result=await api({op:'preview',revision:expected,patch});if(epoch!==editEpoch)return;pending=result.changed?{revision:expected,patch}:null;$('apply').disabled=!result.changed;const c=result.counts;$('preview-result').textContent=result.changed?'校验通过：成员 '+c.peopleBefore+' → '+c.peopleAfter+'，关系 '+c.linksBefore+' → '+c.linksAfter+'，称谓 '+c.titlesBefore+' → '+c.titlesAfter+'。预检后需核对 '+result.quality.review+' 项，待补充 '+result.quality.incomplete+' 项。':'资料无变化';});
-$('apply').onclick=()=>run(async()=>{if(!pending)return;await api({op:'apply',...pending});pending=null;$('apply').disabled=true;await refreshEditor();status('已修改内存示例');});
+$('apply').onclick=()=>run(async()=>{if(!pending)return;await api({op:'apply',...pending});pending=null;$('apply').disabled=true;await refreshEditor();status(storage.local?'已修改，尚未保存':'已修改内存示例');});
+$('save').onclick=()=>run(async()=>{const r=await api({op:'save',revision});showStorage(r);await load();status(r.dirty?'已保存一个版本，当前仍有未保存修改':'已保存新版本');});
 run(async()=>{await load();fillMember();});
