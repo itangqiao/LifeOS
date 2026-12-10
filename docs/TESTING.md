@@ -40,3 +40,5 @@ PR #10 首次 CI 48570773046 core 和 oci-experiment 通过，application 因 NO
 PR #10 CI 48571767694 全部成功，87 项核心与真实 OCI 执行/收据/显式恢复通过。第十七轮新增 4 项快照测试（共 91 项），验证缺失目录、锁内查询及摘要字段、100 条限制、损坏拒绝；Chromium 增加记录筛选和搜索。OCI job 新增 SIGKILL 独立 writer 并恢复实际未启动容器的 fixture，模拟确认后解除遗留锁，再使用真实 CLI 恢复及复查。最新 CI 待确认；不是实际执行中断的完整验证。
 
 PR #11 CI 48572965491 全部通过，日志确认 OCI interrupted writer and real orphan recovery passed。第十八轮新增 5 项审批测试（共 96 项），真实 hello-world smoke 扩展批准、运行、撤销、拒绝新运行；可信 BusyBox fixture 使用固定计划与测试命令验证 UID/GID、CapEff、NoNewPrivs、空路由、无 Docker socket、只读根和 /tmp 写入。此 fixture 不是完整 adapter 隔离或实际运行中断验收，新 CI 待确认。
+
+PR #12 CI 48574714895 全部成功，日志确认 OCI in-container policy isolation smoke passed。第十九轮新增 4 项审批快照测试、1 项运行收据兼容/关联测试、1 项 adapter 审批/退出状态测试（共 102 项），真实 OCI job 检查撤销记录与执行收据审批 ID 一致，Chromium 增加权限 Tab 筛选搜索；新 CI 待确认。

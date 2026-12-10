@@ -44,3 +44,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 独立运行审批（第十八轮，开发分支）
 默认私有 `.lifeos/runtime-approvals`，可设置 LIFEOS_APPROVAL_HOME。先 `pnpm plugin:runtime-experiment approve <manifest.json> <approval.json> --confirm-local-approval`，再使用原实验运行命令；`pnpm plugin:runtime-experiment approvals` 查询，`pnpm plugin:runtime-experiment revoke <plugin-id> --confirm-local-revoke` 撤销。审批独立绑定规范化 Manifest 摘要、ID/version、镜像 digest 和 profile，拒绝静默替换；撤销后须重新显式批准。整个实验持有合作审批锁，执行中 revoke 返回锁冲突；不终止现有容器。审批存储与运行收据分离，暂无完整历史及审批 ID 关联。遗留锁须人工核实，无 Web 写操作。仅可信本机，禁止公网。
+
+## 权限审批查询与运行关联（第十九轮，待 CI）
+插件管理「权限审批」Tab 查看最新批准/撤销、版本、profile、审批 ID 和更新时间，可搜索/筛选/刷新。GET /api/runtime-approvals 为可信本机只读摘要，不调用 Docker、不提供批准或撤销。运行记录显示实际准入审批 ID；旧记录显示历史未关联。重新批准会替换当前审批记录，旧运行 ID 保留，不能推断其当前授权状态。审批和运行查询均为逐记录原子快照，最多展示 100 条，全量扫描后截取；锁仅为提示。退出码仅记录核对成功的真实容器退出结果。CLI 写入和恢复流程保持不变。
