@@ -30,12 +30,12 @@ jobs:
         with:
           node-version: '22'
       - name: Install dependencies
-        run: |
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            pnpm install --no-frozen-lockfile
-          fi
+        run: pnpm install --frozen-lockfile
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lockfile
+          path: pnpm-lock.yaml
+          if-no-files-found: error
       - run: pnpm typecheck
       - run: pnpm build
       - name: Local application smoke test
@@ -55,12 +55,10 @@ jobs:
           node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==0 || d.catalog.length<1)process.exit(1)"
           curl -fsS http://127.0.0.1:3000/api/modules -H 'Origin: http://127.0.0.1:3000' -H 'Content-Type: application/json' -d '{"id":"network.trace","action":"install","revision":0}' > /tmp/lifeos-installed.json
           node -e "const d=require('/tmp/lifeos-installed.json'); if(!d.state.entries['network.trace'].installed || d.state.revision!==1)process.exit(1)"
+          code=$(curl -sS -o /tmp/lifeos-rejected.json -w '%{http_code}' http://127.0.0.1:3000/api/modules -H 'Origin: https://example.com' -H 'Content-Type: application/json' -d '{"id":"network.trace","action":"disable","revision":1}')
+          test "$code" = 403
+          curl -fsS http://127.0.0.1:3000/api/modules > /tmp/lifeos-modules.json
+          node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==1)process.exit(1)"
       - name: Print server log on failure
         if: failure()
         run: cat /tmp/lifeos-server.log 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: dependency-lockfile
-          path: pnpm-lock.yaml
-          if-no-files-found: error

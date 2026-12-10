@@ -9,11 +9,11 @@ V0.1 Foundation 开发中。当前为本机模块登记原型，支持父子依�
 Node.js >=22.16，pnpm 10.11.0。
 ```bash
 corepack enable
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 访问 http://127.0.0.1:3000。仅本机开发，禁止公网部署。
-`pnpm test`、`pnpm typecheck`、`pnpm build` 用于验收。完整安装与构建仍待 CI 验证。
+`pnpm test`、`pnpm typecheck`、`pnpm build` 用于验收。已通过远程依赖安装、类型检查、生产构建与 HTTP smoke；当前锁文件提交后的 frozen CI 待复验。
 
 ## 文档
 - [AGENTS.md](AGENTS.md)
