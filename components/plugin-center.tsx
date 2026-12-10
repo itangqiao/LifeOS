@@ -3,6 +3,7 @@ import { useEffect,useState,useRef } from 'react';
 import Link from 'next/link';
 import RuntimeRuns from './runtime-runs';
 import ManagedTools from './managed-tools';
+import UnifiedCatalog from './unified-catalog';
 import RuntimeApprovals from './runtime-approvals';
 import { Blocks, Package, RefreshCw, Search, Upload, ChevronRight, ArrowLeft } from 'lucide-react';
 import type { PluginManifest } from '@/packages/plugin-sdk/src/index';
@@ -21,7 +22,7 @@ export default function PluginCenter(){
  const [plugins,setPlugins]=useState<PluginManifest[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[query,setQuery]=useState('');
  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState<Preview|null>(null),[plan,setPlan]=useState<UninstallPlan|null>(null),[stage,setStage]=useState<1|2>(1),[data,setData]=useState<'keep'|'purge'>('keep'),[confirmation,setConfirmation]=useState('');
  const [activation,setActivation]=useState<ActivationSnapshot|null>(null),[view,setView]=useState<{id:string;html:string;rendered?:boolean}|null>(null);
- const [activeTab,setActiveTab]=useState<'manage'|'managed'|'runs'|'approvals'>('manage');
+ const [activeTab,setActiveTab]=useState<'manage'|'catalog'|'managed'|'runs'|'approvals'>('manage');
  const [health,setHealth]=useState<ServiceHealth|null>(null);
  const input=useRef<HTMLInputElement>(null);
  const operation=useRef(false);
@@ -55,8 +56,8 @@ export default function PluginCenter(){
  <div className="alert info">仅可信本机开发。支持静态文件安装、启停、源码与隔离页面预览；动态执行、权限授予、升级和数据库清理尚未开放。安装包完整性校验不代表发布者可信。</div>
  <section className="panel plugin-health"><div><strong>独立页面服务</strong><p className="muted">127.0.0.1:3001 · {health?.checkedAt?new Date(health.checkedAt).toLocaleTimeString('zh-CN'):'检查中'}</p></div><span className={'status '+(health?.state==='ready'?'on':'')} role="status">{health?.state==='ready'?'页面服务就绪':health?.state==='mismatch'?'服务或存储不匹配':health?.state==='unavailable'?'页面服务不可用':'检查中'}</span><button className="btn" onClick={refreshHealth}>检测服务</button></section>
  {busy&&<p role="status" className="plugin-working">{busy}…</p>}{error&&!plan&&<div role="alert" className="alert error">{error}</div>}{notice&&<div role="status" className="alert success">{notice}</div>}
- <div className="tabs plugin-view-tabs"><button className={activeTab==='manage'?'active':''} onClick={()=>setActiveTab('manage')}>安装与管理</button><button className={activeTab==='managed'?'active':''} disabled={!!plan||locked} onClick={()=>setActiveTab('managed')}>动态工具</button><button className={activeTab==='runs'?'active':''} disabled={!!plan||locked} onClick={()=>setActiveTab('runs')}>运行记录</button><button className={activeTab==='approvals'?'active':''} disabled={!!plan||locked} onClick={()=>setActiveTab('approvals')}>权限审批</button></div>
- {activeTab==='managed'?<ManagedTools/>:activeTab==='runs'?<RuntimeRuns/>:activeTab==='approvals'?<RuntimeApprovals/>:<>
+ <div className="tabs plugin-view-tabs"><button className={activeTab==='catalog'?'active':''} disabled={!!plan||locked} onClick={()=>setActiveTab('catalog')}>统一目录</button><button className={activeTab==='manage'?'active':''} onClick={()=>setActiveTab('manage')}>安装与管理</button><button className={activeTab==='managed'?'active':''} disabled={!!plan||locked} onClick={()=>setActiveTab('managed')}>动态工具</button><button className={activeTab==='runs'?'active':''} disabled={!!plan||locked} onClick={()=>setActiveTab('runs')}>运行记录</button><button className={activeTab==='approvals'?'active':''} disabled={!!plan||locked} onClick={()=>setActiveTab('approvals')}>权限审批</button></div>
+ {activeTab==='catalog'?<UnifiedCatalog/>:activeTab==='managed'?<ManagedTools/>:activeTab==='runs'?<RuntimeRuns/>:activeTab==='approvals'?<RuntimeApprovals/>:<>
  <section className="panel plugin-upload"><h2>安装本地插件</h2><div className="plugin-controls"><label className="plugin-file"><Upload size={18}/><span>选择 .lifeos-plugin 文件</span><input ref={input} type="file" accept=".lifeos-plugin" disabled={locked||!!plan} onChange={e=>{setFile(e.target.files?.[0]??null);setPreview(null);}}/></label><button className="btn" disabled={!file||locked||!!plan} onClick={inspect}>检查安装包</button></div>
  {preview&&<div className="plugin-preview"><strong>{preview.manifest.name} · {preview.manifest.version}</strong><p className="muted">{preview.manifest.id} · {kindLabel[preview.manifest.kind]} · {preview.files} 个文件 · {preview.bytes} 字节</p><p>父模块：{preview.manifest.parent??'无'}；依赖：{preview.manifest.dependencies.map(d=>d.id+'@'+d.version).join('、')||'无'}</p><p>请求能力：{preview.manifest.capabilities.join('、')||'无'}</p><p>业务资源：{preview.manifest.resources.filter(r=>r.retention==='business').map(r=>r.kind+':'+r.key).join('、')||'无'}</p><button className="btn primary" disabled={locked||!!plan} onClick={install}>确认安装文件</button> <button className="btn" disabled={locked} onClick={clearFile}>取消</button></div>}
  </section>
