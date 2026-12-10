@@ -45,6 +45,12 @@ jobs:
           node --experimental-strip-types plugins/family-graph/backup.mjs restore "$temp/backup.json" "$temp/restored.json"
           cmp "$temp/edited.json" "$temp/restored.json"
           if node --experimental-strip-types plugins/family-graph/backup.mjs restore "$temp/backup.json" "$temp/restored.json"; then exit 1; fi
+          printf '%s\n' 'fictional test passphrase only' | node --experimental-strip-types plugins/family-graph/encrypted-backup.mjs create "$temp/edited.json" "$temp/encrypted.json"
+          printf '%s\n' 'fictional test passphrase only' | node --experimental-strip-types plugins/family-graph/encrypted-backup.mjs verify "$temp/encrypted.json"
+          if printf '%s\n' 'wrong fictional passphrase' | node --experimental-strip-types plugins/family-graph/encrypted-backup.mjs restore "$temp/encrypted.json" "$temp/wrong.json"; then exit 1; fi
+          test ! -e "$temp/wrong.json"
+          printf '%s\n' 'fictional test passphrase only' | node --experimental-strip-types plugins/family-graph/encrypted-backup.mjs restore "$temp/encrypted.json" "$temp/decrypted.json"
+          cmp "$temp/edited.json" "$temp/decrypted.json"
           node --experimental-strip-types plugins/family-graph/generate.mjs "$temp/archive.json" "$temp/family.lifeos-plugin"
           node --experimental-strip-types plugins/family-graph/integration-smoke.mjs "$temp/family.lifeos-plugin"
           node --experimental-strip-types scripts/plugin-package.ts inspect "$temp/family.lifeos-plugin"

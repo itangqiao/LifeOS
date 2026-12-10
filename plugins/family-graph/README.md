@@ -73,3 +73,15 @@ node --experimental-strip-types plugins/family-graph/backup.mjs restore .lifeos/
 图谱快照新增原生 details 双向查询：预计算当前中心与各成员之间的双向路径、标准及家庭称谓，其他任意两人仍使用本地 CLI。禁止脚本与外部请求，暂无动态选择器及编辑。生成的插件包也使用独占原子发布。
 
 词典扩至 29 条（23 条现代资料候选、6 条历史记录），增补合江方言常用姻亲称谓以及《民国合江县志》方言篇。历史词条仅供查阅，不参与现代自动匹配；现当代实际使用仍需家庭确认。仍未覆盖泸州全部区县。
+
+## 第七轮：口令加密备份与四个静态标签页
+
+新入口 encrypted-backup.mjs 支持 create / verify / restore，保留旧明文 backup.mjs。Node 内置 crypto：固定 scrypt N=65536,r=8,p=1、随机 16 字节 salt、AES-256-GCM、随机 12 字节 nonce、16 字节认证 tag；版本、算法、salt、nonce 参与认证。固定 KDF 参数拒绝任意资源消耗请求。时间和家谱明文均在认证密文内。口令只从有界 stdin 读取（16–1024 UTF-8 字节），不使用 argv/env，恢复验证成功才独占写出新档案。下列为 Bash 使用例，须在可信本机终端运行：
+```bash
+read -rs -p 'Backup passphrase: ' pass; printf '\n'
+printf '%s\n' "$pass" | node --experimental-strip-types plugins/family-graph/encrypted-backup.mjs create .lifeos/family-base.json .lifeos/family-encrypted.json
+unset pass
+```
+verify 和 restore 使用相同方式输入口令；restore 额外指定新的输出档案路径。建议使用密码管理器生成并保管长随机口令；丢失口令无法恢复。不要把口令直接写到命令历史、环境变量或脚本。仅备份封装加密，原始 JSON、恢复档案及插件快照仍是明文。无独立密码学审计；Node/OS 可能保留内存、交换区或崩溃转储，缓冲区尽力清理不等于保证。
+
+静态页面分为家谱图谱、成员与关系、双向查询、方言词典四个 CSS 原生 radio 标签页，图谱支持适应宽度/原始尺寸，成员资料可展开查看直接关系与方向称谓。成员编辑仍通过 edit.mjs，未申请脚本或网络权限。新增真实 Chromium 切换/折叠测试，当前 CI 待验收。
