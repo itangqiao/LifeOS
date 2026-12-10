@@ -26,3 +26,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 独立静态页面来源（开发分支）
 第二终端运行 `pnpm plugin:serve`（与主应用共享 LIFEOS_PLUGIN_HOME），固定监听 127.0.0.1:3001。工作台打开插件预览后选择「独立页面」。服务仅接受精确 Host、GET /health 和 GET /view/<id>，每次读取均复用 Supervisor 的有效启用与入口安全检查。响应使用 CSP sandbox、脚本/连接/嵌套页面禁止、表单禁止、内联样式和 data 图片允许、frame-ancestors 限制主工作台；UI 同时使用空 sandbox iframe。无管理 API、无任意资源路由、无跨域授权或 Cookie 处理。停止服务可保留源码预览。禁止公网/反代；仅可信本机包。不能保证框内自导航或撤回已加载内容；不得视为不可信代码的安全沙箱。动态 JS、相对资源、多插件独立来源、权限与服务端执行仍待后续设计。
+
+## 统一启动与健康状态（开发分支）
+`pnpm dev` / `pnpm start` 启动两项本机服务，共享 LIFEOS_PLUGIN_HOME；Ctrl+C 停止。3000/3001 已占用时提示退出，不接管旧服务。保留 `pnpm dev:shell` / `pnpm start:shell` / `pnpm plugin:serve` 单独调试。管理页显示页面服务就绪、不可用或不匹配；15 秒刷新并可手动检测。不可用时退回源码，独立预览按钮关闭。健康检查是配置/连通性检查，非身份认证或全部资源健康证明。仅可信本机。

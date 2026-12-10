@@ -28,3 +28,6 @@ src/supervisor/filesystem.ts 消费 SDK 的已验证包，在独立用户私有�
 
 ## 静态页面独立来源
 新增 Node HTTP 只读服务 src/supervisor/static-origin.ts，固定 loopback 3001，Shell 3000。仅声明入口和 health，无管理 API；状态和文件读取仍由现有 Supervisor 控制。CSP sandbox + iframe sandbox 禁止脚本、表单及外部子资源；纯文本源码检查入口保留。显式启动独立服务，不改变应用依赖锁。此为可信内容静态预览阶段，尚不支持不可信代码、独立每插件来源、任意导航控制或后端运行隔离。
+
+## 统一本机服务管理（开发分支）
+`scripts/lifeos.mjs` 以 Node 子进程管理 Shell 与静态来源，固定回环端口，规范化共享 store，预检端口并有限等待健康检查；子进程意外退出时停止同组进程。健康探测固定 URL、禁止重定向、1.5 秒超时，并比对服务标记与存储路径摘要。摘要只用于匹配配置，不证明身份或数据可用性。当前无守护式重启、跨主机编排、动态插件进程权限或正式认证。
