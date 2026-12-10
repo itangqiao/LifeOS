@@ -9,6 +9,9 @@ import { promisify } from 'node:util';
 
 import { TRACE_HOST,type QualityRow } from './curl-evidence.ts';
 
+import type { SeriesRow } from './quality-series.ts';
+import type { ToolEvidence } from './trace-tools.ts';
+
 export const TARGET = TRACE_HOST;
 const TIMEOUT = 4000;
 export type Result<T> = { status:'ok'; value:T; elapsedMs:number } | { status:'failed'|'unavailable'; reason:string; elapsedMs:number };
@@ -19,7 +22,7 @@ export type ProxyReport = { connect:Result<{port:number;statusCode:200}>; tls:Re
 export type NetworkReport = {
  checkedAt:string; platform:string; target:string; interfaces:InterfaceAddress[];
  dnsServers:string[]; comparisonServer:string|null; families:FamilyReport[];
- proxyVariables:string[]; proxy:ProxyReport; quality?:QualityRow[];
+ proxyVariables:string[]; proxy:ProxyReport; quality?:QualityRow[]; series?:SeriesRow[]; traceTools?:ToolEvidence[];
 };
 const elapsed = (start:number)=>Math.round(performance.now()-start);
 function reason(error:unknown):string {

@@ -5,7 +5,9 @@ import { platform } from 'node:os';
 import type { NetworkReport,Result } from './diagnostics.ts';
 
 export const TRACE_HOST='www.cloudflare.com';
-export type Path = {kind:'direct';address:string}|{kind:'http'|'socks5h';port:number};
+export const QUALITY_TARGETS=['www.cloudflare.com','www.google.com','github.com'] as const;
+export type QualityTarget=typeof QUALITY_TARGETS[number];
+export type Path = {kind:'family';family:4|6}|{kind:'direct';address:string}|{kind:'http'|'socks5h';port:number};
 export type CurlEvidence = {httpStatus:number; connectMs:number; tlsMs:number; totalMs:number; observed?:{ip:string;family:4|6;colo:string|null}};
 export type QualityRow = {label:string;mode:'head'|'egress';result:Result<CurlEvidence>};
 export type QualityOptions = {egress:boolean;httpPort?:number;socksPort?:number};
@@ -13,18 +15,22 @@ const marker='\nLIFEOS_CURL_V1 ';
 const fail=(code:string)=>Object.assign(Error(code),{code});
 const run=promisify(execFile);
 function port(p:number){if(!Number.isInteger(p)||p<1||p>65535)throw fail('INVALID_PORT');return p;}
-export function curlArgs(path:Path,egress:boolean):string[]{
+export function curlArgs(path:Path,egress:boolean,target:QualityTarget=TRACE_HOST):string[]{
+ if(!QUALITY_TARGETS.includes(target)||(egress&&target!==TRACE_HOST))throw fail('INVALID_TARGET');
  const args=['-q','--silent','--show-error','--fail','--proto','=https','--connect-timeout','4','--max-time','8','--max-redirs','0','--write-out',marker+'%{http_code} %{time_connect} %{time_appconnect} %{time_total}\n'];
  if(path.kind==='direct'){
   const family=isIP(path.address);
   if(!family||path.address.includes('%'))throw fail('INVALID_ADDRESS');
-  args.push('--proxy','','--noproxy','*',family===4?'--ipv4':'--ipv6','--resolve',TRACE_HOST+':443:'+(family===6?'['+path.address+']':path.address));
+  args.push('--proxy','','--noproxy','*',family===4?'--ipv4':'--ipv6','--resolve',target+':443:'+(family===6?'['+path.address+']':path.address));
+ }else if(path.kind==='family'){
+  if(path.family!==4&&path.family!==6)throw fail('INVALID_FAMILY');
+  args.push('--proxy','','--noproxy','*',path.family===4?'--ipv4':'--ipv6');
  }else{
   args.push('--proxy',path.kind+'://127.0.0.1:'+port(path.port),'--noproxy','');
  }
  if(egress)args.push('--max-filesize','4096');
  else args.push('--head','--output','/dev/null');
- args.push('https://'+TRACE_HOST+(egress?'/cdn-cgi/trace':'/'));
+ args.push('https://'+target+(egress?'/cdn-cgi/trace':'/'));
  return args;
 }
 export function parseCurlOutput(raw:string,egress:boolean):CurlEvidence{
@@ -47,11 +53,11 @@ export function parseCurlOutput(raw:string,egress:boolean):CurlEvidence{
  }
  return result;
 }
-export async function measureCurl(path:Path,egress:boolean):Promise<Result<CurlEvidence>>{
+export async function measureCurl(path:Path,egress:boolean,target:QualityTarget=TRACE_HOST):Promise<Result<CurlEvidence>>{
  const start=performance.now();
  if(!['linux','darwin'].includes(platform()))return {status:'unavailable',reason:'PLATFORM_UNSUPPORTED',elapsedMs:0};
  try{
-  const {stdout}=await run('curl',curlArgs(path,egress),{encoding:'utf8',timeout:10000,maxBuffer:8192,
+  const {stdout}=await run('curl',curlArgs(path,egress,target),{encoding:'utf8',timeout:10000,maxBuffer:8192,
    env:{PATH:'/usr/bin:/bin:/usr/sbin:/sbin',LC_ALL:'C',NODE_ENV:'production'}});
   return {status:'ok',value:parseCurlOutput(stdout,egress),elapsedMs:Math.round(performance.now()-start)};
  }catch(error){

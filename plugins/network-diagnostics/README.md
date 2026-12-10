@@ -1,4 +1,4 @@
-# 网络诊断中心（B-03）
+# 网络诊断中心（B-04）
 
 独立可安装静态报告插件，ID `network.diagnostics`，复用 SDK v1 与现有文件 Supervisor。规划占位 network / network.local / network.trace / network.probe 不变；当前实际插件为独立根节点，无公共 API 变更、无第三方依赖。后续父子插件映射需与集成窗口协调，避免双重登记。
 
@@ -19,10 +19,16 @@ node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/e
 - `--egress`：对有配置 DNS 地址的 IPv4/IPv6 直连、已指定 HTTP/SOCKS5 代理分别执行独立 HTTPS GET https://www.cloudflare.com/cdn-cgi/trace。保留服务端观测 IP、地址族和 Cloudflare colo（官方说明：https://developers.cloudflare.com/fundamentals/reference/cdn-cgi-endpoint/）。目标服务可看到请求来源；报告仅本地私有保存，原始响应不保留。
 - curl 禁用配置文件及隐式代理、禁止重定向和不安全 TLS，固定目标、限定超时和输出。各路径独立请求；直连指定解析地址，透明代理仍可能影响出口。时间为累计 TCP/TLS/HTTP 时间；代理 TCP 可能仅到本机端口。服务节点不代表运营商、回程或地理出口位置。单次观测不代表长期质量。
 
+## 多目标采样与路由工具准备（可选）
+
+`--quality-samples=3` 对 Cloudflare、Google、GitHub 的 HTTPS HEAD 分别按 IPv4、IPv6 和已指定的 HTTP/SOCKS5 路径执行 2–5 次采样。最多 60 次独立请求，最多 4 个并发，按目标及采样批次串行执行；每次最多 8 秒 curl 内部时限，整体最坏可能接近 150 秒。各网站可观察来源 IP；不跟随重定向，4xx/5xx 和连接错误属于本次 HTTPS 失败；IPv6 不存在或访问限制也可能导致失败。成功率排除未确认，分别展示成功、失败、未确认次数及成功样本最小/中位/最大耗时；极差仅在至少两次成功时展示。样本明细保留在私有报告；不等于 ICMP 丢包、RTT 或长期 SLA。未提供选项时不执行额外请求。curl 参数依据 https://curl.se/docs/manpage.html 。
+
+`--trace-tools` 仅检查可信本机已安装的 nexttrace、mtr 版本，固定系统与常见 Homebrew PATH、无 sudo、不安装或执行路由探测。版本输出只提取受限版本号。实际探测需后续核实工具版本、权限、结构化输出能力；NextTrace 参考 https://github.com/nxtrace/NTrace-core 与 https://nxtrace.github.io/NTrace-core/docs/mtr-json.html ，MTR 参考 https://github.com/traviscross/mtr/blob/master/man/mtr.8.in 。不可据版本推断 JSON 或权限可用。
+
 ## 验证
 
 ```sh
-node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts
+node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts
 node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagnostics/manifest.json
 ```
 
@@ -30,4 +36,4 @@ node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagn
 
 ## 后续
 
-系统代理、多目标与重复测量；NextTrace、MTR（固定参数/二进制版本与受控网络执行）；Globalping（远程探针与配额/超时）；ASN、运营商和回程证据分离；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
+系统代理、长期趋势；NextTrace、MTR（固定参数/二进制版本与受控网络执行）；Globalping（远程探针与配额/超时）；ASN、运营商和回程证据分离；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
