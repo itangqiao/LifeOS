@@ -23,6 +23,17 @@ export class RunReceipts{
   await mkdir(lock,{mode:0o700}).catch(e=>{if(e.code==='EEXIST')throw Error('runtime receipts locked; verify no active operator before removing stale lock');throw e;});
   try{return await fn(root);}finally{await rm(lock,{recursive:true,force:true});}
  }
+ /** Read-only snapshot: atomic receipt replacement allows viewing during an active run.
+  * A partially written initial receipt is reported as unavailable, never fabricated.
+  */
+ async snapshot(){
+  let s;try{s=await lstat(this.location);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return {records:[],locked:false};throw e;}
+  if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe runtime receipt root');
+  const root=await realpath(this.location);
+  const records=await this.list(root);
+  let locked=false;try{const l=await lstat(join(root,'.lock'));if(!l.isDirectory()||l.isSymbolicLink())throw Error('unsafe receipt lock');locked=true;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+  return {records,locked};
+ }
  async read(root:string,id:string){
   if(typeof id!=='string'||id.length!==36||!uuid.test(id))throw Error('invalid run ID');
   const p=join(root,id+'.json'),s=await lstat(p);
@@ -42,7 +53,11 @@ export class RunReceipts{
   return {
    begin:async record=>{
     const r=validate({...record,schema:1,daemon,createdAt:new Date().toISOString(),state:'pending'});
-    await writeFile(join(root,r.runId+'.json'),JSON.stringify(r),{flag:'wx',mode:0o600});
+    const temp=join(root,'.tmp-'+randomUUID());
+    // Cooperative writer lock makes the exclusive identity check and rename safe.
+    const target=join(root,r.runId+'.json');
+    try{await lstat(target);throw Error('duplicate run receipt');}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+    try{await writeFile(temp,JSON.stringify(r),{flag:'wx',mode:0o600});await rename(temp,target);}finally{await rm(temp,{force:true});}
    },
    finish:async(id,state,exitCode)=>{
     const old=await this.read(root,id);if(old.daemon!==daemon)throw Error('runtime daemon mismatch');
