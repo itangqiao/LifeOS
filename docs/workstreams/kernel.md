@@ -1,5 +1,13 @@
 # 窗口 D · 插件引擎交接
 
+## D-02c / D-03a：真实进程竞争与有效状态规划
+- 基线 main ce39be4（集成窗口已合并 PR #26）；D-02b head 20a3ca6 的 PR CI 48592469905 四个 job 全通过。新分支 feat/kernel-activation-planning；集成窗口统一合并。
+- 新增独立子进程锁测试：真实进程持锁，另一个生命周期写入被拒绝，正常退出释放；SIGKILL 后遗留锁继续阻断，隔离测试确认唯一持有者退出后才人工解除并验证原状态继续使用。既有 OCI 崩溃恢复 fixture 保留。
+- 新增内部 catalog-activation.ts：复用完整图校验，依赖优先推导 desiredEnabled 与 eligibility，managed admission 缺失/阻断 fail-closed，传递父子/依赖阻断。模拟单一目标开关，保留后代期望状态；计算失去资格的逆拓扑顺序、恢复资格的正拓扑顺序与停用时全部结构影响范围（含原已不具资格节点）。拒绝过期目标 revision、无效图及不满足准入的启用。
+- eligibility 仅为图资格，不能推断实际进程健康、停止或运行许可。规划器未接入真实写入，未允许混合边；实际执行需在权威锁域重新校验审批、收据、调度门、活动任务和可恢复事务。
+- 新增 5 项 node:test（4 个状态规划、1 个真实进程测试）；当前新 head CI 待核实。无公共接口、依赖或数据格式变化。仅内核及专属交接文件。
+- 下一轮优先落实权威 admission 证据与状态规划接入，保持现有 managed 独立限制，随后推进停止新调度、实际停止确认及联合事务。
+
 ## D-02b：权威注册表写入预检
 - D-02a head febf3c9 的 PR CI 48591778399 四个 job 全通过；本轮开始时 main aad37dc，PR #26 尚在途，继续同一独立分支（提交前再次核实）。
 - 从 managed-tools 提取原有收据校验及读取至 managed-registry.ts；保持 schema 1、ID、审批与 digest 校验。静态写入口在共同锁内读取 managed peer（拒绝遗留锁、无效收据），随后取得静态锁并恢复事务后投影真实安装 ID/stateVersion；managed 写入口在共同锁及 managed 锁内读取静态权威 revision。
@@ -27,6 +35,6 @@
 
 ## 下一轮
 1. 核实 D-02a 新 PR 最新 head 的 core、application、oci-experiment、独立 live probe；通过后交集成窗口。
-2. 权威 revision 与图预检已接入；继续验证静态恢复路径、跨进程竞争、锁作用域。
+2. 权威 revision、图预检、真实进程竞争测试及内部资格规划已接入/新增；继续验收静态恢复与锁作用域，并接入权威 admission 证据。
 3. 混合父子启停、调度准入、活动运行确认、可恢复事务。逐步开放动态依赖声明，禁止提前扩大 managed profile。
 4. 资源归属、数据库隔离、升级/回滚、权限与任务调度。
