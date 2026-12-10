@@ -3,7 +3,7 @@
 AI 驱动的个人插件化应用平台。主要参考 1Panel 的管理界面与应用生命周期。
 
 ## 当前状态
-V0.1 Foundation 开发中。主分支已具备真实插件包管理、文件事务恢复、父子依赖启停、Web/CLI 安装卸载及数据保留、重装与二次确认清除。规划模块登记与真实插件管理分别展示。数据库、认证、动态运行及业务插件待实现。
+V0.1 Foundation 开发中。主分支至 PR #17 已具备静态插件安装/启停/隔离预览/物理卸载、保留与二次清除业务文件、文件事务恢复、受控 OCI 离线工具 CLI、独立审批/运行收据、真实停止/恢复及统一只读目录和依赖影响预览。正式跨注册表协调、数据库、认证与常驻服务仍待建设。
 
 ## 本地开发
 Node.js >=22.16，pnpm 10.11.0。
@@ -16,7 +16,7 @@ pnpm dev
 `pnpm test`、`pnpm typecheck`、`pnpm build` 用于验收。已通过远程依赖安装、类型检查、生产构建与 HTTP smoke；锁定依赖后的 CI 48558465434 已通过，PR #2 已合并。
 
 ## 插件开发
-SDK API v1 声明校验已合并：`pnpm plugin:validate plugins/example/manifest.json`。PR #4 已合并，支持 plugin:create、plugin:pack 和 plugin:inspect，详情见插件规范；PR #5 已合并文件 Supervisor；PR #6 已合并 /plugins 本机管理 UI 与 API；本轮开发分支新增静态启停与 HTML 源码预览。动态运行、真实页面渲染及数据库待实现。
+SDK API v1、独立打包、静态/受控 OCI 生命周期详见 [插件规范](docs/PLUGIN_SPEC.md) 与 [Supervisor](docs/SUPERVISOR.md)。当前进度以 HANDOFF、版本档案和实际 CI 为准。
 
 ## 文档
 - [AGENTS.md](AGENTS.md)
@@ -34,4 +34,7 @@ SDK API v1 声明校验已合并：`pnpm plugin:validate plugins/example/manifes
 
 静态插件启停及 Chromium 生命周期测试已通过 PR #7。PR #8 已合并并验证 `pnpm plugin:serve`（独立回环端口 3001），用于插件管理中的静态页面预览；仅可信本机使用，需与主服务共享插件存储。
 
-第十三轮开发分支：`pnpm dev` / `pnpm start` 统一启动两个服务；单独调试可用 `pnpm dev:shell`、`pnpm start:shell`、`pnpm plugin:serve`。固定回环端口 3000/3001，健康状态可在插件管理中心查看。新 CI 待确认。
+PR #9 已合并：`pnpm dev` / `pnpm start` 统一启动两个服务；单独调试可用 `pnpm dev:shell`、`pnpm start:shell`、`pnpm plugin:serve`。固定回环端口 3000/3001，健康状态可在插件管理中心查看。该统一启动流程已通过 CI。
+
+## 首个业务插件（开发分支）
+[AI 产品情报](plugins/ai-intelligence/README.md) 提供 Codex/Gemini CLI 官方版本快照，可生成独立安装包；当前新 CI 待确认，尚未实测联网采集 CLI。

@@ -62,3 +62,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 统一插件目录（第二十四轮，待 CI）
 GET /api/plugin-catalog 与「统一目录」Tab 展示实际安装的静态插件和 managed 工具，按来源/名称/ID 查询，查看父子、依赖、反向依赖及停用/卸载结构影响。完整图使用 SDK 校验重复 ID、缺失关系、版本及循环，最多 200 项，超限或损坏明确报错。静态 status 获取既有锁并可正常恢复事务；managed/approval 快照不取得写锁。跨注册表非事务一致，查询失败标注旧快照。实际启停卸载继续走既有入口与权限/资源/收据验证，目录预览不是执行计划令牌。见 ADR 0004。
+
+## AI 产品情报首个业务插件（第二十五轮，待 CI）
+运行 `pnpm ai:intelligence .lifeos/exports/ai-intelligence-YYYYMMDD.lifeos-plugin`（替换为未使用文件名），通过 /plugins 检查、安装、启用、独立预览和卸载。收集官方 Codex/Gemini CLI latest 和最近 10 条；全部失败不生成，部分失败明确标记。刷新暂用先生成并检查新包、卸载旧包再安装启用；无自动覆盖、无业务数据资源。卸载仅删除实际安装副本，导出文件与开发源码由本机操作者管理。详见 plugins/ai-intelligence/README.md。

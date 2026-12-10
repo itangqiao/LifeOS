@@ -34,3 +34,5 @@
 - 第十八轮实验需要预先执行 approve 子命令；LIFEOS_APPROVAL_HOME 默认 .lifeos/runtime-approvals，目录保持私有，禁止提交。原 manifest/approval JSON 和 --confirm-local-experiment 仍保留，新增持久化匹配门槛。详情见 Supervisor，新 CI 待确认。
 
 - 第二十一轮 managed CLI 使用 LIFEOS_MANAGED_HOME（默认 .lifeos/managed-tools）及原 approval/runtime home；保持私有。需可信预拉取 digest 镜像、Linux cgroup v2 与 Docker 默认 seccomp/resource controls。安装与执行均重新验证，现阶段不自动拉取或删除镜像。见 Supervisor，CI 待确认。
+
+- 可选 AI 情报包：`pnpm ai:intelligence .lifeos/exports/ai-intelligence-YYYYMMDD.lifeos-plugin`，需要本机能访问公开 GitHub API，无需密钥。输出文件存在时拒绝覆盖，生成后通过插件中心安装；无新增依赖。详见业务插件 README，新 CI 待确认。
