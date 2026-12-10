@@ -19,6 +19,8 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
 
  await page.goto('http://127.0.0.1:3000/plugins');
+ await page.getByText('页面服务就绪',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'检测服务',exact:true}).click();
  await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
  async function install(){
   await page.locator('input[type=file]').setInputFiles(process.argv[2]);
