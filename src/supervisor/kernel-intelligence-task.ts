@@ -178,7 +178,8 @@ export async function planIntelligenceTask(staticRoot:string){
 /** Trusted local operator entry, one fixed in-repo handler. No caller-supplied
  * command, URL, file path, manifest or task code. The optional collector is
  * a host-only deterministic test seam, never exposed through CLI or HTTP. */
-export async function runIntelligenceTask(staticRoot:string,expected:Plan,collect?:()=>Promise<ReleaseReport>){
+export async function runIntelligenceTask(staticRoot:string,expected:Plan,collect?:()=>Promise<ReleaseReport>,executionId?:string){
+ if(executionId!==undefined&&(typeof executionId!=='string'||!uuid.test(executionId)))throw Error('invalid task execution identity');
  if(expected.id!==plugin||!hex.test(expected.token)||!hex.test(expected.sha256))throw Error('exact intelligence refresh plan required');
  const bound={...expected};
  const manager=new BoundRefreshSupervisor(staticRoot,bound);
@@ -187,11 +188,12 @@ export async function runIntelligenceTask(staticRoot:string,expected:Plan,collec
  try{await mkdir(lock,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code==='EEXIST')throw Error('kernel task busy or stale lock; inspect before recovery');throw e;}
  try{
   const previous=await records(dir);
+  if(executionId&&previous.some(x=>x.id===executionId))throw Error('task execution identity already recorded; inspect existing receipt');
   if(previous.length>=500)throw Error('kernel task history capacity exceeded');
   if(previous.some(x=>x.state==='running'))throw Error('unresolved kernel task; inspect before recovery');
   await manager.staticRefreshPlan(plugin);
   const manifest=intelligenceManifest;
-  const row:TaskBase={schema:1,id:randomUUID(),task,pluginId:plugin,startedAt:new Date().toISOString(),expectedSha256:bound.sha256};
+  const row:TaskBase={schema:1,id:executionId??randomUUID(),task,pluginId:plugin,startedAt:new Date().toISOString(),expectedSha256:bound.sha256};
   await withControl(dir,()=>save(dir,{...row,state:'running',phase:'collecting'}));
   manager.bindPublication(()=>withControl(dir,async()=>{
    const active=await currentRunning(dir,row.id);

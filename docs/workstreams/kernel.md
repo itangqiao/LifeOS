@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-11a/b：P1 pg-boss 隔离验证与任务管理安全易用性
+- #78 02f4af4 已合并 main 42a436f；主线 Foundation 48632425616 四 job 成功、Family 48632425819 查询时运行。按 #82 OSS_REUSE_AUDIT.md 候选路线，独立 D 分支。上游 pg-boss 12.41.0（MIT，Node>=22.12/PG>=13），固定候选版本，仅 CI 隔离 npm install，产生实际传递依赖 lockfile artifact；尚无生产依赖/锁文件或完整传递许可与安全审查。参考 https://pgboss.io/api/scheduling 、https://pgboss.io/api/workers 。
+- kernel-scheduled-task.ts 薄适配：固定队列/每日北京时间08:00候选 cron，绑定真实 static installation:state revision，启动前后核验，复用现有刷新计划、CAS、取消/收据。队列 delivery UUID 与权威 task receipt 共用，锁内拒绝已记录 ID；不把队列状态当业务成功，取消/未确认不自动重试。未开放持久生产调度授权、worker、Web queue 或实际自动日报；这是固定 AI 刷新候选而非完整每日归档投递。
+- 新增两项确定性测试与独立真实 PG17/pg-boss smoke：受限 CI role、每日时区 preview、真实 cron 秒级 fixture、队列实例重开后持久任务、exclusive 排队、实际业务 fixture 执行、重复 delivery/失效 revision 拒绝、排队取消。根 pnpm lock 保持；CI transitive 仅本次解析留档，不声称生产锁定或完整许可/安全验收。跨文件/PG 无原子提交，故禁止自动重试和 exactly-once 承诺。
+- 任务中心增加任务名/ID 搜索，读失败保留快照并暂停操作，关闭旧确认；扩展真实 Chromium 故障注入及恢复测试。未增权限。最新 CI 待核实。
+- P0：仅验收/必要修复，用户实际本机使用；P1：候选验证后由集成窗口协调固定依赖锁、授权/调度与 A 单次日报复用、数据库驱动和家谱 Broker，P2 暂缓。未访问用户机器或生产DB。
+
 ## D-10e：P0 构建修复与 Web 实际执行/取消验收
 - 基线 #78 be1635a；Foundation 48626227187 core/OCI/live probe 成功、application TS2339 失败，三业务 48626227227 build 同因失败，真实任务 48626227197 与 Family 48626227300 成功。main 0c41dad；继续独立 D PR，不沿用旧成功冒充本轮验收。
 - 显式 TaskSummary 判别联合修复 finishedAt/phase 类型错误，继续脱敏 GET；取消终结分支 await 控制锁内写入再释放外层 task lock，避免提前释放。观察时容忍已释放的短控制锁；其他异常文件继续拒绝。受信 Manifest 以标准 JSON import 固定打包，兼容 Node22 CLI/Next 构建，避免依赖编译后的 import.meta.url 路径。
