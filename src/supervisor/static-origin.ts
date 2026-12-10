@@ -1,18 +1,18 @@
 import { createServer, type ServerResponse } from 'node:http';
 import type { FilesystemSupervisor } from './filesystem.ts';
-export const STATIC_PORT=3001;
-export const STATIC_ORIGIN='http://127.0.0.1:3001';
+import { STATIC_PORT, STATIC_ORIGIN, HEALTH_MARKER } from './service-health.ts';
+export { STATIC_PORT, STATIC_ORIGIN };
 export const STATIC_CSP="sandbox; default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors http://127.0.0.1:3000 http://localhost:3000";
 function send(res:ServerResponse,status:number,body:string,type='text/plain; charset=utf-8'){
  res.writeHead(status,{'Content-Type':type,'Content-Security-Policy':STATIC_CSP,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=()'});
  res.end(body);
 }
 /** Separate loopback origin; no management API, script execution, cookie handling, or general file serving. */
-export function createStaticOrigin(manager:Pick<FilesystemSupervisor,'preview'>){
+export function createStaticOrigin(manager:Pick<FilesystemSupervisor,'preview'>,storeId=''){
  const server=createServer(async(req,res)=>{
   if(req.headers.host!=='127.0.0.1:'+req.socket.localPort){send(res,403,'Invalid host');return;}
   if(req.method!=='GET'){send(res,405,'Method not allowed');return;}
-  if(req.url==='/health'){send(res,200,'LifeOS static origin ready');return;}
+  if(req.url==='/health'){res.setHeader('X-LifeOS-Service',HEALTH_MARKER);if(storeId)res.setHeader('X-LifeOS-Store',storeId);send(res,200,'LifeOS static origin ready');return;}
   const match=/^\/view\/([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*)$/.exec(req.url??'');
   if(!match||match[1].length>96){send(res,404,'Not found');return;}
   try{

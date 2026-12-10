@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FilesystemSupervisor } from '@/src/supervisor/filesystem';
 import { decodePackage, LIMITS } from '@/packages/plugin-sdk/src/package';
 import { RequestError, checkLocalRequest, readBoundedBody, parseDecision, parseActivation } from '@/src/supervisor/web-policy';
+import { checkStaticHealth, storeIdentity } from '@/src/supervisor/service-health';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const manager=()=>new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'));
@@ -18,7 +19,9 @@ function failure(e:unknown){
  return response({error:'插件操作失败：请检查安装包、事务状态和服务日志。'},400);
 }
 export async function GET(req:NextRequest){
- try{checkLocalRequest(req.headers,false);const id=req.nextUrl.searchParams.get('plan');
+ try{checkLocalRequest(req.headers,false);
+   if(req.nextUrl.searchParams.get('health')==='static')return response(await checkStaticHealth(await storeIdentity(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'))));
+   const id=req.nextUrl.searchParams.get('plan');
    if(id!==null){if(id.length>96)throw new RequestError(400,'插件 ID 无效');return response(await manager().plan(id));}
    const view=req.nextUrl.searchParams.get('view');
    if(view!==null){if(view.length>96)throw new RequestError(400,'插件 ID 无效');return response(await manager().preview(view));}

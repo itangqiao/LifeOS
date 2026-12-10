@@ -24,3 +24,5 @@
 - CI 固定 Ubuntu 24.04，避免 ubuntu-latest 漂移破坏固定 Playwright 1.56.1。应用依赖锁文件不变，核心仍使用 node:test；浏览器测试需相应 Chromium 环境。
 
 - PR #7 Chromium CI 48564578423 已通过。第十一轮开发分支提供独立静态预览：主应用 `pnpm dev`（127.0.0.1:3000），另一个终端 `pnpm plugin:serve`（127.0.0.1:3001）。两个进程需同一工作目录或同一 LIFEOS_PLUGIN_HOME；端口固定且占用时退出。仅可信本机，禁止反向代理和公网部署。测试依赖不变。
+
+- 第十三轮开发分支：`pnpm dev` 自动启动 3000/3001；`pnpm build && pnpm start` 启动生产构建及静态来源。Ctrl+C 联动停止；端口占用时退出，先停止已有服务。单独调试使用 `pnpm dev:shell` 或 `pnpm start:shell` 加 `pnpm plugin:serve`。共享同一 LIFEOS_PLUGIN_HOME；固定端口和健康匹配，无新增应用依赖。新 CI 待确认。

@@ -70,11 +70,9 @@ jobs:
           set -euo pipefail
           export LIFEOS_DATA_DIR="$(mktemp -d)"
           export LIFEOS_PLUGIN_HOME="$LIFEOS_DATA_DIR/plugin-store"
-          pnpm start > /tmp/lifeos-server.log 2>&1 &
+          node scripts/lifeos.mjs start > /tmp/lifeos-server.log 2>&1 &
           pid=$!
-          node --experimental-strip-types scripts/plugin-serve.ts > /tmp/lifeos-static.log 2>&1 &
-          static_pid=$!
-          trap 'kill "$pid" "$static_pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
           for i in $(seq 1 15); do
             if curl -fsS http://127.0.0.1:3001/health; then break; fi
             sleep 1
@@ -84,6 +82,8 @@ jobs:
             if curl -fsS http://127.0.0.1:3000/api/modules > /tmp/lifeos-modules.json; then break; fi
             sleep 1
           done
+          curl -fsS 'http://127.0.0.1:3000/api/plugins?health=static' > /tmp/lifeos-health.json
+          node -e "if(require('/tmp/lifeos-health.json').state!=='ready')process.exit(1)"
           curl -fsS http://127.0.0.1:3000/ > /tmp/lifeos-page.html
           grep -q 'LifeOS' /tmp/lifeos-page.html
           node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==0 || d.catalog.length<1)process.exit(1)"
@@ -103,6 +103,12 @@ jobs:
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/business")"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/transactions")"
+          if node scripts/lifeos.mjs start > /tmp/lifeos-occupied.log 2>&1; then exit 1; fi
+          grep -q "Loopback port 3000 unavailable" /tmp/lifeos-occupied.log
+          kill "$pid"
+          wait "$pid"
+          ! curl --max-time 2 -fsS http://127.0.0.1:3000/api/modules
+          ! curl --max-time 2 -fsS http://127.0.0.1:3001/health
       - name: Print server log on failure
         if: failure()
-        run: cat /tmp/lifeos-server.log /tmp/lifeos-static.log 2>/dev/null || true
+        run: cat /tmp/lifeos-server.log /tmp/lifeos-occupied.log 2>/dev/null || true

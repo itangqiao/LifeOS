@@ -1,0 +1,67 @@
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { mkdir, realpath } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+const mode=process.argv[2];
+if(!['dev','start'].includes(mode)||process.argv.length!==3){console.error('Usage: node scripts/lifeos.mjs dev|start');process.exit(2);}
+const require=createRequire(import.meta.url);
+const next=require.resolve('next/dist/bin/next');
+const home=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
+await mkdir(home,{recursive:true,mode:0o700});
+const canonical=await realpath(home);
+const store=createHash('sha256').update(canonical).digest('hex');
+const env={...process.env,LIFEOS_PLUGIN_HOME:canonical,PORT:'3000'};
+const children=new Set();
+let stopping=false,exitCode=0;
+function stop(code=0){
+ if(stopping)return;
+ stopping=true;exitCode=code;
+ for(const child of children)if(child.exitCode===null&&child.signalCode===null)child.kill('SIGTERM');
+ const timer=setTimeout(()=>{for(const child of children)if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');},5000);timer.unref();
+ if(!children.size)process.exitCode=exitCode;
+}
+function launch(name,args){
+ const child=spawn(process.execPath,args,{env,stdio:'inherit',shell:false});
+ children.add(child);
+ child.on('error',e=>{console.error(name+': '+e.message);stop(1);});
+ child.on('close',(code,signal)=>{
+  children.delete(child);
+  if(!stopping){console.error(name+' exited unexpectedly: '+(code??signal));stop(code||1);}
+  if(!children.size)process.exitCode=exitCode;
+ });
+ return child;
+}
+process.on('SIGINT',()=>stop(0));process.on('SIGTERM',()=>stop(0));
+async function ready(url,validate,child){
+ const deadline=Date.now()+30000;
+ while(!stopping&&Date.now()<deadline){
+  try{
+   const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(800)});
+   const ok=r.ok&&validate(r);await r.body?.cancel();
+   if(ok&&child.exitCode===null&&child.signalCode===null&&!stopping)return;
+  }catch{}
+  await delay(250);
+ }
+ if(!stopping)throw Error('Startup health check timed out: '+url);
+}
+async function assertFree(port){
+ const {createServer}=await import('node:net');
+ await new Promise((resolve,reject)=>{
+   const server=createServer();server.once('error',()=>reject(Error('Loopback port '+port+' unavailable; stop the existing service first')));
+   server.listen(port,'127.0.0.1',()=>server.close(err=>err?reject(err):resolve()));
+ });
+}
+try{
+ await assertFree(3000);await assertFree(3001);
+ if(!stopping){
+ const staticChild=launch('Static origin',['--experimental-strip-types',resolve('scripts/plugin-serve.ts')]);
+ await ready('http://127.0.0.1:3001/health',r=>r.headers.get('x-lifeos-service')==='lifeos-static-v1'&&r.headers.get('x-lifeos-store')===store,staticChild);
+ if(!stopping){
+ const app=launch('LifeOS',[next,mode,'--hostname','127.0.0.1','--port','3000']);
+ await ready('http://127.0.0.1:3000/api/modules',()=>true,app);
+ if(!stopping)console.log('LifeOS ready: http://127.0.0.1:3000 (static origin 3001)');
+ }
+ }
+}catch(e){console.error(e instanceof Error?e.message:String(e));stop(1);}

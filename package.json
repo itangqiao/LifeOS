@@ -8,9 +8,9 @@
     "node": ">=22.16.0"
   },
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1",
+    "dev": "node scripts/lifeos.mjs dev",
     "build": "next build",
-    "start": "next start --hostname 127.0.0.1",
+    "start": "node scripts/lifeos.mjs start",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "plugin:validate": "node --experimental-strip-types scripts/plugin-validate.ts",
@@ -24,7 +24,9 @@
     "plugin:status": "node --experimental-strip-types scripts/plugin-supervisor.ts status",
     "plugin:enable": "node --experimental-strip-types scripts/plugin-supervisor.ts enable",
     "plugin:disable": "node --experimental-strip-types scripts/plugin-supervisor.ts disable",
-    "plugin:serve": "node --experimental-strip-types scripts/plugin-serve.ts"
+    "plugin:serve": "node --experimental-strip-types scripts/plugin-serve.ts",
+    "dev:shell": "next dev --hostname 127.0.0.1",
+    "start:shell": "next start --hostname 127.0.0.1"
   },
   "dependencies": {
     "next": "^16.0.0",
