@@ -79,6 +79,10 @@ jobs:
           active_digest=$(docker image inspect docker.io/library/memcached:alpine --format '{{index .RepoDigests 0}}')
           active_digest="docker.io/library/memcached@${active_digest##*@}"
           node --experimental-strip-types scripts/plugin-oci-active-smoke.ts "$active_digest"
+          export LIFEOS_MANAGED_HOME="$(mktemp -d)"
+          trap 'rm -rf "$LIFEOS_RUNTIME_HOME" "$LIFEOS_APPROVAL_HOME" "$LIFEOS_MANAGED_HOME"' EXIT
+          node --experimental-strip-types scripts/plugin-managed-smoke.ts "$digest"
+          test -z "$(docker ps -aq --filter label=lifeos.plugin=managed.ci-worker)"
   application:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
