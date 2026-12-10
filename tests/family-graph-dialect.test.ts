@@ -1,0 +1,24 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DIALECT, SOURCES, dialectCandidates } from '../plugins/family-graph/src/dialect.ts';
+import type { Relation } from '../plugins/family-graph/src/model.ts';
+const r=(path:string[],status:Relation['status']='resolved'):Relation=>({person:{id:'x',name:'示例',sex:'male',localTitle:'自定义'},path,titles:['标准称谓'],status});
+test('dialect candidates preserve region, source and reference usage',()=>{
+  const father=dialectCandidates(r(['爸爸']));
+  assert.equal(father.length,2);
+  assert.ok(father.every(x=>x.usage==='reference'&&SOURCES[x.region].url.startsWith('https://')));
+  assert.deepEqual(dialectCandidates(r(['妈妈的爸爸']),'hejiang').map(x=>x.term),['家公']);
+  assert.deepEqual(dialectCandidates(r(['妈妈的爸爸']),'luzhou').map(x=>x.term),['外公']);
+});
+test('dialect matching does not overwrite family terms or resolve ambiguous routes',()=>{
+  const relation=r(['爸爸的妈妈']);
+  assert.equal(dialectCandidates(relation)[0].term,'婆');
+  assert.equal(relation.person.localTitle,'自定义');
+  assert.deepEqual(dialectCandidates(r(['爸爸的妈妈','妈妈的妈妈'])),[]);
+  assert.deepEqual(dialectCandidates(r(['爸爸'],'uncertain')),[]);
+  assert.deepEqual(dialectCandidates(r(['父母'])),[]);
+});
+test('seed entries have unique region-path-term keys',()=>{
+  assert.equal(new Set(DIALECT.map(x=>[x.region,x.path,x.term].join('|'))).size,DIALECT.length);
+  assert.equal(DIALECT.length,13);
+});

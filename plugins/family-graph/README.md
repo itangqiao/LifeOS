@@ -9,7 +9,7 @@
 npm install --prefix plugins/family-graph --no-save --no-package-lock --ignore-scripts relationship.js@1.2.9
 node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json .lifeos/exports/family-demo.lifeos-plugin
 ```
-在 /plugins 上传生成包、检查、安装、启用并打开独立页面。示例成员均为虚构数据；首次运行库安装需联网，生成过程不请求网络。外部依赖尚未经过本轮真实集成验证；版本固定、传递依赖锁定与独立 CI 验证留待下一轮。Graphviz 以本机 dot 子进程渲染 PNG（Eclipse Public License），不把第三方代码嵌入安装包。
+在 /plugins 上传生成包、检查、安装、启用并打开独立页面。示例成员均为虚构数据；首次运行库安装需联网，生成过程不请求网络。外部依赖尚未经过本轮真实集成验证；独立 Family graph integration workflow 已新增，实际结果待 CI；直接版本固定，尚无独立完整 lockfile。Graphviz 以本机 dot 子进程渲染 PNG（Eclipse Public License），不把第三方代码嵌入安装包。
 
 真实数据在仓库 .lifeos/ 或其他本机私有目录创建 JSON；以 example.json 为结构模板。focus 是称谓视角 ID。people: id、name、sex（male/female/unknown）、可选 localTitle（以当前 focus 为视角、由家族确认）；links: from、to、kind（parent 是父母指向子女，spouse 无方向）。最多 80 人、160 条边，拒绝孤立引用、重复关系及亲子循环。最多 12 步、每成员 16 条最短路径，候选不合并成虚假唯一结论。unknown 不强行推导；不依据顺序猜年龄；无路径与过深均明确提示。配偶关系不自动推断子女关系。多路径与复杂关系仍须人工复核。
 
@@ -20,7 +20,13 @@ node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family
 ## 后续
 
 - 校验 relationship.js 实际输出及 Graphviz 中文显示；单独 browser 验收。
-- 建立四川/泸州称谓词典，标记地域、来源、置信状态、家庭差异；本轮只支持家族确认字段，尚无已验证泸州方言预设。
+- 扩充四川/泸州称谓词典，尤其江阳、龙马潭、纳溪、泸县、古蔺、叙永的资料与实地确认；完善排行和当面称呼。
 - 家谱成员编辑、视角切换、搜索、双向关系查询、代际/排行、动态图谱。动态前端需等待隔离运行及数据契约。
 - 参考 Family Tree CN 家族辈分谱页面（本轮页面访问失败，未复用源码）：https://johnhuasheng.github.io/family-tree-cn/家族辈分谱.html
 - 关系计算：https://github.com/mumuy/relationship （MIT）；图谱布局：https://graphviz.org/docs/layouts/dot/；许可证：https://graphviz.org/license/。
+
+## 第二轮：方言资料候选
+
+首批 13 条词典记录，分泸州地方媒体及合江方言介绍两组。来源链接在报告和 src/dialect.ts 内，资料可信度为待家庭确认；不覆盖 localTitle。只在标准关系已解析且唯一明确路径命中时展示，跨地区同义称谓分别保留。父亲的“老汉儿”等背称单独标记，避免推荐为当面称呼。未加入需要推测排行或亲疏的词条。资料属于公开地方文化介绍，尚待更权威方志及家庭实际核实。
+
+独立 workflow `.github/workflows/family-graph.yml` 安装固定计算库、Graphviz、中文字体，运行模块测试、真实称谓及 PNG 校验、SDK 安装/启用/卸载。未修改 Foundation CI 或根依赖锁。真实浏览器验收另行开展。

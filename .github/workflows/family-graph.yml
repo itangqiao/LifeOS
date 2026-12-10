@@ -1,0 +1,45 @@
+name: Family graph integration
+on:
+  push:
+    branches: ['feat/family-*', main]
+    paths: ['plugins/family-graph/**', 'tests/family-graph*.test.ts', '.github/workflows/family-graph.yml', 'packages/plugin-sdk/**']
+  pull_request:
+    branches: [main]
+    paths: ['plugins/family-graph/**', 'tests/family-graph*.test.ts', '.github/workflows/family-graph.yml', 'packages/plugin-sdk/**']
+permissions:
+  contents: read
+jobs:
+  family-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install module-local calculator and Graphviz
+        run: |
+          npm install --prefix plugins/family-graph --no-save --no-package-lock --ignore-scripts relationship.js@1.2.9
+          sudo apt-get update -qq
+          sudo apt-get install -y graphviz fonts-noto-cjk
+          fc-match 'Noto Sans CJK SC' | grep -i noto
+      - name: Real calculator, graph and package lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          export LIFEOS_PLUGIN_HOME="$temp/store"
+          node --experimental-strip-types --test tests/family-graph*.test.ts
+          node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json "$temp/family.lifeos-plugin"
+          node --experimental-strip-types plugins/family-graph/integration-smoke.mjs "$temp/family.lifeos-plugin"
+          node --experimental-strip-types scripts/plugin-package.ts inspect "$temp/family.lifeos-plugin"
+          node --experimental-strip-types scripts/plugin-supervisor.ts install "$temp/family.lifeos-plugin"
+          node --experimental-strip-types scripts/plugin-supervisor.ts status > "$temp/status.json"
+          token=$(node -p "require('$temp/status.json').token")
+          node --experimental-strip-types scripts/plugin-supervisor.ts enable family.graph "$token" > "$temp/status.json"
+          node -e "if(!require('$temp/status.json').statuses.find(s=>s.id==='family.graph'&&s.effective))process.exit(1)"
+          node --experimental-strip-types scripts/plugin-supervisor.ts plan family.graph > "$temp/plan.json"
+          token=$(node -p "require('$temp/plan.json').token")
+          node --experimental-strip-types scripts/plugin-supervisor.ts uninstall family.graph "$token" --keep-data
+          test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
