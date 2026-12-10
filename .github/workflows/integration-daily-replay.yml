@@ -1,0 +1,31 @@
+name: Integration daily replay acceptance
+on:
+  push:
+    branches: ['integration/daily-replay-*']
+permissions:
+  contents: read
+jobs:
+  daily:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '9c8c529578944435a87dccdd4e565d80182daea1'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact head collection and offline replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          node --experimental-strip-types plugins/ai-intelligence/daily-cli.ts collect "$temp/archive" "$temp/first.html" > "$temp/first.json"
+          day="$(node -p 'require(process.argv[1]).day' "$temp/first.json")"
+          node --experimental-strip-types plugins/ai-intelligence/daily-cli.ts report "$temp/archive" "$temp/replay.html" "$day" > "$temp/replay.json"
+          cmp "$temp/first.html" "$temp/replay.html"
+          node -e "const s=require(process.argv[1]);console.log(JSON.stringify({day:s.day,productAttempts:s.productAttempts,candidateCount:s.candidateCount,sources:s.sources.map(x=>({state:x.state}))}));if(s.productAttempts!==1||s.candidateCount!==0||!s.sources.some(x=>x.state==='first'))process.exit(1)" "$temp/first.json"
+          echo 'Byte-identical offline replay passed'
