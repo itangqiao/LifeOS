@@ -14,7 +14,11 @@ export type CatalogWriteRequest =
  | { action: 'replace'; id: string; manifest: PluginManifest }
  | { action: 'uninstall'; id: string };
 
-function ordered(records: readonly CatalogWriteRecord[]) {
+export function validatedCatalogOrder(records: readonly CatalogWriteRecord[]) {
+ for(const r of records){
+  if((r.source!=='static'&&r.source!=='managed')||typeof r.revision!=='string'||!r.revision.trim()||
+   typeof r.desiredEnabled!=='boolean')throw Error('invalid registry revision or state');
+ }
  if(records.length>200)throw Error('unified catalog exceeds 200 installed plugins');
  return validateManifestSet([...records].sort((a,b)=>a.manifest.id<b.manifest.id?-1:a.manifest.id>b.manifest.id?1:0).map(r=>r.manifest));
 }
@@ -29,12 +33,8 @@ function digest(value: unknown) {
  * A matching plan token alone never grants permission to mutate a registry.
  */
 export function planCatalogWrite(records: readonly CatalogWriteRecord[], request: CatalogWriteRequest) {
- const current=ordered(records);
+ const current=validatedCatalogOrder(records);
  const byId=new Map(records.map(r=>[r.manifest.id,r]));
- for(const r of records){
-  if((r.source!=='static'&&r.source!=='managed')||typeof r.revision!=='string'||!r.revision.trim()||
-   typeof r.desiredEnabled!=='boolean')throw Error('invalid registry revision or state');
- }
  const snapshot=current.map(manifest=>{
   const {source,revision,desiredEnabled}=byId.get(manifest.id)!;
   return {manifest,source,revision,desiredEnabled};
@@ -86,7 +86,7 @@ export function assertCatalogWriteCurrent(records: readonly CatalogWriteRecord[]
 /** Existing registries still resolve their own graph. Even a valid mixed edge
  * must fail closed until effective state and joint lifecycle are implemented. */
 export function assertIndependentCatalog(records:readonly CatalogWriteRecord[]){
- const manifests=ordered(records),sources=new Map(records.map(r=>[r.manifest.id,r.source]));
+ const manifests=validatedCatalogOrder(records),sources=new Map(records.map(r=>[r.manifest.id,r.source]));
  for(const m of manifests){
   for(const dependency of [...(m.parent?[m.parent]:[]),...m.dependencies.map(d=>d.id)]){
    if(sources.get(m.id)!==sources.get(dependency))throw Error('cross-registry dependencies require coordinated lifecycle');
