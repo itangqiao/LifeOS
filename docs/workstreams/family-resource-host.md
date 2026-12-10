@@ -1,9 +1,11 @@
-# 窗口 C · 宿主适配准备 C-18
+# 窗口 C · 宿主适配准备 C-19
 
-2026-12-11。#45 head 626cdf8 已完成实际 PR 基线 5d02f2f 验收（48604999269，51/51、80人160边、23ms/20次36ms，静态及动态 Chromium），专项 push 48604927917 也成功；Foundation 确定性检查通过，PR 外部 AI live probe 失败，push 全绿。#45 转 Ready，保持 head 不变，集成窗口固定 SHA 合并；#39 保留追溯，避免重复合并。
-
-独立后续分支 feat/family-resource-host-contract 暂基于 #45 已验收 head。仅两个新增工作文件与本交接：模块私有宿主资源验收契约、4 项确定性测试（累计 55，最新待验）。测试模拟 CAS 事务边界权限/停用/重装/竞争变更；无真实 Kernel 授权、持久化或生产接入。保持独立 Draft，静态 #23 与 #45 不被修改。#45 入 main 后由集成窗口协调更改后续 PR 基线，禁止直接合入 #45 分支。
+2026-12-11。本轮两项任务。
+1. #45 Ready，head 626cdf8，仍未合并。当前 main 42f40d7，比已验收合并基线 5d02f2f 前进四个提交，变化为 AI 情报及全局文档，与 #45 模块路径无交集；GitHub mergeable=true，未解决行级审查线程 0。集成窗口须同步最新基线并复验，禁止仅依赖旧绿灯。保留 #39 追溯，不重复合并。
+2. #46 Draft head 71bd306，前轮 Foundation push 48605626858 application typecheck 失败：tests/family-graph-resource-host-contract.test.ts:42 TS2322 Buffer<ArrayBufferLike> 不能赋给 Buffer<ArrayBuffer>。core/OCI/live probe 均成功，专用 push 48605626820 查询时仍运行。修正 fixture archive 显式 Buffer 类型，保持复制、CAS 行为及四个契约场景原样，不使用 any 或断言掩盖错误。新 head CI 待验；保持 55 项累计测试。
 
 ## 下一轮
-1. 核实 #45 实际合并及本分支 55 项专项/ Foundation CI；协调后续 PR 基线。
-2. 与 D 评审宿主契约；正式接入前必须通过真实事务、独立进程、故障恢复、隔离及生命周期测试。未开放生产能力，不扩大静态 CSP。
+- 核实 #45 最新基线 CI 与合并，由集成窗口执行；#45 入 main 后再 retarget #46。
+- 核实 #46 修正后 Foundation typecheck、构建、专项 55 项及 Chromium。通过后交集成窗口评审。
+- 正式宿主事务、资源归属、读取/写入授权、生命周期及动态来源依赖 D，内存 fixture 不代表生产验收。禁止绕过宿主、放宽静态 CSP、连接真实资料。
+仅测试类型和独立交接变更；未修改 #45、静态 #23、共享 Kernel/SDK、根锁或全局文档。

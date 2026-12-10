@@ -11,7 +11,7 @@ const rename=(name:string)=>[{op:'update-person',person:{id:'ego',name,sex:'unkn
 const isCode=(code:FamilyResourceError['code'])=>(error:unknown)=>error instanceof FamilyResourceError&&error.code===code;
 function hostFixture(){
  let incarnation=1,revision=0,enabled=true,canRead=true,canWrite=true;
- let archive=Buffer.from(initial),writes=0;
+ let archive:Buffer=Buffer.from(initial),writes=0;
  let beforeWrite=()=>{};
  const version=()=>incarnation+':'+revision;
  function bind():FamilyResourcePort{
