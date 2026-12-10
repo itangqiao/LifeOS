@@ -39,3 +39,14 @@ test('snapshot has bounded result count, deterministic sort, and preserves uncer
 test('corrupt receipts fail rather than produce fabricated state',()=>fixture(async dir=>{
  await writeFile(join(dir,randomUUID()+'.json'),'{}');await assert.rejects(readRunSnapshot(dir),/invalid run receipt/);
 }));
+
+test('execution approval IDs are preserved across state changes and old receipts remain compatible',()=>fixture(async dir=>{
+ const s=new RunReceipts(dir),linked=record(),legacy=record(),approvalId=randomUUID();
+ await s.locked(async root=>{
+  const j=s.journal(root,'daemon');await j.begin({...linked,approvalId});await j.finish(linked.runId,'cleaned',0);
+  await j.begin(legacy);
+  await assert.rejects(j.begin({...record(),approvalId:'invalid'}),/invalid run receipt/);
+ });
+ const q=await readRunSnapshot(dir);assert.equal(q.records.find(r=>r.runId===linked.runId)?.approvalId,approvalId);
+ assert.equal(q.records.find(r=>r.runId===legacy.runId)?.approvalId,undefined);
+}));

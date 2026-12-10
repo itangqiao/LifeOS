@@ -27,6 +27,14 @@ try{
  await runs.getByText('ci.completed',{exact:true}).waitFor({state:'detached'});
  await runs.getByRole('textbox',{name:'搜索运行记录'}).fill('missing');
  await runs.getByText('暂无匹配运行记录').waitFor();
+ await page.getByRole('button',{name:'权限审批',exact:true}).click();
+ const approvals=page.getByRole('region',{name:'插件权限审批'});
+ await approvals.getByText('ci.completed',{exact:true}).waitFor();
+ await approvals.getByText('ci.uncertain',{exact:true}).waitFor();
+ await approvals.getByRole('button',{name:'已撤销',exact:true}).click();
+ await approvals.getByText('ci.completed',{exact:true}).waitFor({state:'detached'});
+ await approvals.getByRole('textbox',{name:'搜索审批记录'}).fill('missing');
+ await approvals.getByText('暂无匹配审批记录').waitFor();
  await page.getByRole('button',{name:'安装与管理',exact:true}).click();
  await page.getByText('页面服务就绪',{exact:true}).waitFor();
  await page.getByRole('button',{name:'检测服务',exact:true}).click();

@@ -1,6 +1,6 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-10，第十八轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
+更新：2026-12-10，第十九轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
 
 ## 快速恢复
 1. 读 AGENTS.md 和本文件；核实 itangqiao/LifeOS 的工作目录、git status、分支、HEAD、远端 main、在途 PR 的 head/base/draft/CI。优先读取在途分支最新 HANDOFF；保留本地未提交改动。
@@ -9,23 +9,22 @@
 4. 完成或受阻时同步 HANDOFF、受影响文档、CHANGELOG、ROADMAP、版本档案，附 TodoList；如实区分已提交、已验证和待验证。
 
 ## 检查点
-- main 已合并 PR #11：c3be4694fb268e8f13f11bd2bd3b905b933c5f09。
-- 本轮分支 feat/runtime-approvals；代码与测试检查点 6952a5b45f639f2993fc422a75637dd15524c456；最终 head 与 PR 编号实时核实。
-- 版本档案：[v0.1.0-dev.18](releases/v0.1.0-dev.18.md)。
+- main 已合并 PR #12：53737902628f1f7085254d6df0c97065f8643ac7。
+- 本轮分支 feat/approval-observability；代码与测试检查点 e4ffdd590348071dfb30ea9e2eecdbb43dbc772c；最终 head 与 PR 编号实时核实。
+- 版本档案：[v0.1.0-dev.19](releases/v0.1.0-dev.19.md)。
 - 使用远程 GitHub 提交，未读取用户本地工作区，未提交改动未知。
 
 ## 实际进度
-- PR #11 CI 48572965491 全部通过并合并，91 项核心测试、Chromium 运行记录筛选搜索、真实 Docker 未启动孤儿恢复 fixture 已验证。尚未验证实际执行中断。
-- 本轮新增独立私有审批存储 .lifeos/runtime-approvals（LIFEOS_APPROVAL_HOME 可覆盖），审批绑定精确 ID/version、镜像 digest、规范化 Manifest SHA-256、配置及审批 ID。已批准记录必须先撤销才能替换；撤销后拒绝新运行，重新批准生成新审批 ID。整个实验持有审批合作锁，忙时拒绝撤销；不承诺立即停止活动容器。
-- 实验 CLI 新增 approve/approvals/revoke，原 runLocalOffline 在进入 Docker 前要求持久化匹配审批；旧版仅提供本地审批 JSON 的调用需先显式批准。低层 executeOffline 仍是内部测试/adapter 函数；无 Web 执行权限。5 项新增单测（共 96 项）。
-- OCI job 扩展真实 hello-world 持久批准→运行→撤销→拒绝复跑；新增可信 BusyBox 容器内 UID/GID、有效 capabilities、NoNewPrivs、路由表、Docker socket、只读根及临时目录检查。该 fixture 直接使用运行计划并追加固定测试命令，非正式 adapter 的全部安全验收。新 CI 待确认。
-- 仅可信本机；尚无 daemon 安全基线、签名、实时运行中断、完整授权审计历史、审批与运行收据 ID 关联、正式动态安装/启停/卸载。审批锁遗留需人工确认；禁止公网与反代。
+- PR #12 CI 48574714895 全部通过并合并，96 项核心测试、审批批准/运行/撤销/拒绝复跑及独立 BusyBox 容器内 UID/GID、capabilities、NoNewPrivs、路由、socket、只读根与临时空间检查已验证。独立策略 fixture 不是完整 adapter 隔离证明。
+- 本轮增加审批只读快照（不获取/创建写锁）、GET /api/runtime-approvals、权限审批 Tab、状态筛选/搜索/刷新，最多展示最近更新的 100 条摘要；不暴露镜像及 Manifest 摘要，不开放 Web 写操作。
+- 新运行收据记录实际准入审批 ID，历史 schema 1 无该字段的记录兼容读取；不将当前审批状态套用到历史运行。退出码仅在真实容器退出状态核对成功后持久化。6 项新增核心测试（共 102 项），真实 OCI 审批关联及 Chromium 权限 Tab 验收待新 CI。
+- 审批记录仍仅保留每插件最新状态，历史审批 ID 可能无对应当前记录；查询全量扫描后截取 100 条，非跨记录事务快照。当前只读展示，不提供运行中撤销/停止；仍为可信本机实验，禁止公网与反代。
 
 ## 下一轮有序 TodoList
-- [ ] 核实 feat/runtime-approvals 在途 PR 当前 head 全部 CI，处理失败并在通过后合并。
-- [ ] 完成真实执行中断、daemon 安全基线与审批 ID/运行收据关联；完善权限状态只读可视化，撤销阻止未来调度，明确活动运行停止机制。
-- [ ] 动态插件安装、启停、依赖图、资源所有权及运行收据事务联动；保持受控镜像审批，禁止任意上传代码直接运行。
-- [ ] 动态前端独立来源、资源及导航隔离；Kernel broker、PostgreSQL/Drizzle 归属和权限、保留/清除、升级/回滚、审计与真实任务进度。
+- [ ] 核实 feat/approval-observability 在途 PR 最新 head 全部 CI，处理失败并通过后合并。
+- [ ] 完成真实执行中断恢复、daemon 安全基线与明确停止机制；区分已准入、执行中、清理及未知状态，不把撤销等同于停止。
+- [ ] 建立正式动态插件安装、启停、依赖图、资源所有权及运行收据事务联动；仍禁止任意上传代码直接运行。
+- [ ] 完整审批审计历史、长期查询/分页归档；动态前端独立来源、资源及导航隔离；Kernel broker、PostgreSQL/Drizzle 归属与权限、保留/清除、升级/回滚、审计与真实任务进度。
 - [ ] 首个实际业务插件（AI 情报），后续网络诊断与亲属图谱。
 
 ## 长期决策
