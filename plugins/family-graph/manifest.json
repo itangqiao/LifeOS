@@ -1,0 +1,13 @@
+{
+  "apiVersion": 1,
+  "id": "family.graph",
+  "name": "亲属关系图谱",
+  "version": "0.1.0",
+  "kind": "native",
+  "dependencies": [],
+  "entrypoints": {
+    "ui": "dist/index.html"
+  },
+  "capabilities": [],
+  "resources": []
+}

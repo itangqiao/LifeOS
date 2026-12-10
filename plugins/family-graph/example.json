@@ -1,0 +1,58 @@
+{
+  "focus": "ego",
+  "people": [
+    {
+      "id": "ego",
+      "name": "示例成员",
+      "sex": "male"
+    },
+    {
+      "id": "father",
+      "name": "示例父亲",
+      "sex": "male"
+    },
+    {
+      "id": "mother",
+      "name": "示例母亲",
+      "sex": "female"
+    },
+    {
+      "id": "grandfather",
+      "name": "示例外祖父",
+      "sex": "male",
+      "localTitle": "外公（示例，待家族确认）"
+    },
+    {
+      "id": "uncle",
+      "name": "示例舅舅",
+      "sex": "male"
+    }
+  ],
+  "links": [
+    {
+      "from": "father",
+      "to": "ego",
+      "kind": "parent"
+    },
+    {
+      "from": "mother",
+      "to": "ego",
+      "kind": "parent"
+    },
+    {
+      "from": "father",
+      "to": "mother",
+      "kind": "spouse"
+    },
+    {
+      "from": "grandfather",
+      "to": "mother",
+      "kind": "parent"
+    },
+    {
+      "from": "grandfather",
+      "to": "uncle",
+      "kind": "parent"
+    }
+  ]
+}
