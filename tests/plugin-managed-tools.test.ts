@@ -8,7 +8,7 @@ import { RuntimeApprovals } from '../src/supervisor/runtime-approvals.ts';
 import { assertDaemonBaseline } from '../src/supervisor/daemon-policy.ts';
 const manifest={apiVersion:1,id:'managed.worker',name:'Managed worker',version:'0.1.0',kind:'tool',dependencies:[],entrypoints:{service:'dist/worker'},capabilities:[],resources:[]};
 const approval={pluginId:manifest.id,version:manifest.version,image:'ghcr.io/example/worker@sha256:'+'a'.repeat(64),profile:'offline-tool-v1'};
-const daemon={OSType:'linux',CgroupVersion:'2',MemoryLimit:true,SwapLimit:true,PidsLimit:true,CPUCfsQuota:true,SecurityOptions:['name=seccomp,profile=builtin']};
+const daemon={OSType:'linux',CgroupVersion:'2',MemoryLimit:true,SwapLimit:true,PidsLimit:true,CpuCfsQuota:true,SecurityOptions:['name=seccomp,profile=builtin']};
 async function fixture(fn:(f:{tools:ManagedTools;approvals:RuntimeApprovals;home:string;calls:string[];setUnresolved:(v:boolean)=>void})=>Promise<void>){
  const root=await mkdtemp(join(tmpdir(),'lifeos-managed-'));
  const approvals=new RuntimeApprovals(join(root,'approvals')),home=join(root,'tools'),calls:string[]=[];
@@ -20,7 +20,7 @@ async function fixture(fn:(f:{tools:ManagedTools;approvals:RuntimeApprovals;home
 }
 test('daemon baseline requires Linux cgroup v2, resource controls and default seccomp',()=>{
  assert.doesNotThrow(()=>assertDaemonBaseline(daemon));
- for(const bad of [{OSType:'windows'},{CgroupVersion:'1'},{MemoryLimit:false},{SwapLimit:false},{PidsLimit:false},{CPUCfsQuota:false},{SecurityOptions:[]},{SecurityOptions:['name=seccomp,profile=unconfined']}])assert.throws(()=>assertDaemonBaseline({...daemon,...bad}),/managed tools require/);
+ for(const bad of [{OSType:'windows'},{CgroupVersion:'1'},{MemoryLimit:false},{SwapLimit:false},{PidsLimit:false},{CpuCfsQuota:false},{SecurityOptions:[]},{SecurityOptions:['name=seccomp,profile=unconfined']}])assert.throws(()=>assertDaemonBaseline({...daemon,...bad}),/managed tools require/);
 });
 test('installation requires independent approval and performs image preflight',()=>fixture(async({tools,approvals,calls})=>{
  await assert.rejects(tools.install(manifest,approval),/matching active/);assert.deepEqual(calls,[]);
