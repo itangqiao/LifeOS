@@ -16,7 +16,11 @@
     "plugin:validate": "node --experimental-strip-types scripts/plugin-validate.ts",
     "plugin:create": "node --experimental-strip-types scripts/plugin-create.ts",
     "plugin:pack": "node --experimental-strip-types scripts/plugin-package.ts pack",
-    "plugin:inspect": "node --experimental-strip-types scripts/plugin-package.ts inspect"
+    "plugin:inspect": "node --experimental-strip-types scripts/plugin-package.ts inspect",
+    "plugin:install": "node --experimental-strip-types scripts/plugin-supervisor.ts install",
+    "plugin:list": "node --experimental-strip-types scripts/plugin-supervisor.ts list",
+    "plugin:plan": "node --experimental-strip-types scripts/plugin-supervisor.ts plan",
+    "plugin:uninstall": "node --experimental-strip-types scripts/plugin-supervisor.ts uninstall"
   },
   "dependencies": {
     "next": "^16.0.0",

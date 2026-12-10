@@ -12,3 +12,7 @@
 - SDK workspace 包无额外依赖；使用 `pnpm plugin:validate plugins/example/manifest.json` 检查示例声明。PR #3 frozen CI 48559152218 已通过。
 
 - 插件开发命令见 docs/PLUGIN_SPEC.md；新增命令使用现有 Node 运行环境，无额外依赖。*.lifeos-plugin 默认忽略，避免把运行包及业务文件提交到公开仓库。
+
+- 文件 Supervisor 使用 LIFEOS_PLUGIN_HOME（默认 .lifeos/plugin-store）；该目录必须本机用户独占并排除 Git。命令及手动故障恢复见 docs/SUPERVISOR.md。当前不支持公网部署。
+
+- 文件事务已增加持久化 journal；遗留 .lock 必须确认无活跃持有者并备份后人工解除，下一次 CLI 操作恢复已知事务。见 docs/SUPERVISOR.md；新 CI 待确认。
