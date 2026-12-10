@@ -1,0 +1,15 @@
+import { writeFile } from 'node:fs/promises';
+import { fixtureWithChatGPT } from '../../tests/fixtures/ai-release-fixture.ts';
+import { parseModelNotes } from './src/model-notes.ts';
+import { makeProductAttempt } from './src/product-history.ts';
+import { historyIndex } from './src/history-index.ts';
+import { buildDailyDigest } from './src/daily-digest.ts';
+import { rememberSources } from './src/source-memory.ts';
+import { summarizeChanges } from './src/change-summary.ts';
+import { renderReport } from './src/report.ts';
+const output=process.argv[2];if(process.env.GITHUB_ACTIONS!=='true'||!output)throw Error('CI fixture only');
+const a=fixtureWithChatGPT(),b=fixtureWithChatGPT();a.checkedAt='2026-12-10T01:00:00.000Z';b.checkedAt='2026-12-10T17:00:00.000Z';
+if(b.chatgpt?.ok)b.chatgpt.value.notes[0].title='Fixture <script>document.body.dataset.executed="yes"</script> '+ 'x'.repeat(200);
+b.models={ok:true,value:parseModelNotes('<h1>Model Release Notes</h1><h1>December 9, 2026</h1><h2>GPT-6 in ChatGPT '+ 'x'.repeat(200)+'</h2>',new Date(b.checkedAt))};
+const products=[a,b].map(makeProductAttempt),days=historyIndex(products,[]),latest=buildDailyDigest(days[0].day,products);
+await writeFile(output,renderReport(b,undefined,undefined,summarizeChanges(b,rememberSources(a)),{days,totalDays:days.length,latest,reviews:latest.candidates.map(candidate=>({candidate,state:'pending'}))}),{flag:'wx',mode:0o600});

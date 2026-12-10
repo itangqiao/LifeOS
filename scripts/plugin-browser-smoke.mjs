@@ -20,6 +20,13 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
 
  await page.goto('http://127.0.0.1:3000/plugins');
+ await page.getByRole('button',{name:'卸载事务',exact:true}).click();
+ const removal=page.getByRole('region',{name:'卸载事务状态'});
+ await removal.getByText('当前无待处理事务',{exact:true}).waitFor();
+ const statusResponse=await fetch('http://127.0.0.1:3000/api/plugin-removal-status');
+ assert.equal(statusResponse.status,200);assert.equal((await statusResponse.json()).state,'idle');
+ assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
+ assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{method:'POST'})).status,405);
  await page.getByRole('button',{name:'运行记录',exact:true}).click();
  const runs=page.getByRole('region',{name:'实验运行记录'});
  await runs.getByText('ci.completed',{exact:true}).waitFor();
@@ -58,6 +65,10 @@ try{
  const catalog=page.getByRole('region',{name:'统一插件目录'});
  await catalog.getByText('ci.web',{exact:true}).waitFor();
  await catalog.getByText('managed.fixture',{exact:true}).waitFor();
+ await catalog.locator('thead th').filter({hasText:'期望 / 激活资格'}).waitFor({state:'attached'});
+ const catalogTool=catalog.locator('tbody tr').filter({hasText:'managed.fixture'});
+ await catalogTool.getByText('期望开启',{exact:true}).waitFor();
+ await catalogTool.getByText('具备激活资格',{exact:true}).waitFor();
  await catalog.getByRole('button',{name:'OCI 工具',exact:true}).click();
  await catalog.getByText('ci.web',{exact:true}).waitFor({state:'detached'});
  await catalog.getByRole('button',{name:'关系与影响',exact:true}).click();

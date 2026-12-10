@@ -1,0 +1,55 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp,rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash,randomUUID } from 'node:crypto';
+import { FilesystemSupervisor } from '../src/supervisor/filesystem.ts';
+import { ManagedTools } from '../src/supervisor/managed-tools.ts';
+import { RuntimeApprovals } from '../src/supervisor/runtime-approvals.ts';
+import { RunReceipts,assertNoUnresolvedRuns } from '../src/supervisor/run-receipts.ts';
+import type { PluginManifest } from '../packages/plugin-sdk/src/index.ts';
+const group=(id:string,parent?:string):PluginManifest=>({apiVersion:1,id,name:id,version:'1.0.0',kind:'composite',dependencies:[],entrypoints:{},capabilities:[],resources:[],...(parent?{parent}:{})});
+const pack=(manifest:PluginManifest)=>Buffer.from(JSON.stringify({format:1,manifest,files:[]}));
+const ancestor=group('demo.root'),parent=group('demo.parent',ancestor.id);
+const child:PluginManifest={...group('managed.child',parent.id),kind:'tool',entrypoints:{service:'dist/run'}};
+const approval={pluginId:child.id,version:child.version,image:'docker.io/library/hello-world@sha256:'+'a'.repeat(64),profile:'offline-tool-v1' as const};
+test('static ancestor and managed leaf preserve desired state, stop admission, require cleanup and block mixed uninstall',{timeout:15000},async()=>{
+ const home=await mkdtemp(join(tmpdir(),'lifeos-mixed-parent-')),staticRoot=join(home,'static'),managedRoot=join(home,'managed'),runtimeRoot=join(home,'runs');
+ const s=new FilesystemSupervisor(staticRoot,managedRoot,runtimeRoot),approvals=new RuntimeApprovals(join(home,'approval')),receipts=new RunReceipts(runtimeRoot);
+ let runs=0;
+ const m=new ManagedTools(managedRoot,{coordinationRoot:staticRoot,approvals,preflight:async()=> 'image',run:async()=>{runs++;return {runId:randomUUID(),exitCode:0,stdout:'',stderr:'',cleaned:true as const};},assertNoUnresolved:id=>receipts.locked(async root=>assertNoUnresolvedRuns(await receipts.list(root),id))});
+ try{
+  await approvals.approve(child,approval);
+  await assert.rejects(m.install(child,approval),/missing parent/);
+  await s.install(pack(ancestor));await s.install(pack(parent));
+  let c=await m.install(child,approval);
+  await assert.rejects(m.setEnabled(child.id,true,c.stateVersion),/cannot activate/);
+  let state=await s.setEnabled(ancestor.id,true,(await s.status()).token);
+  state=await s.setEnabled(parent.id,true,state.token);
+  c=await m.setEnabled(child.id,true,c.stateVersion);
+  await m.run(child.id);assert.equal(runs,1);
+  const runId=randomUUID(),name='lifeos-offline-'+createHash('sha256').update(child.id).digest('hex').slice(0,32)+'-'+runId.slice(0,12);
+  await receipts.locked(root=>receipts.journal(root,'fixture-daemon').begin({runId,pluginId:child.id,version:'0.1.0',image:approval.image,name}));
+  await assert.rejects(s.setEnabled(ancestor.id,false,state.token),/unresolved run receipt/);
+  assert.equal((await s.status()).token,state.token);
+  // A paired custom store lacking an explicit runtime root cannot confirm cleanup.
+  await assert.rejects(new FilesystemSupervisor(staticRoot,managedRoot).setEnabled(ancestor.id,false,state.token),/runtime receipt root required/);
+  await receipts.locked(root=>receipts.journal(root,'fixture-daemon').finish(runId,'cleaned',0));
+  state=await s.setEnabled(ancestor.id,false,state.token);
+  assert.equal((await m.list())[0].enabled,true);
+  assert.equal((await m.list())[0].stateVersion,c.stateVersion);
+  await assert.rejects(m.run(child.id),/cannot activate/);assert.equal(runs,1);
+  state=await s.setEnabled(ancestor.id,true,state.token);
+  await m.run(child.id);assert.equal(runs,2);
+  const removal=await s.plan(ancestor.id);
+  assert.ok(removal.blockers.includes(child.id));
+  await assert.rejects(s.uninstall(ancestor.id,{token:removal.token,data:'keep'}),/dependent plugins block uninstall/);
+  c=await m.setEnabled(child.id,false,c.stateVersion);
+  await approvals.revoke(child.id);
+  await m.uninstall(child.id,c.stateVersion);
+  const safe=await s.plan(ancestor.id);assert.deepEqual(safe.blockers,[]);
+  await s.uninstall(ancestor.id,{token:safe.token,data:'keep'});
+  assert.deepEqual(await s.list(),[]);
+ }finally{await rm(home,{recursive:true,force:true});}
+});

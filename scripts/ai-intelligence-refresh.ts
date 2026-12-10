@@ -7,7 +7,7 @@ import { collectFullIntelligence } from '../plugins/ai-intelligence/src/full-col
 import { refreshIntelligenceResilient } from '../plugins/ai-intelligence/src/refresh.ts';
 async function main(){
  const [confirm,...extra]=process.argv.slice(2);
- if(confirm!=='--confirm-local-refresh')throw Error('Usage: pnpm ai:intelligence:refresh --confirm-local-refresh [--membership-history <dir>] [--product-history <dir>] [--review-ledger <dir>]');
+ if(confirm!=='--confirm-local-refresh')throw Error('Usage: pnpm ai:intelligence:refresh --confirm-local-refresh [--membership-history <dir>] [--product-history <dir>] [--review-ledger <dir>] [--local-inbox <dir>]');
  const manifest=JSON.parse(await readFile(new URL('../plugins/ai-intelligence/manifest.json',import.meta.url),'utf8'));
  const manager=new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'));
  const options=historyOptions(extra),membership=await loadMembershipView(options.membership),history=await loadHistoryDashboard(options);
