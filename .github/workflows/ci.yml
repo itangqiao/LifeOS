@@ -1,0 +1,66 @@
+name: Foundation CI
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: foundation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-strip-types --test tests/*.test.ts
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install --no-frozen-lockfile
+          fi
+      - run: pnpm typecheck
+      - run: pnpm build
+      - name: Local application smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIFEOS_DATA_DIR="$(mktemp -d)"
+          pnpm start > /tmp/lifeos-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/modules > /tmp/lifeos-modules.json; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/ > /tmp/lifeos-page.html
+          grep -q 'LifeOS' /tmp/lifeos-page.html
+          node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==0 || d.catalog.length<1)process.exit(1)"
+          curl -fsS http://127.0.0.1:3000/api/modules -H 'Origin: http://127.0.0.1:3000' -H 'Content-Type: application/json' -d '{"id":"network.trace","action":"install","revision":0}' > /tmp/lifeos-installed.json
+          node -e "const d=require('/tmp/lifeos-installed.json'); if(!d.state.entries['network.trace'].installed || d.state.revision!==1)process.exit(1)"
+      - name: Print server log on failure
+        if: failure()
+        run: cat /tmp/lifeos-server.log 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: dependency-lockfile
+          path: pnpm-lock.yaml
+          if-no-files-found: error

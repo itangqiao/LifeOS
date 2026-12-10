@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.out/
 dist/
 coverage/
 playwright-report/
@@ -9,7 +10,9 @@ test-results/
 !.env.example
 *.local
 .runtime/
+.lifeos/
 data/
 backups/
 *.log
+*.tsbuildinfo
 .DS_Store
