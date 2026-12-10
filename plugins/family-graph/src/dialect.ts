@@ -39,11 +39,27 @@ export const DIALECT: readonly DialectEntry[] = [
   {path:'妈妈的妈妈',term:'家婆',region:'hejiang-history',usage:'historical'},
   {path:'妈妈的爸爸',term:'家公',region:'hejiang-history',usage:'historical'},
   {path:'爸爸的爸爸的爸爸',term:'祖祖',region:'hejiang-history',usage:'historical'},
-  {path:'爸爸的爸爸的爸爸的爸爸',term:'天天',region:'hejiang-history',usage:'historical'}
+  {path:'爸爸的爸爸的爸爸的爸爸',term:'天天',region:'hejiang-history',usage:'historical'},
+  {path:'老婆的爸爸',term:'老丈人',region:'luzhou',usage:'reference',note:'地方资料记载面称爸爸；此条为背称候选'},
+  {path:'老婆的妈妈',term:'老丈母',region:'luzhou',usage:'reference'},
+  {path:'老公的爸爸',term:'公公',region:'luzhou',usage:'reference'},
+  {path:'老公的妈妈',term:'婆婆',region:'luzhou',usage:'reference'},
+  {path:'爸爸的爸爸',term:'公',region:'hejiang-history',usage:'historical'},
+  {path:'爸爸的妈妈',term:'婆',region:'hejiang-history',usage:'historical'},
+  {path:'妈妈的妈妈',term:'家家',region:'hejiang-history',usage:'historical'},
+  {path:'爸爸的爸爸的妈妈',term:'祖祖',region:'hejiang-history',usage:'historical'}
 ];
 export function dialectCandidates(relation: Relation, region?:Region): DialectEntry[] {
   // A truncated/ambiguous graph may have multiple roles. Keep the seed dictionary
   // conservative: only a single explicit path and a resolved standard relation.
   if(relation.status!=='resolved'||relation.path.length!==1) return [];
   return DIALECT.filter(x=>x.path===relation.path[0]&&x.usage!=='historical'&&(!region||x.region===region));
+}
+
+/** Search is for dictionary browsing, independent of resolved relationship paths.
+ * Historical entries are returned only in the explicitly requested scope. */
+export function searchDialect(query:string,scope:'modern'|'historical'|'all'='modern',region?:Region){
+ if(typeof query!=='string'||query.length>120||!['modern','historical','all'].includes(scope)||(region!==undefined&&!Object.hasOwn(SOURCES,region)))throw Error('invalid dictionary query');
+ const q=query.normalize('NFKC').trim().toLowerCase();
+ return DIALECT.filter(e=>(scope==='all'||(scope==='historical')===(e.usage==='historical'))&&(!region||e.region===region)&&[e.path,e.term,SOURCES[e.region].region].some(x=>x.normalize('NFKC').toLowerCase().includes(q))).map(e=>({...e,source:{...SOURCES[e.region]}}));
 }

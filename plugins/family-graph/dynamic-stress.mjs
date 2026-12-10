@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {performance} from 'node:perf_hooks';
+import {decodeFamily} from './src/archive.ts';
+import {projectGraph} from './src/projection.ts';
+import {createLayoutCache} from './src/layout-cache.ts';
+const f=decodeFamily(await readFile(process.argv[2]));
+const cache=createLayoutCache(dot=>execFileSync('dot',['-Tplain'],{input:dot,encoding:'utf8',timeout:3000,maxBuffer:256*1024,stdio:['pipe','pipe','ignore']}));
+const start=performance.now(),first=cache.layout(projectGraph(f));const coldMs=performance.now()-start;
+const warm=performance.now();for(let i=0;i<20;i++)cache.layout(projectGraph(f,{selected:f.people[i].id}));const warmMs=performance.now()-warm;
+assert.equal(first.nodes.length,80);assert.equal(first.edges.length,160);
+assert.deepEqual(cache.stats(),{hits:20,misses:1,size:1});
+console.log(JSON.stringify({dynamicNodes:80,dynamicEdges:160,coldMs:Math.round(coldMs),twentyWarmMs:Math.round(warmMs),...cache.stats()}));

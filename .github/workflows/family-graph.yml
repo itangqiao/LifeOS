@@ -54,6 +54,7 @@ jobs:
           node --experimental-strip-types plugins/family-graph/stress-fixture.mjs "$temp/stress.json"
           timeout 60s node --experimental-strip-types plugins/family-graph/generate.mjs "$temp/stress.json" "$temp/stress.lifeos-plugin"
           node --experimental-strip-types plugins/family-graph/stress-smoke.mjs "$temp/stress.lifeos-plugin"
+          node --experimental-strip-types plugins/family-graph/dynamic-stress.mjs "$temp/stress.json"
           node --experimental-strip-types plugins/family-graph/generate.mjs "$temp/archive.json" "$temp/family.lifeos-plugin"
           node --experimental-strip-types plugins/family-graph/integration-smoke.mjs "$temp/family.lifeos-plugin"
           node --experimental-strip-types scripts/plugin-package.ts inspect "$temp/family.lifeos-plugin"
@@ -67,6 +68,7 @@ jobs:
           node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json "$temp/recentered.lifeos-plugin" --focus father
           node -e "const p=JSON.parse(require('fs').readFileSync('$temp/recentered.lifeos-plugin'));const h=Buffer.from(p.files[0].content,'base64').toString();const current=h.split('current-relations')[1]?.split('</section>')[0];if(!h.includes('以 示例父亲 为中心')||!current||current.includes('外公（示例，待家族确认）')||!h.includes('外公（示例，待家族确认）'))process.exit(1)"
           LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-family-browser" node --experimental-strip-types plugins/family-graph/browser-smoke.mjs
+          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-family-browser" node --experimental-strip-types plugins/family-graph/prototype-smoke.mjs
           node --experimental-strip-types scripts/plugin-supervisor.ts status > "$temp/status.json"
           token=$(node -p "require('$temp/status.json').token")
           node --experimental-strip-types scripts/plugin-supervisor.ts disable family.graph "$token" > "$temp/status.json"

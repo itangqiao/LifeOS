@@ -1,0 +1,48 @@
+import {parseFamily,queryPair,memoizeCalculator,type Family,type Calculator} from './model.ts';
+import {projectGraph,type GraphOptions} from './projection.ts';
+import {dialectCandidates} from './dialect.ts';
+import {siblingEvidence} from './siblings.ts';
+import {inspectQuality} from './quality.ts';
+import {archiveRevision,previewEdits} from './edit-preview.ts';
+const HISTORY_LIMIT=20;
+/** Fictional in-memory workbench; a monotonic session version prevents ABA
+ * after undo/redo. Production requires host-authorized durable transactions. */
+export function createWorkbench(input:Family,calculate:Calculator){
+ let family=parseFamily(input),sequence=0;
+ const undo:Family[]=[],redo:Family[]=[];
+ const cached=memoizeCalculator(calculate);
+ const revision=()=>sequence+':'+archiveRevision(family);
+ const history=()=>({undo:undo.length,redo:redo.length});
+ const assertRevision=(expected:string)=>{if(expected!==revision())throw Error('stale family revision');};
+ const boundedPush=(stack:Family[],value:Family)=>{stack.push(value);if(stack.length>HISTORY_LIMIT)stack.shift();};
+ function preview(expected:string,patch:unknown){
+  assertRevision(expected);
+  const p=previewEdits(family,archiveRevision(family),patch);
+  return {...p,quality:inspectQuality(p.next).counts,beforeRevision:expected,afterRevision:p.changed?(sequence+1)+':'+p.afterRevision:expected};
+ }
+ function move(expected:string,direction:'undo'|'redo'){
+  assertRevision(expected);
+  const source=direction==='undo'?undo:redo,target=direction==='undo'?redo:undo;
+  if(!source.length)throw Error('no history entry');
+  boundedPush(target,family);family=source.pop()!;sequence++;
+  return {revision:revision(),history:history()};
+ }
+ return {
+  view(options:GraphOptions={}){return {revision:revision(),graph:projectGraph(family,options),history:history()};},
+  quality(){return inspectQuality(family);},
+  members(){return family.people.map(({localTitle,...p})=>({...p}));},
+  records(){return {focus:family.focus,links:family.links.map(l=>({...l})),titles:(family.titles??[]).map(t=>({...t}))};},
+  pair(from:string,to:string){
+   const pair=queryPair(family,from,to,cached);
+   return {...pair,forwardDialect:dialectCandidates(pair.forward),reverseDialect:dialectCandidates(pair.reverse),sibling:from===to?null:siblingEvidence(family,from,to)};
+  },
+  preview,
+  applyInMemory(expected:string,patch:unknown){
+   const next=preview(expected,patch);
+   if(next.changed){boundedPush(undo,family);redo.length=0;family=parseFamily(next.next);sequence++;}
+   return {revision:revision(),counts:next.counts,history:history()};
+  },
+  undo(expected:string){return move(expected,'undo');},
+  redo(expected:string){return move(expected,'redo');}
+ };
+}
