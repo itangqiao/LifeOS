@@ -55,3 +55,5 @@ pnpm plugin:inspect demo.notes.lifeos-plugin
 SDK v1 保持兼容。独立操作者审批记录拟绑定插件 ID、版本、OCI 镜像摘要和 offline-tool-v1 配置；声明不直接授予执行权限。当前 runtime-policy.ts 仅生成固定参数计划，拒绝额外 flags、UI、能力及持久化资源；动态安装仍被文件 Supervisor 拒绝。后续按 ADR 0003 实现并验证实际执行。
 
 离线 OCI 实验 adapter 仅供操作者本机受控实验，审批与 Manifest 分离，禁止动态上传包直接启动。独立镜像运行镜像声明的命令，Manifest service 入口仅为契约声明，当前不用于指定容器命令。未建立安装/启停/升级/卸载及数据库事务联动；文件 Supervisor 仍拒绝动态安装。
+
+实验 OCI 运行收据独立于安装收据，绑定批准镜像、版本、daemon 和运行 ID；记录 pending/cleaned/uncertain 及可确认退出码。恢复须操作者明确确认并匹配 daemon 与所有权；非正式插件授权或安装生命周期。

@@ -1,6 +1,6 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-10，第十五轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
+更新：2026-12-10，第十六轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
 
 ## 快速恢复
 1. 读 AGENTS.md 和本文件；核实 itangqiao/LifeOS 的工作目录、git status、分支、HEAD、远端 main、在途 PR 的 head/base/draft/CI。优先读取在途分支最新 HANDOFF；保留本地未提交改动。
@@ -10,20 +10,20 @@
 
 ## 检查点
 - main 已合并 PR #9：803bb771c994d59f6482a02921f100fecec7f99f。
-- 本轮分支 feat/offline-oci-adapter；代码与测试检查点 a1ca0822400caf4070659b243c36ae1797866be9；最终 head 和 PR 编号实时核实。
-- 版本档案：[v0.1.0-dev.15](releases/v0.1.0-dev.15.md)。
+- 在途 [PR #10](https://github.com/itangqiao/LifeOS/pull/10)，草稿，分支 feat/offline-oci-adapter；代码与测试检查点 4ea0cc76773e791922a413eeaf0bc1d62446c9e0；最终 head 实时核实。
+- 版本档案：[v0.1.0-dev.16](releases/v0.1.0-dev.16.md)。
 - 使用远程 GitHub 提交，未读取用户本地工作区，未提交改动未知。
 
 ## 实际进度
 - PR #9 CI 48569284462 完整通过：73 项核心测试、CLI、类型、构建、统一启动、端口冲突、健康检查、协同关闭与 Chromium 生命周期；OCI 纯函数计划通过。已合并。
-- 本轮新增仅本机操作者主动调用的 OCI 实验执行器：审批绑定精确 ID/version/镜像 digest，固定 Unix socket、隔离 CLI 配置、镜像预检（Linux/amd64 或 arm64、拒绝声明 VOLUME、比对 digest），使用已解析镜像 ID 创建容器，检查实际配置后启动，限时/64 KiB 输出、退出状态校验、按随机 run 标签核对所有权并删除、复查残留。新增 8 项单测（共 81 项）及独立真实容器 CI job；待 CI。
-- 新 CLI 仅实验，不接入插件安装、启停、Web 或上传包执行。独立 OCI job 从官方 hello-world 测试镜像提取当前 digest 后审批运行；镜像选择仅 CI 测试，非生产信任机制。
-- 不支持用户任意 Docker 参数、网络、持久化数据或 Kernel capability。尚未做 daemon/rootless 安全基线、镜像签名、审批持久化、跨进程持久运行日志、进程崩溃后的孤儿清理和事务联动；超时后 Docker daemon 可能仍处理创建请求，不能保证无迟到孤儿。仅可信本机，禁止公网及反代。
+- PR #10 首次 CI 48570773046：81 项核心测试、CLI 和真实 hello-world Docker 容器运行/退出/清理通过；application 因 spawn 环境缺少 Next.js 扩展的 NODE_ENV 类型失败，构建及 Chromium 未执行。修复固定 NODE_ENV:'production'，不继承环境。
+- 第十六轮新增本机运行收据：创建前写入 pending，记录 ID/version/image、daemon ID、run ID 与容器名；结束原子更新 cleaned/uncertain，保存实际退出码；不保存 stdout/stderr。收据锁阻止合作进程并发，恢复须明确指定 run ID、二次命令确认并核对 daemon/容器名/标签。丢失创建回复保留 uncertain；恢复仅证明本次检查时不存在容器，允许重复核查。新增 6 项测试（共 87 项）及真实 Docker 收据/恢复 CI，待确认。
+- 仍为可信本机操作者实验，不接入上传包、Web 或正式启停。没有 fsync 断电保证、自动解除遗留锁、独立持久授权及撤销、daemon 安全基线、迟到创建永久排除或完整动态事务联动。禁止公网和反代。
 
 ## 下一轮有序 TodoList
 - [ ] 核实 feat/offline-oci-adapter 在途 PR 当前 head CI（含 oci-experiment）；修复真实 Docker 配置兼容性及验收失败。
 - [ ] 完整 CI 通过后合并，更新验证记录。
-- [ ] 持久化审批/运行收据、daemon 安全预检、超时/停止/孤儿恢复与实际安全负向测试（非 root、无网络、只读、资源限制）；将动态启停与资源所有权事务安全联动。先保持实验接口，不直接执行任意上传代码。
+- [ ] 验证新收据及显式恢复 CI，补充进程中断后真实孤儿容器、daemon 安全基线、实际隔离负向测试（非 root、无网络、只读、资源限制）；再推进独立授权/撤销与动态启停事务联动。保持实验接口，禁止任意上传代码直接运行。
 - [ ] 动态前端独立来源、资源与导航隔离；Kernel broker、PostgreSQL/Drizzle 权限及归属、保留/清除、升级/回滚、审计及真实任务进度。
 - [ ] 首个实际业务插件（AI 情报），后续网络诊断与亲属图谱。
 
