@@ -54,3 +54,5 @@ PR #15 CI 48578851968 全部通过，日志确认 OCI managed tool installation,
 PR #16 CI 48581067211 全部通过，日志确认 OCI managed crash recovery and uninstall passed。第二十四轮新增 5 项核心测试（共 125 项）：混合目录与敏感字段剔除、父子/传递影响和卸载阻塞、状态区分、重复/缺失/版本/循环拒绝及超限拒绝；Chromium 增加实际静态包和 managed fixture 同页、类型筛选、影响详情及搜索。新 CI 待确认，浏览器 fixture 不执行 managed 镜像。
 
 PR #17 CI 48582320030 全部通过，125 项核心、应用及 OCI 回归通过。第二十五轮新增 6 项核心测试（共 131 项）：官方来源/元数据、固定请求与排序去重、部分/全部失败、响应限额、报告转义/时间窗口及真实文件 Supervisor 生命周期；Chromium 使用固定 fixture 验证业务插件安装、启用、隔离页面、停用及卸载。fixture 不是联网采集；最新 CI 待确认。
+
+PR #18 CI 48583510683 全部通过，131 项核心与确定性情报浏览器生命周期通过。第二十六轮新增 5 项核心测试（共 136 项）：原地更新保持身份/状态/卸载计划、失败保留旧页、过期内容、采集期间停用与 Manifest/资源限制。Chromium 使用固定 fixture 刷新已启用情报页并重新打开。另增非阻断 intelligence-live-probe 实际调用公开 GitHub API 的采集 CLI、包 inspect 与四请求状态检查；以步骤日志判断真实联网结果，外部可用性失败不能被总 CI 成功掩盖。最新 CI 待确认。
