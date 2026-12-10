@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { ManagedTools } from '../src/supervisor/managed-tools.ts';
 import { localApprovals } from '../src/supervisor/runtime-approvals.ts';
 import { RunReceipts } from '../src/supervisor/run-receipts.ts';
 const home=process.env.LIFEOS_RUNTIME_HOME;if(!home||process.env.GITHUB_ACTIONS!=='true')throw Error('CI fixture only');
@@ -19,3 +20,11 @@ await store.locked(async root=>{
   await j.finish(runId,pluginId==='ci.completed'?'cleaned':'uncertain',pluginId==='ci.completed'?0:undefined);
  }
 });
+
+if(!process.env.LIFEOS_MANAGED_HOME)throw Error('managed fixture requires isolated home');
+const managedManifest={apiVersion:1,id:'managed.fixture',name:'Managed fixture',version:'0.1.0',kind:'tool',dependencies:[],entrypoints:{service:'dist/worker'},capabilities:[],resources:[]};
+const managedApproval={pluginId:managedManifest.id,version:managedManifest.version,image:'ghcr.io/example/test@sha256:'+'a'.repeat(64),profile:'offline-tool-v1'};
+await localApprovals().approve(managedManifest,managedApproval);
+const managed=new ManagedTools(process.env.LIFEOS_MANAGED_HOME,{approvals:localApprovals(),preflight:async()=> 'fixture',run:async()=>{throw Error('fixture never executes');},assertNoUnresolved:async()=>{}});
+const registered=await managed.install(managedManifest,managedApproval);
+await managed.setEnabled(managedManifest.id,true,registered.stateVersion);

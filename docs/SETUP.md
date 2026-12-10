@@ -32,3 +32,5 @@
 - OCI 实验收据默认 .lifeos/runtime-runs（LIFEOS_RUNTIME_HOME 可覆盖）；仅私有本机数据，不得提交。运行 list / recover 子命令见 Supervisor；显式恢复必须使用相同 daemon。新 CI 待确认。
 
 - 第十八轮实验需要预先执行 approve 子命令；LIFEOS_APPROVAL_HOME 默认 .lifeos/runtime-approvals，目录保持私有，禁止提交。原 manifest/approval JSON 和 --confirm-local-experiment 仍保留，新增持久化匹配门槛。详情见 Supervisor，新 CI 待确认。
+
+- 第二十一轮 managed CLI 使用 LIFEOS_MANAGED_HOME（默认 .lifeos/managed-tools）及原 approval/runtime home；保持私有。需可信预拉取 digest 镜像、Linux cgroup v2 与 Docker 默认 seccomp/resource controls。安装与执行均重新验证，现阶段不自动拉取或删除镜像。见 Supervisor，CI 待确认。

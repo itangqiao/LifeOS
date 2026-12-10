@@ -109,6 +109,7 @@ export class FilesystemSupervisor{
   }
   async install(bytes:Buffer){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
+    if(m.id.startsWith('managed.'))throw Error('unsupported runtime, capability or resource: managed namespace reserved');
     return this.run(async root=>{
       const records=await this.receipts(root);
       if(records.some(r=>r.manifest.id===m.id))throw Error('plugin already installed');

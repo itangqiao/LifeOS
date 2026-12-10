@@ -63,3 +63,5 @@ SDK v1 保持兼容。独立操作者审批记录拟绑定插件 ID、版本、O
 新的实验运行收据可记录准入审批 ID（schema 1 可选字段），历史记录兼容读取，不补造历史审批关联。批准版本/镜像/Manifest 匹配规则不变，当前批准状态不用于推断历史执行权限。
 
 实验运行的 stop 与审批 revoke、recover 语义分离：stop 只向同 daemon 归属匹配的已运行容器发出停止，最终清理由原执行者完成；revoke 影响未来准入；recover 用于人工确认后的遗留容器清理。当前不支持预启动取消或正式插件启停联动。
+
+首版 managed.* profile 只接受独立 tool，无 parent/dependencies/UI/Kernel capability/持久资源，批准 digest 后登记本机镜像。安装与启用分离，状态版本 token 防止陈旧修改，执行核对原批准 ID。新静态包禁止 managed.* 前缀，旧安装保持可读；当前为独立注册表，不宣称统一父子模块或 OCI 包物理卸载。

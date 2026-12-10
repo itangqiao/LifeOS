@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join,resolve } from 'node:path';
 import { RunReceipts,type RunJournal } from './run-receipts.ts';
 import { localApprovals } from './runtime-approvals.ts';
+import { assertDaemonBaseline } from './daemon-policy.ts';
 import { planOfflineRuntime } from './runtime-policy.ts';
 
 export type CommandResult={code:number;stdout:string;stderr:string};
@@ -138,9 +139,34 @@ async function localCommand<T>(fn:(command:DockerCommand,daemon:string)=>Promise
  }finally{await rm(config,{recursive:true,force:true});}
 }
 const receipts=()=>new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));
-export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutMs=15000){
+async function checkManagedDaemon(command:DockerCommand){
+ const raw=checked(await command(['info','--format','{{json .}}'],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect daemon baseline');
+ assertDaemonBaseline(JSON.parse(raw));
+}
+export async function preflightManagedImage(image:string){
+ return localCommand(async command=>{
+  await checkManagedDaemon(command);
+  return inspectApprovedImage(checked(await command(['image','inspect',image],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect image'),image);
+ });
+}
+async function admittedRun(manifest:unknown,approval:unknown,timeoutMs:number,expectedApprovalId?:string){
  const store=receipts();
- return localApprovals().withApproved(manifest,approval,record=>store.locked(root=>localCommand((command,daemon)=>executeOffline(manifest,record.approval,command,timeoutMs,store.journal(root,daemon),record.approvalId))));
+ return localApprovals().withApproved(manifest,approval,record=>{
+  if(expectedApprovalId!==undefined&&record.approvalId!==expectedApprovalId)throw Error('managed installation approval changed; reinstall required');
+  return store.locked(root=>localCommand(async(command,daemon)=>{
+   if(expectedApprovalId!==undefined)await checkManagedDaemon(command);
+   return executeOffline(manifest,record.approval,command,timeoutMs,store.journal(root,daemon),record.approvalId);
+  }));
+ });
+}
+export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutMs=15000){
+ if(planOfflineRuntime(manifest,approval).pluginId.startsWith('managed.'))throw Error('managed tools require the managed lifecycle command');
+ return admittedRun(manifest,approval,timeoutMs);
+}
+/** Internal entrypoint called under the managed installation lock. */
+export async function runManagedOffline(manifest:unknown,approval:unknown,approvalId:string,timeoutMs=15000){
+ if(!planOfflineRuntime(manifest,approval).pluginId.startsWith('managed.')||!approvalId)throw Error('managed installation required');
+ return admittedRun(manifest,approval,timeoutMs,approvalId);
 }
 /** Explicit local stop can coexist with the active writer; writer owns final cleanup and receipt. */
 export async function stopLocalRun(id:string){

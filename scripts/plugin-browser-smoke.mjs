@@ -27,6 +27,12 @@ try{
  await runs.getByText('ci.completed',{exact:true}).waitFor({state:'detached'});
  await runs.getByRole('textbox',{name:'搜索运行记录'}).fill('missing');
  await runs.getByText('暂无匹配运行记录').waitFor();
+ await page.getByRole('button',{name:'动态工具',exact:true}).click();
+ const managed=page.getByRole('region',{name:'动态工具'});
+ await managed.getByText('managed.fixture',{exact:true}).waitFor();
+ await managed.getByText('审批 ID 匹配',{exact:true}).waitFor();
+ await managed.getByRole('textbox',{name:'搜索动态工具'}).fill('missing');
+ await managed.getByText('暂无匹配动态工具').waitFor();
  await page.getByRole('button',{name:'权限审批',exact:true}).click();
  const approvals=page.getByRole('region',{name:'插件权限审批'});
  await approvals.getByText('ci.completed',{exact:true}).waitFor();

@@ -77,6 +77,14 @@ export class RuntimeApprovals{
   let locked=false;try{const l=await lstat(join(root,'.lock'));if(!l.isDirectory()||l.isSymbolicLink())throw Error('unsafe approval lock');locked=true;}catch(e){if(!missing(e))throw e;}
   return {records,locked};
  }
+ /** Prevent a new experimental admission while removing a managed registration. */
+ async withRevokedOrMissing<T>(id:string,fn:()=>Promise<T>){
+  return this.locked(async root=>{
+   const r=await this.read(root,id);
+   if(r?.state==='approved')throw Error('revoke active approval before uninstall');
+   return fn();
+  });
+ }
  /** Hold the approval lock for the whole admitted run; revoke is rejected while busy. */
  async withApproved<T>(manifest:unknown,input:unknown,fn:(record:ApprovalRecord)=>Promise<T>){
   const p=planOfflineRuntime(manifest,input);
