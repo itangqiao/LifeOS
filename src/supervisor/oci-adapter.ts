@@ -1,0 +1,101 @@
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp,rm,stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { planOfflineRuntime } from './runtime-policy.ts';
+
+export type CommandResult={code:number;stdout:string;stderr:string};
+export type DockerCommand=(args:readonly string[],timeoutMs:number,maxBytes:number)=>Promise<CommandResult>;
+const idPattern=/^sha256:[a-f0-9]{64}$/;
+const containerId=/^[a-f0-9]{64}$/;
+const LOG_LIMIT=64*1024;
+const CONTROL_LIMIT=256*1024;
+const CONTROL_TIMEOUT=10000;
+export type OfflineResult={runId:string;exitCode:number;stdout:string;stderr:string;cleaned:true};
+function checked(result:CommandResult,action:string){
+ if(result.code!==0)throw Error(action+' failed (exit '+result.code+')');
+ return result.stdout;
+}
+function single(text:string){
+ const value=JSON.parse(text);if(!Array.isArray(value)||value.length!==1||!value[0]||typeof value[0]!=='object')throw Error('unexpected inspect response');
+ return value[0];
+}
+export function inspectApprovedImage(text:string,expected:string){
+ const i=single(text);
+ if(typeof i.Id!=='string'||!idPattern.test(i.Id)||i.Os!=='linux'||!['amd64','arm64'].includes(i.Architecture)||
+    !Array.isArray(i.RepoDigests)||!i.RepoDigests.includes(expected)||!i.Config||typeof i.Config!=='object')
+   throw Error('image digest or platform mismatch');
+ if(i.Config.Volumes!==null&&i.Config.Volumes!==undefined&&Object.keys(i.Config.Volumes).length)throw Error('image declares persistent volumes');
+ if(!Array.isArray(i.Config.Entrypoint)&&!Array.isArray(i.Config.Cmd))throw Error('image has no declared command');
+ return i.Id as string;
+}
+/** Fixed arguments; no shell, no inherited Docker context/proxy settings, bounded output. */
+export function boundedDockerCommand(binary:string,socket:string,config:string):DockerCommand{
+ return (args,timeoutMs,maxBytes)=>new Promise((resolve,reject)=>{
+   const child=spawn(binary,['--config',config,'--host','unix://'+socket,...args],{
+     shell:false,stdio:['ignore','pipe','pipe'],env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:config}
+   });
+   let bytes=0,reason='',out:Buffer[]=[],err:Buffer[]=[];
+   const stop=(message:string)=>{if(!reason){reason=message;child.kill('SIGKILL');}};
+   const timer=setTimeout(()=>stop('Docker command timed out'),timeoutMs);
+   const add=(chunks:Buffer[],b:Buffer)=>{bytes+=b.length;if(bytes>maxBytes){stop('Docker output limit exceeded');return;}if(!reason)chunks.push(b);};
+   child.stdout.on('data',b=>add(out,b));child.stderr.on('data',b=>add(err,b));
+   child.once('error',e=>{clearTimeout(timer);reject(e);});
+   child.once('close',code=>{clearTimeout(timer);if(reason)reject(Error(reason));else resolve({code:code??1,stdout:Buffer.concat(out).toString('utf8'),stderr:Buffer.concat(err).toString('utf8')});});
+ });
+}
+async function removeOwned(command:DockerCommand,name:string,runId:string){
+ // A unique name permits recovery even when create completed after the client lost its reply.
+ // Do not delete a foreign container that happens to use the name.
+ const listed=checked(await command(['ps','-a','--no-trunc','--filter','label=lifeos.run='+runId,'--format','{{.ID}}'],CONTROL_TIMEOUT,CONTROL_LIMIT),'list owned containers').trim();
+ if(!listed)return;
+ const ids=listed.split(/\r?\n/);
+ if(ids.length!==1||!containerId.test(ids[0]))throw Error('unexpected owned container set; inspect manually');
+ const inspect=single(checked(await command(['container','inspect',ids[0]],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect owned container'));
+ if(inspect.Id!==ids[0]||inspect.Name!=='/'+name||inspect.Config?.Labels?.['lifeos.run']!==runId)throw Error('container ownership mismatch; inspect manually');
+ checked(await command(['container','rm','-f',ids[0]],CONTROL_TIMEOUT,CONTROL_LIMIT),'remove owned container');
+ const remaining=checked(await command(['ps','-a','--no-trunc','--filter','label=lifeos.run='+runId,'--format','{{.ID}}'],CONTROL_TIMEOUT,CONTROL_LIMIT),'verify cleanup').trim();
+ if(remaining)throw Error('container cleanup incomplete');
+}
+/** Trusted operator experiment only. No Web route, no install/activation integration. */
+export async function executeOffline(manifest:unknown,approval:unknown,command:DockerCommand,timeoutMs=15000):Promise<OfflineResult>{
+ if(!Number.isInteger(timeoutMs)||timeoutMs<100||timeoutMs>60000)throw Error('invalid execution timeout');
+ const p=planOfflineRuntime(manifest,approval);
+ const imageId=inspectApprovedImage(checked(await command(['image','inspect',p.image],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect image'),p.image);
+ const runId=randomUUID(),name=p.containerName+'-'+runId.slice(0,12);
+ const flags=p.args.slice(1,-1).filter(a=>a!=='--rm'&&!a.startsWith('--name='));
+ // Disable implicit image health checks and daemon-side logging. Output is captured via attach.
+ let result:CommandResult|undefined,failure:unknown;
+ try{
+   const created=checked(await command(['create',...flags,'--name='+name,'--label=lifeos.run='+runId,'--no-healthcheck','--log-driver=none',imageId],CONTROL_TIMEOUT,CONTROL_LIMIT),'create container').trim();
+   if(!containerId.test(created))throw Error('invalid created container ID');
+   const info=single(checked(await command(['container','inspect',created],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect created container'));
+   const h=info.HostConfig,c=info.Config;
+   if(info.Id!==created||info.Name!=='/'+name||info.Image!==imageId||c?.Labels?.['lifeos.run']!==runId||
+     c?.User!=='65532:65532'||c?.Healthcheck?.Test?.[0]!=='NONE'||h?.NetworkMode!=='none'||h?.IpcMode!=='none'||h?.ReadonlyRootfs!==true||
+     h?.Privileged!==false||h?.Memory!==134217728||h?.MemorySwap!==134217728||h?.NanoCpus!==500000000||h?.PidsLimit!==64||
+     !Array.isArray(h?.CapDrop)||!h.CapDrop.includes('ALL')||h?.CapAdd?.length||
+     !Array.isArray(h?.SecurityOpt)||!h.SecurityOpt.some((s:string)=>s==='no-new-privileges'||s==='no-new-privileges:true')||
+     h?.Binds?.length||Object.keys(h?.PortBindings??{}).length||h?.PublishAllPorts||h?.Devices?.length||h?.DeviceRequests?.length||
+     h?.PidMode==='host'||h?.UTSMode==='host'||h?.LogConfig?.Type!=='none'||
+     !Array.isArray(info.Mounts)||info.Mounts.some((m:{Type?:string;Destination?:string})=>m.Type!=='tmpfs'||m.Destination!=='/tmp'))
+     throw Error('created container does not match offline isolation policy');
+   result=await command(['start','-a',created],timeoutMs,LOG_LIMIT);
+ }catch(e){failure=e;}
+ try{await removeOwned(command,name,runId);}catch(e){
+   throw Error('cleanup unconfirmed for run '+runId+'; inspect local Docker before retrying: '+(e instanceof Error?e.message:'unknown error'));
+ }
+ if(failure)throw failure;
+ if(!result)throw Error('execution returned no result');
+ return {runId,exitCode:result.code,stdout:result.stdout,stderr:result.stderr,cleaned:true};
+}
+export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutMs=15000){
+ // Trusted operator config only. Explicit local Unix socket, no TCP/SSH daemon.
+ const binary=process.env.LIFEOS_DOCKER_BIN??'/usr/bin/docker';
+ const socket=process.env.LIFEOS_DOCKER_SOCKET??'/var/run/docker.sock';
+ if(!binary.startsWith('/')||!socket.startsWith('/')||/[\r\n\0]/.test(binary+socket)||!(await stat(socket)).isSocket())throw Error('local Docker Unix socket required');
+ const config=await mkdtemp(join(tmpdir(),'lifeos-docker-'));
+ try{return await executeOffline(manifest,approval,boundedDockerCommand(binary,socket,config),timeoutMs);}
+ finally{await rm(config,{recursive:true,force:true});}
+}
