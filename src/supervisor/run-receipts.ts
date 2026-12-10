@@ -2,8 +2,9 @@ import { mkdir,lstat,realpath,readFile,readdir,writeFile,rename,rm } from 'node:
 import { resolve,join } from 'node:path';
 import { createHash,randomUUID } from 'node:crypto';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export type RunReceipt={schema:1;runId:string;pluginId:string;version:string;image:string;name:string;daemon:string;createdAt:string;state:'pending'|'cleaned'|'uncertain';approvalId?:string;exitCode?:number};
-export type RunJournal={begin:(r:Omit<RunReceipt,'schema'|'daemon'|'createdAt'|'state'>)=>Promise<void>;finish:(id:string,state:'cleaned'|'uncertain',exitCode?:number)=>Promise<void>};
+export type CleanupEvidence={source:'execution'|'recovery';containerId:string;observedAt:string;previousState:'pending'|'uncertain'|'cleaned'};
+export type RunReceipt={schema:1;runId:string;pluginId:string;version:string;image:string;name:string;daemon:string;createdAt:string;state:'pending'|'cleaned'|'uncertain';approvalId?:string;exitCode?:number;cleanupEvidence?:CleanupEvidence};
+export type RunJournal={begin:(r:Omit<RunReceipt,'schema'|'daemon'|'createdAt'|'state'>)=>Promise<void>;finish:(id:string,state:'cleaned'|'uncertain',exitCode?:number,evidence?:Omit<CleanupEvidence,'observedAt'|'previousState'>)=>Promise<void>};
 function validate(v:unknown):RunReceipt{
  const r=v as RunReceipt;
  if(!r||r.schema!==1||typeof r.runId!=='string'||r.runId.length!==36||!uuid.test(r.runId)||typeof r.pluginId!=='string'||! /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(r.pluginId)||r.pluginId.length>96||
@@ -12,6 +13,8 @@ function validate(v:unknown):RunReceipt{
  typeof r.daemon!=='string'||!r.daemon||r.daemon.length>256||typeof r.createdAt!=='string'||!Number.isFinite(Date.parse(r.createdAt))||
  (r.approvalId!==undefined&&(typeof r.approvalId!=='string'||r.approvalId.length!==36||!uuid.test(r.approvalId)))||
  !['pending','cleaned','uncertain'].includes(r.state)||(r.exitCode!==undefined&&(!Number.isInteger(r.exitCode)||r.exitCode<0||r.exitCode>255)))throw Error('invalid run receipt');
+ const e=r.cleanupEvidence;
+ if(e!==undefined&&(!e||r.state!=='cleaned'||!['execution','recovery'].includes(e.source)||typeof e.containerId!=='string'||! /^[a-f0-9]{64}$/.test(e.containerId)||typeof e.observedAt!=='string'||!Number.isFinite(Date.parse(e.observedAt))||!['pending','uncertain','cleaned'].includes(e.previousState)))throw Error('invalid cleanup evidence');
  return r;
 }
 export class RunReceipts{
@@ -66,9 +69,10 @@ export class RunReceipts{
     try{await lstat(target);throw Error('duplicate run receipt');}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
     try{await writeFile(temp,JSON.stringify(r),{flag:'wx',mode:0o600});await rename(temp,target);}finally{await rm(temp,{force:true});}
    },
-   finish:async(id,state,exitCode)=>{
+   finish:async(id,state,exitCode,evidence)=>{
     const old=await this.read(root,id);if(old.daemon!==daemon)throw Error('runtime daemon mismatch');
-    const r=validate({...old,state,...(exitCode===undefined?{}:{exitCode})});
+    if(old.state==='cleaned'&&state!=='cleaned')throw Error('cannot regress a cleaned receipt');
+    const r=validate({...old,state,...(exitCode===undefined?{}:{exitCode}),...(evidence&&!old.cleanupEvidence?{cleanupEvidence:{...evidence,observedAt:new Date().toISOString(),previousState:old.state}}:{})});
     const temp=join(root,'.tmp-'+randomUUID());
     try{await writeFile(temp,JSON.stringify(r),{flag:'wx',mode:0o600});await rename(temp,join(root,id+'.json'));}finally{await rm(temp,{force:true});}
    }

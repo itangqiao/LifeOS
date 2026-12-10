@@ -48,3 +48,5 @@ PR #13 最终 CI 48575692013 全部成功（102 项核心及 application/oci-exp
 PR #14 最终 CI 48576887626 全部成功，日志明确 OCI active stop and writer cleanup passed 与 OCI actual execution interruption and running orphan recovery passed。第二十一轮新增 7 项核心测试（共 114 项），覆盖 daemon baseline、安装准入、默认停用、审批变更、卸载条件、未决收据及不支持配置；真实 OCI CI 扩展 managed hello-world 完整生命周期及残留检查。新 CI 待确认。
 
 PR #15 首次 CI 48578036455 核心 114 项通过，OCI managed smoke daemon baseline 失败。依据 Docker API/Moby 定义修正 CpuCfsQuota 字段，仍要求所有资源条件。新增 2 项测试（共 116 项）：只读摘要字段/审批状态与静态同名冲突拒绝；Chromium 增加动态工具 Tab 查询搜索。新 CI 待确认。
+
+PR #15 CI 48578851968 全部通过，日志确认 OCI managed tool installation, approval, execution and removal passed。第二十三轮新增 4 项核心测试（共 120 项），覆盖丢失创建回复后的移除证据、恢复证据持久化和非法证据拒绝、只读摘要脱敏；更新真实未启动孤儿/运行中孤儿/缺失记录测试，并增加真实 managed 执行中断→人工确认解除测试隔离锁→恢复→停用→撤销→卸载登记。新 CI 待确认；无用户本机测试。

@@ -64,12 +64,14 @@ async function findOwned(command:DockerCommand,name:string,runId:string){
  if(inspect.Id!==ids[0]||inspect.Name!=='/'+name||inspect.Config?.Labels?.['lifeos.run']!==runId)throw Error('container ownership mismatch; inspect manually');
  return {id:ids[0],state:inspect.State?.Status as unknown};
 }
-export async function removeOwned(command:DockerCommand,name:string,runId:string){
+export type CleanupObservation={kind:'absent'}|{kind:'removed';containerId:string};
+export async function removeOwned(command:DockerCommand,name:string,runId:string):Promise<CleanupObservation>{
  const owned=await findOwned(command,name,runId);
- if(!owned)return;
+ if(!owned)return {kind:'absent'};
  checked(await command(['container','rm','-f',owned.id],CONTROL_TIMEOUT,CONTROL_LIMIT),'remove owned container');
  const remaining=checked(await command(['ps','-a','--no-trunc','--filter','label=lifeos.run='+runId,'--format','{{.ID}}'],CONTROL_TIMEOUT,CONTROL_LIMIT),'verify cleanup').trim();
  if(remaining)throw Error('container cleanup incomplete');
+ return {kind:'removed',containerId:owned.id};
 }
 export type StopObservation={runId:string;observed:'absent'|'exited'|'not-started';stopRequested:boolean};
 /** Stop a currently running, ownership-checked container. Never remove it or write its receipt. */
@@ -117,11 +119,12 @@ export async function executeOffline(manifest:unknown,approval:unknown,command:D
    if(exited.Id!==created||exited.State?.Status!=='exited'||!Number.isInteger(exited.State?.ExitCode)||exited.State.ExitCode!==result.code)throw Error('container exit status unconfirmed');
    verifiedExitCode=exited.State.ExitCode;
  }catch(e){failure=e;}
- try{await removeOwned(command,name,runId);}catch(e){
+ let cleanup:CleanupObservation;
+ try{cleanup=await removeOwned(command,name,runId);}catch(e){
    if(journal)await journal.finish(runId,'uncertain');
    throw Error('cleanup unconfirmed for run '+runId+'; inspect local Docker before retrying: '+(e instanceof Error?e.message:'unknown error'));
  }
- if(journal)await journal.finish(runId,createdConfirmed?'cleaned':'uncertain',verifiedExitCode);
+ if(journal)await journal.finish(runId,createdConfirmed||cleanup.kind==='removed'?'cleaned':'uncertain',verifiedExitCode,cleanup.kind==='removed'?{source:'execution',containerId:cleanup.containerId}:undefined);
  if(failure)throw failure;
  if(!result)throw Error('execution returned no result');
  return {runId,exitCode:result.code,stdout:result.stdout,stderr:result.stderr,cleaned:true};
@@ -187,10 +190,12 @@ export async function recoverLocalRun(id:string){
   const r=await store.read(root,id);
   return localCommand(async(command,daemon)=>{
    if(r.daemon!==daemon)throw Error('runtime daemon mismatch; recovery refused');
-   await removeOwned(command,r.name,r.runId);
-   // Preserve uncertainty after an interrupted create; repeatable reconciliation remains possible.
-   await store.journal(root,daemon).finish(id,r.state==='cleaned'?'cleaned':'uncertain');
-   return {runId:id,currentlyAbsent:true,state:r.state==='cleaned'?'cleaned':'uncertain'};
+   const cleanup=await removeOwned(command,r.name,r.runId);
+   // One create attempt per unique run ID. A verified removal is affirmative
+   // evidence of its completion; mere absence after a lost reply is not.
+   const state=r.state==='cleaned'||cleanup.kind==='removed'?'cleaned':'uncertain';
+   await store.journal(root,daemon).finish(id,state,undefined,cleanup.kind==='removed'?{source:'recovery',containerId:cleanup.containerId}:undefined);
+   return {runId:id,currentlyAbsent:true,state,observation:cleanup.kind};
   });
  });
 }

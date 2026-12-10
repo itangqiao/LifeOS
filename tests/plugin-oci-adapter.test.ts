@@ -17,7 +17,7 @@ test('Docker Hub official image shorthand normalizes only the exact approved ref
  assert.equal(inspectApprovedImage(json(i),'docker.io/library/hello-world@'+digest),imageId);
  assert.throws(()=>inspectApprovedImage(json(i),'other.example/library/hello-world@'+digest));
 });
-type Options={unsafe?:boolean;timeout?:boolean;cleanupFail?:boolean;foreign?:boolean;exitCode?:number;unknownExit?:boolean;lostCreate?:boolean};
+type Options={unsafe?:boolean;timeout?:boolean;cleanupFail?:boolean;foreign?:boolean;exitCode?:number;unknownExit?:boolean;lostCreate?:boolean;lostCreateAbsent?:boolean};
 function fake(o:Options={}){
  const calls:string[][]=[];let name='',run='',exists=false,exited=false;
  const command:DockerCommand=async(args,timeout,limit)=>{
@@ -27,7 +27,7 @@ function fake(o:Options={}){
   if(args[0]==='create'){
    name=args.find(x=>x.startsWith('--name='))!.slice(7);run=args.find(x=>x.startsWith('--label=lifeos.run='))!.slice('--label=lifeos.run='.length);
    assert.equal(args.at(-1),imageId);assert.ok(args.includes('--no-healthcheck'));assert.ok(args.includes('--log-driver=none'));
-   exists=true;if(o.lostCreate)throw Error('lost create response');return ok(id+'\n');
+   exists=!o.lostCreateAbsent;if(o.lostCreate||o.lostCreateAbsent)throw Error('lost create response');return ok(id+'\n');
   }
   if(args[0]==='container'&&args[1]==='inspect')return ok(json({
    Id:id,Name:'/'+name,Image:imageId,Config:{User:'65532:65532',Healthcheck:{Test:['NONE']},Labels:{'lifeos.run':o.foreign?'foreign':run}},
@@ -71,13 +71,13 @@ test('bounded command rejects excess output and timeout without invoking a shell
  await assert.rejects(cmd(['anything'],2000,1),/output limit/);
 });
 
-test('journal must be persisted before create and retain uncertain lost replies',async()=>{
- for(const lostCreate of [false,true]){
-  const f=fake({lostCreate}),states:string[]=[];
+test('journal persists before create and distinguishes removed from absent after lost reply',async()=>{
+ for(const options of [{},{lostCreate:true},{lostCreateAbsent:true}]){
+  const f=fake(options),states:string[]=[];
   const journal={begin:async()=>{assert.equal(f.calls.some(x=>x[0]==='create'),false);states.push('pending');},finish:async(_id:string,state:string)=>{states.push(state);}};
   const run=executeOffline(manifest,approval,f.command,15000,journal);
-  if(lostCreate)await assert.rejects(run,/lost create/);else await run;
-  assert.deepEqual(states,['pending',lostCreate?'uncertain':'cleaned']);
+  if(options.lostCreate||options.lostCreateAbsent)await assert.rejects(run,/lost create/);else await run;
+  assert.deepEqual(states,['pending',options.lostCreateAbsent?'uncertain':'cleaned']);
  }
  const f=fake();await assert.rejects(executeOffline(manifest,approval,f.command,15000,{begin:async()=>{throw Error('receipt write failed');},finish:async()=>{}}),/receipt write failed/);
  assert.equal(f.calls.some(x=>x[0]==='create'),false);
@@ -92,4 +92,11 @@ test('journal records execution approval and only verified exit status',async()=
   if(unknownExit)await assert.rejects(run,/exit status unconfirmed/);else await run;
   assert.equal(recordedId,approvalId);assert.equal(recordedExit,unknownExit?undefined:0);
  }
+});
+
+test('lost create reply with actual removal records affirmative cleanup evidence without an exit code',async()=>{
+ const f=fake({lostCreate:true});let state='',evidence:unknown,exit:number|undefined;
+ const journal={begin:async()=>{},finish:async(_id:string,s:string,code?:number,e?:unknown)=>{state=s;evidence=e;exit=code;}};
+ await assert.rejects(executeOffline(manifest,approval,f.command,15000,journal),/lost create/);
+ assert.equal(state,'cleaned');assert.deepEqual(evidence,{source:'execution',containerId:id});assert.equal(exit,undefined);
 });

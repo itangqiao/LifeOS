@@ -31,10 +31,15 @@ try{
  // The test knows the exact killed writer and uses an isolated CI store.
  await rm(join(home,'.lock'),{recursive:true});
  const recovered=await recoverLocalRun(runId);
- assert.equal(recovered.currentlyAbsent,true);assert.equal(recovered.state,'uncertain');
+ assert.equal(recovered.currentlyAbsent,true);assert.equal(recovered.state,'cleaned');assert.equal(recovered.observation,'removed');
  assert.equal(call('ps','-aq','--filter','label=lifeos.run='+runId),'');
- assert.equal((await store.snapshot()).records.find(r=>r.runId===runId)?.state,'uncertain');
- assert.equal((await recoverLocalRun(runId)).currentlyAbsent,true);
+ const receipt=await store.readCurrent(runId);assert.equal(receipt.state,'cleaned');assert.equal(receipt.cleanupEvidence?.containerId,id);assert.equal(receipt.cleanupEvidence?.source,'recovery');
+ const repeated=await recoverLocalRun(runId);assert.equal(repeated.currentlyAbsent,true);assert.equal(repeated.observation,'absent');assert.equal(repeated.state,'cleaned');
+ assert.deepEqual((await store.readCurrent(runId)).cleanupEvidence,receipt.cleanupEvidence);
+ const absentId=randomUUID();
+ await store.locked(async root=>{await store.journal(root,daemon).begin({...record,runId:absentId,name:'lifeos-offline-'+createHash('sha256').update(pluginId).digest('hex').slice(0,32)+'-'+absentId.slice(0,12)});});
+ const absent=await recoverLocalRun(absentId);assert.equal(absent.observation,'absent');assert.equal(absent.state,'uncertain');
+ assert.equal((await store.readCurrent(absentId)).cleanupEvidence,undefined);
  console.log('OCI interrupted writer and real orphan recovery passed');
 }finally{
  if(child.exitCode===null&&child.signalCode===null){const closed=once(child,'close');child.kill('SIGKILL');await closed;}

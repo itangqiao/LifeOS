@@ -46,3 +46,23 @@ test('specific receipt can be read while writer lock is held',()=>fixture(async(
   await assert.rejects(s.readCurrent('../other'),/invalid run ID/);
  });
 }));
+
+test('verified recovery preserves affirmative evidence without inventing exit status',()=>fixture(async(s)=>{
+ await s.locked(async root=>{
+  const j=s.journal(root,'daemon-a');await j.begin(base);await j.finish(runId,'uncertain');
+  await j.finish(runId,'cleaned',undefined,{source:'recovery',containerId:'a'.repeat(64)});
+  const first=await s.read(root,runId);assert.equal(first.state,'cleaned');assert.equal(first.exitCode,undefined);
+  assert.equal(first.cleanupEvidence?.previousState,'uncertain');assert.equal(first.cleanupEvidence?.source,'recovery');
+  assert.ok(Date.parse(first.cleanupEvidence!.observedAt));
+  await j.finish(runId,'cleaned');assert.deepEqual((await s.read(root,runId)).cleanupEvidence,first.cleanupEvidence);
+  await assert.rejects(j.finish(runId,'uncertain'),/cannot regress/);
+ });
+}));
+test('invalid removal evidence is rejected and prior pending record stays intact',()=>fixture(async(s)=>{
+ await s.locked(async root=>{
+  const j=s.journal(root,'daemon-a');await j.begin(base);
+  await assert.rejects(j.finish(runId,'cleaned',undefined,{source:'recovery',containerId:'bad'}),/invalid cleanup evidence/);
+  await assert.rejects(j.finish(runId,'uncertain',undefined,{source:'recovery',containerId:'a'.repeat(64)}),/invalid cleanup evidence/);
+  assert.equal((await s.read(root,runId)).state,'pending');
+ });
+}));
