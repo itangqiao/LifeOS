@@ -20,6 +20,13 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
 
  await page.goto('http://127.0.0.1:3000/plugins');
+ await page.getByRole('button',{name:'卸载事务',exact:true}).click();
+ const removal=page.getByRole('region',{name:'卸载事务状态'});
+ await removal.getByText('当前无待处理事务',{exact:true}).waitFor();
+ const statusResponse=await fetch('http://127.0.0.1:3000/api/plugin-removal-status');
+ assert.equal(statusResponse.status,200);assert.equal((await statusResponse.json()).state,'idle');
+ assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
+ assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{method:'POST'})).status,405);
  await page.getByRole('button',{name:'运行记录',exact:true}).click();
  const runs=page.getByRole('region',{name:'实验运行记录'});
  await runs.getByText('ci.completed',{exact:true}).waitFor();

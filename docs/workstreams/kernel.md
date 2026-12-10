@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-06a / D-07a：Web 卸载状态与 PostgreSQL 资源命名空间
+- 基线 #35 head c4bc3a0，Foundation CI 48606722480 core/application/OCI 全成功，独立 live probe 失败；main d039911（#21 已合并）。沿用独立 Draft，集成窗口负责合并。
+- GET /api/plugin-removal-status 复用现有本机只读策略及 CLI 状态观测；输出检查点/锁/步骤/目标，显式省略 planHash、原始日志、根路径及内部错误。Cache-Control no-store；无 POST。插件中心新增「卸载事务」Tab，5 秒刷新、故障/过期快照反馈、真实 checkpoint 进度及本机恢复指引；浏览器 smoke 增加 idle、跨站拒绝和无 POST 验证。
+- database-namespace.ts 复用 SDK resourceIdentity 与完整图校验，要求 database/business + data.own 声明；生成稳定 SHA256 命名的 PostgreSQL schema/NOLOGIN 受限角色、归属 marker、当前 revision/manifest 摘要。事务式 CREATE-only SQL；管理员拥有 schema，插件角色仅 USAGE 及由管理员创建表/序列的限定默认权限。已有角色/命名空间冲突拒绝，禁止自动认领、DROP 或 purge。
+- 新增独立 Kernel PostgreSQL isolation workflow：官方 PostgreSQL 17 隔离容器，无网络/端口，真实 psql 验证同 key 跨 owner 不共享、双向拒绝、NOLOGIN/无管理权限、禁止 CREATE/SET ROLE/DROP、重复创建拒绝且原数据保留。两项纯函数测试覆盖稳定命名及声明拒绝。专项 CI 尚待实际完成。
+- 数据库阶段仅内部 provisioning plan 与真实专项 fixture。遵循架构 PostgreSQL + Drizzle，生产 hardened database baseline、管理员身份、broker 授权、现存对象归属复核与兼容迁移仍待实现；未接入实际安装/卸载，旧静态/managed profile 继续拒绝 database。未增加第三方依赖、生产 DB 连接、SDK/HTTP 写接口、共享 lockfile 或数据迁移。单独文档记录，最新完整 CI 待核实。
+
 ## D-05d：真实进程故障注入与本机联合卸载 CLI
 - 基线 #35 head 3906ad2，Foundation CI 48605750456 core/OCI/application 全通过；独立 live probe 失败。main 2343845；检查其他 #21/#45/#46/#48/#49/#50/#51，当前无本轮路径交集。保留独立 Draft 与集成窗口合并职责。
 - 新增 scripts/plugin-catalog-removal.ts 本机 CLI（直接 node 调用，暂不改共享 package.json），status/preview/start/resume；start 需完整图 token、--keep-data 和 --confirm-target 精确 ID；resume 需日志 planHash 与 --confirm-local-resume。只保留业务数据；HTTP 无写入口。调用同一 coordinator/生产四根配置。
