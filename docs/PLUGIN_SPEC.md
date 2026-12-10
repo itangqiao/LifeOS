@@ -67,3 +67,5 @@ SDK v1 保持兼容。独立操作者审批记录拟绑定插件 ID、版本、O
 首版 managed.* profile 只接受独立 tool，无 parent/dependencies/UI/Kernel capability/持久资源，批准 digest 后登记本机镜像。安装与启用分离，状态版本 token 防止陈旧修改，执行核对原批准 ID。新静态包禁止 managed.* 前缀，旧安装保持可读；当前为独立注册表，不宣称统一父子模块或 OCI 包物理卸载。
 
 运行收据 schema 1 新增可选 cleanupEvidence，保留原状态、清理来源、容器 ID、观察时间；仅有归属匹配、实际移除和复查证据才允许恢复终结 pending/uncertain。旧记录兼容，缺失观测继续阻断 managed 生命周期，退出码未知留空。
+
+统一目录复用 Manifest v1 精确依赖与父子拓扑验证。停用预览为后代及传递依赖结构影响；卸载范围为目标/后代逆拓扑顺序，范围外直接依赖为阻塞。managed 暂只接受独立工具；当前不开放跨注册表依赖写入或联合卸载。
