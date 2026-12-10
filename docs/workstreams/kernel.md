@@ -1,5 +1,26 @@
 # 窗口 D · 插件引擎交接
 
+## D-07f / D-08b：P0 事务结果保护与真实 PostgreSQL CAS
+- 基线 #56 6ce3fa0，Foundation 48610560606 四 job、PostgreSQL 48610560608、Family 48610560593 全成功；main a9e9d84。集成 I-19/评论 7595682417 提出 close 异常覆盖结果，按 P0 优先修复，持久 grant 顺延。后续每轮 TodoList 按 P0 安全/交付阻塞、P1 主要功能、P2 可延期增强，明确是否值得继续。
+- database-transaction.ts：区分已确认提交、原始失败与 DatabaseCommitUncertainError；rollback/close/诊断 sink 异常不覆盖原结果，清理事件只含 stage/outcome，不记录原始驱动错误；连接关闭失败需运维检查，不自动重试。新增确定性三结果回归；真实 PG fixture 注入已提交后的 close failure、丢失 COMMIT 确认并重新读取证据。
+- database-archive.ts 内部固定 lifeos_archive_v1 单档案 bytea（1..128KiB），仅管理员访问；CREATE-only 显式初始化、严格 owner/marker/ACL/基本列类型/无触发器与 RLS；使用已规划的专属 namespace、受信连接、资源锁、Broker read/CAS grant，原子版本匹配与更新，提交未知返回 outcome-unknown。版本绑定安装 instance + 新 UUID；重装保留字节，旧实例/令牌不能写。模块 canonical 内容校验留给可信业务适配器；与 C #60 的 family_archive_v1 提案暂时并存，后续协调固定宿主端口，禁止直接认领或迁移旧表。
+- 真实 PG 专项扩展跨连接竞争（一次更新，其他 conflict/busy）、授权/停用拒绝、旧 instance/版本、保留字节、插件角色直接访问拒绝、重复初始化拒绝、真实提交后的模拟传输/清理异常。authority 是隔离 fixture 的受信注入；未证明持久 grant 或真实撤销/停用与提交的跨进程竞态，不接生产数据、HTTP、Drizzle 或动态 profile。最新 CI 待核实。
+- P0：#56 最新 CI/集成审查，权威持久授权及生命周期排他、真实撤销/CAS 竞态。P1：真实驱动与家谱适配、动态入口、升级回滚、任务调度。P2：管理界面增强、分页/历史优化。独立文档与分支，集成窗口统一合并；无 SDK、共享依赖或其他窗口文件修改。
+
+## D-07e / D-08a：本机数据库配置与迁移授权、Kernel Broker 资源准入契约
+- 基线 #56 4cac175，Foundation 48609632097 四 job 和 PostgreSQL 48609631759 全成功，main 196c22a。#35 已合并。保持 D 独立 Draft，集成窗口负责合并；未访问真实用户 DB。
+- database-config.ts：第一阶段仅可信操作者私有配置文件、Unix socket/peer authentication 配置；严格字段、DB OID/cluster identity、绝对规范目录，拒绝额外驱动参数/密码/URL、非私有/非本人/链接文件；绑定只读 endpoint 给受信 connector。此为配置与注入契约，无生产 driver/pool 或真实部署。
+- database-migration-approval.ts：Node Ed25519 验签，宿主固定公钥与当前有效批准；签名绑定资源 identity、安装 revision、Manifest hash、DB/admin/OID/cluster、迁移摘要及 mode、approvalId/expiry；仅确认停用且已停止的目标。内核 withCurrent 必须保持权威生命周期及审批排他直到数据库事务结束，接口尚无生产 authority 实现；现有低层迁移函数仍为内部 trusted-only。拒绝错误签名、撤销、过期、变更模式/内容/实例。真实 PostgreSQL fixture 增加正确签名保留重装与拒绝变更/撤销。
+- kernel-resource-access.ts：内部 Broker 准入契约，宿主认证主体 + 安装 instance + 当前 revision/manifest + data.own + 独占 database/business resource + read/CAS grant；结合完整父子图资格、实际 runtimeReady、drain、过期/撤销，默认拒绝。withCurrent 明确要求读取/CAS 事务与授权、停用、卸载协调，固定宿主处理器，禁止插件传 SQL/路径/回调。参考 C #46 提案的原子 CAS、资源版本及未知结果语义；本轮只实现授权策略和事务端口，未实现真实持久 grant、CAS 存储、认证或公开路由；旧 runtime profile 不放宽。
+- 新增 3 项确定性测试与真实 PostgreSQL 签名迁移补充；CI 待核实。无公共 SDK、共享依赖/lockfile 或业务模块变更。后续优先权威持久 grant、原子 CAS、可信连接驱动及真实撤销/停用竞态，协调 C 的单档案适配；正式 Drizzle 迁移/动态来源仍待接入。
+
+## D-07c/d：受信 PostgreSQL 事务连接与保留迁移原型
+- 基线 #35 04d786e；Foundation 48608706365 四 job 均成功（含 live probe），PostgreSQL 48608711735 成功。main f6c61fe。本轮提交期间集成窗口已合并 #35，main 196c22a；六个目标文件经逐项核对无冲突，独立分支 feat/kernel-database-migrations 从新主线提交增量。
+- database-transaction.ts 定义可信 kernel 注入的单连接 session 工厂；BEGIN 后限制 search_path/超时，核对 DB name/OID、system_identifier 与 session/current admin，使用资源身份导出的 signed bigint pg_try_advisory_xact_lock；争用 fail-fast、失败 rollback、连接关闭，COMMIT 异常须重新核查结果。仅合作写者；pg_control_system 权限与数据库基线需管理员准备。
+- database-migrations.ts 内部受限 additive 原型（create-table/add-column、integer/text/boolean），连续版本、固定 SQL 摘要、事务内归属复核，独立管理员迁移账本拒绝插件访问；initialize 只允许空 schema，resume 必须验证账本与完整历史，拒绝降级、历史篡改及既有对象认领；失败 DDL 与账本原子 rollback。无 purge、任意 SQL、生产入口或真实插件生命周期接入，Drizzle 正式迁移仍待协调。
+- 专项 workflow 保留原无网络容器；另建隔离 Runner 上仅 loopback 随机端口 PostgreSQL fixture，临时安装固定 pg@8.16.3（不改应用依赖或 lockfile），验证真实 pinned session、资源竞争、错误 DB OID、保留重装式 resume、增量迁移、重复运行、历史不匹配、DDL rollback、账本权限漂移与原始数据保留。两项核心测试。最新 CI 待核实。
+- 下轮：真实生产配置、可信迁移来源与 Drizzle 适配设计、持久授权/生命周期绑定。此轮未读取或操作用户数据库，现有静态与 managed profile 仍拒绝 database；不把测试适配器作为正式连接池。
+
 ## D-05e / D-07b：事务物理根绑定与数据库归属复核
 - 基线 #35 8131af6；Foundation 48607930444 确定性三 job 成功，外部 probe 失败；PostgreSQL 48607928512 成功。main 46832a7。按集成 I-13 安全审查 7594918887 调整两任务优先级，先修复恢复根漂移，数据库迁移生命周期顺延。
 - 卸载日志 schema 2 包含四根绑定 SHA256（配置规范路径、真实路径、设备号、inode、角色顺序）；预览 token 同时绑定根身份；start/恢复及每步前后验证，恢复不得创建缺失 peer 根；拒绝重叠、别名、路径替换、遗留 schema 1 执行（仍可观察）；旧记录需人工核查。内部步骤拒绝无绑定日志。合作 owner-controlled 存储边界，不承诺对抗恶意宿主并发替换或跨设备备份迁移。
