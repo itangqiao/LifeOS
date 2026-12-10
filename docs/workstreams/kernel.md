@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-04b：混合关系 OCI 验收、目录投影与管理界面
+- 本轮基线 PR #35 head daabf07，CI 48596070936：core 唯一失败为测试 fixture 重复声明 parent/普通依赖，先触发 SDK 正常拒绝；修正 fixture 为合法普通依赖以实际命中 profile 拒绝。application、OCI、live probe 已通过。
+- 真实 OCI managed stop/crash 两场景均安装静态父级并启用；验证活动锁阻断父级停用、清理后父级停用保留子级期望、卸载父级明确阻塞，子级 finalize/revoke/uninstall 后再移除父级。保留原停用请求与真实运行清理验收。
+- 统一目录只读投影新增 eligibility、blockedBy、draining、runtimeLocked；审批核查 ID/规范 Manifest 摘要、版本、镜像与 profile，未决收据/停用请求阻断；锁占用/缺少观察时资格 unknown。全程快照、非运行授权，无新写入口。混合卸载 blocker 单列。
+- 统一目录 UI 显示期望开关、资格、父级、停用中与阻断原因；关系详情提示先独立卸载 managed 子节点。新增投影测试、扩展 Chromium 验收断言。现有字段保留，HTTP GET 增量字段，旧客户端可继续读取；无 SDK/数据库/依赖变化。
+- 检查其他在途 #21/#39/#40 文件列表，本轮内核、目录组件与测试无路径交集。最新 CI 待核实；仍仅支持静态父级→managed tool，实际执行须原有锁与审批复核；联合事务后续开发。
+
 ## D-04a：静态父级与 managed 离线子插件
 - 本轮开始 main bcd2694，PR #35 head 53aa63c 的 CI 48595556953：core、真实 OCI 成功，独立 live probe 失败（外部探测），application 尚在执行。提交前复核分支归属。
 - 仅开放 managed tool 叶节点的单向 static parent；managed 普通 dependencies、managed 父节点、静态依赖 managed 继续拒绝。安装在共同锁内验证完整候选图与支持范围；旧审批仍绑定精确 Manifest，旧包/独立工具不变。

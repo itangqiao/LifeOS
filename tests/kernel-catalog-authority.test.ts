@@ -66,6 +66,6 @@ test('only static-parent managed leaves are supported',()=>{
  const a={manifest:p,source:'static' as const,revision:'a',desiredEnabled:true},b={manifest:child,source:'managed' as const,revision:'b',desiredEnabled:false};
  assert.doesNotThrow(()=>assertSupportedCatalog([a,b]));
  assert.throws(()=>assertSupportedCatalog([{...a,manifest:{...p,dependencies:[{id:tool.id,version:tool.version}]}},{...b,manifest:tool}]),/cross-registry dependencies/);
- assert.throws(()=>assertSupportedCatalog([a,{...b,manifest:{...child,dependencies:[{id:p.id,version:p.version}]}}]),/managed profile/);
+ assert.throws(()=>assertSupportedCatalog([a,{...b,manifest:{...tool,dependencies:[{id:p.id,version:p.version}]}}]),/managed profile/);
  assert.throws(()=>assertSupportedCatalog([a,b,{...b,manifest:{...tool,id:'managed.second',parent:child.id}}]),/managed profile/);
 });

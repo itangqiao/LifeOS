@@ -128,11 +128,13 @@ export class ManagedTools{
  }
  async list(){return this.locked(root=>readManagedRecords(root));}
  async snapshot(){
-  let s;try{s=await lstat(this.location);}catch(e){if(missing(e))return {records:[] as ManagedTool[],locked:false};throw e;}
+  let s;try{s=await lstat(this.location);}catch(e){if(missing(e))return {records:[] as ManagedTool[],locked:false,drainingIds:[] as string[]};throw e;}
   if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe managed tool root');
   const root=await realpath(this.location),records=await readManagedRecords(root);
   let locked=false;try{const l=await lstat(join(root,'.lock'));if(!l.isDirectory()||l.isSymbolicLink())throw Error('unsafe managed lock');locked=true;}catch(e){if(!missing(e))throw e;}
-  return {records,locked};
+  const drainingIds:string[]=[];
+  for(const r of records)if(await hasDrainRequest(root,r))drainingIds.push(r.manifest.id);
+  return {records,locked,drainingIds};
  }
  async setEnabled(id:string,enabled:boolean,token:string){
   return this.mutate(async root=>{
