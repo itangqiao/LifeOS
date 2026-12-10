@@ -5,6 +5,7 @@ import { parseManifest,type PluginManifest } from '../../packages/plugin-sdk/src
 import { planOfflineRuntime,type RuntimeApproval } from './runtime-policy.ts';
 import { localApprovals,type ApprovalRecord,type RuntimeApprovals } from './runtime-approvals.ts';
 import { FilesystemSupervisor } from './filesystem.ts';
+import { withCatalogWriteLock } from './catalog-write-lock.ts';
 import { RunReceipts } from './run-receipts.ts';
 import { preflightManagedImage,runManagedOffline,type OfflineResult } from './oci-adapter.ts';
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
@@ -20,6 +21,8 @@ type Dependencies={
  run:(manifest:PluginManifest,approval:RuntimeApproval,approvalId:string)=>Promise<OfflineResult>;
  assertNoUnresolved:(id:string)=>Promise<void>;
  assertNoStaticCollision?:(id:string)=>Promise<void>;
+ // Explicit for isolated test/embedding stores; local factory always configures it.
+ coordinationRoot?:string;
 };
 function admitted(manifest:unknown,approval:unknown){
  const m=parseManifest(manifest),p=planOfflineRuntime(m,approval);key(m.id);
@@ -44,6 +47,10 @@ export class ManagedTools{
   try{await mkdir(lock,{mode:0o700});}catch(e){if(missing(e)|| (e as NodeJS.ErrnoException).code==='EEXIST')throw Error('managed tools locked; stop active run or inspect stale lock');throw e;}
   try{return await fn(root);}finally{await rm(lock,{recursive:true,force:true});}
  }
+ private mutate<T>(fn:(root:string)=>Promise<T>){
+  const root=this.deps.coordinationRoot;
+  return root===undefined?this.locked(fn):withCatalogWriteLock(root,()=>this.locked(fn));
+ }
  private async read(root:string,id:string){
   const p=join(root,key(id)+'.json');let s;try{s=await lstat(p);}catch(e){if(missing(e))return null;throw e;}
   if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>65536)throw Error('unsafe managed receipt');
@@ -59,7 +66,7 @@ export class ManagedTools{
  private match(r:ManagedTool,a:ApprovalRecord){if(r.approvalId!==a.approvalId)throw Error('managed installation approval changed; reinstall required');}
  async install(manifest:unknown,approval:unknown){
   const input=admitted(manifest,approval);
-  return this.locked(async root=>{
+  return this.mutate(async root=>{
    if(await this.read(root,input.manifest.id))throw Error('managed tool already installed');
    await this.deps.assertNoStaticCollision?.(input.manifest.id);
    return this.deps.approvals.withApproved(input.manifest,input.approval,async a=>{
@@ -90,7 +97,7 @@ export class ManagedTools{
   return {records,locked};
  }
  async setEnabled(id:string,enabled:boolean,token:string){
-  return this.locked(async root=>{
+  return this.mutate(async root=>{
    const r=await this.required(root,id);if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
    if(typeof enabled!=='boolean')throw Error('invalid managed state');
    const save=async()=>{
@@ -102,7 +109,7 @@ export class ManagedTools{
   });
  }
  async run(id:string){
-  return this.locked(async root=>{
+  return this.mutate(async root=>{
    const r=await this.required(root,id);if(!r.enabled)throw Error('managed tool disabled');
    await this.deps.assertNoUnresolved(id);
    // The real adapter rechecks the exact approval under its own lock and the daemon baseline.
@@ -110,7 +117,7 @@ export class ManagedTools{
   });
  }
  async uninstall(id:string,token:string){
-  return this.locked(async root=>{
+  return this.mutate(async root=>{
    const r=await this.required(root,id);if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
    if(r.enabled)throw Error('disable managed tool before uninstall');
    return this.deps.approvals.withRevokedOrMissing(id,async()=>{
@@ -121,13 +128,17 @@ export class ManagedTools{
   });
  }
 }
-export const localManagedTools=()=>new ManagedTools(process.env.LIFEOS_MANAGED_HOME??resolve('.lifeos/managed-tools'),{
+export const localManagedTools=()=>{
+ const staticRoot=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
+ return new ManagedTools(process.env.LIFEOS_MANAGED_HOME??resolve('.lifeos/managed-tools'),{
+ coordinationRoot:staticRoot,
  approvals:localApprovals(),preflight:preflightManagedImage,run:runManagedOffline,
- assertNoStaticCollision:async id=>{const plugins=await new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store')).list();if(plugins.some(p=>p.id===id))throw Error('existing static plugin ID conflicts with managed installation');},
+ assertNoStaticCollision:async id=>{const plugins=await new FilesystemSupervisor(staticRoot).list();if(plugins.some(p=>p.id===id))throw Error('existing static plugin ID conflicts with managed installation');},
  assertNoUnresolved:async id=>{
   const store=new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));
   await store.locked(async root=>{
    if((await store.list(root)).some(r=>r.pluginId===id&&r.state!=='cleaned'))throw Error('unresolved run receipt blocks managed lifecycle; inspect and recover first');
   });
  }
-});
+ });
+};

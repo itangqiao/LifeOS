@@ -4,6 +4,7 @@ import { join, dirname, resolve } from 'node:path';
 import { parseManifest, validateManifestSet, type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { decodePackage, safePayloadPath, LIMITS } from '../../packages/plugin-sdk/src/package.ts';
 import { recoverTransactions, transact } from './transactions.ts';
+import { withCatalogWriteLock } from './catalog-write-lock.ts';
 
 type Receipt={manifest:PluginManifest; installation:string; desiredEnabled:boolean; stateVersion:string};
 export type PluginStatus={manifest:PluginManifest; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
@@ -60,6 +61,9 @@ export class FilesystemSupervisor{
       return await fn(root);
     }finally{await rm(lock,{recursive:true,force:true});}
   }
+  private mutate<T>(fn:(root:string)=>Promise<T>){
+    return withCatalogWriteLock(this.location,()=>this.run(fn));
+  }
   private async receipts(root:string):Promise<Receipt[]>{
     const list:Receipt[]=[];
     for(const name of (await readdir(join(root,'installed'))).sort()){
@@ -77,7 +81,7 @@ export class FilesystemSupervisor{
   list(){return this.run(async root=>(await this.receipts(root)).map(r=>r.manifest));}
   status(){return this.run(async root=>snapshot(await this.receipts(root)));}
   setEnabled(id:string,enabled:boolean,token:string){
-    return this.run(async root=>{
+    return this.mutate(async root=>{
       const records=await this.receipts(root),current=snapshot(records);
       if(token!==current.token)throw Error('stale activation state; refresh plugin list');
       if(typeof enabled!=='boolean')throw Error('invalid activation state');
@@ -126,7 +130,7 @@ export class FilesystemSupervisor{
   async refreshStaticPage(bytes:Buffer,expected:{token:string;sha256:string}){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     if(m.kind!=='native'||m.resources.length||pkg.files.length!==1||pkg.files[0].path!==m.entrypoints.ui)throw Error('refresh requires one stateless static HTML entrypoint');
-    return this.run(async root=>{
+    return this.mutate(async root=>{
       const current=snapshot(await this.receipts(root));
       if(expected?.token!==current.token)throw Error('stale activation state; refresh plugin list');
       const s=current.statuses.find(s=>s.manifest.id===m.id);
@@ -148,7 +152,7 @@ export class FilesystemSupervisor{
   async install(bytes:Buffer){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     if(m.id.startsWith('managed.'))throw Error('unsupported runtime, capability or resource: managed namespace reserved');
-    return this.run(async root=>{
+    return this.mutate(async root=>{
       const records=await this.receipts(root);
       if(records.some(r=>r.manifest.id===m.id))throw Error('plugin already installed');
       validateManifestSet([...records.map(r=>r.manifest),m]);
@@ -198,7 +202,7 @@ export class FilesystemSupervisor{
   }
   plan(id:string){return this.run(root=>this.makePlan(root,id));}
   uninstall(id:string,decision:Decision){
-    return this.run(async root=>{
+    return this.mutate(async root=>{
       const plan=await this.makePlan(root,id);
       if(decision?.token!==plan.token)throw Error('stale uninstall plan; generate a new plan');
       if(plan.blockers.length)throw Error('dependent plugins block uninstall: '+plan.blockers.join(', '));
