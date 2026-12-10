@@ -7,7 +7,7 @@ import { summarizeChanges } from '../plugins/ai-intelligence/src/change-summary.
 import { buildIntelligencePackage } from '../plugins/ai-intelligence/src/report.ts';
 async function main(){
  const [output,...extra]=process.argv.slice(2);
- if(!output||!output.endsWith('.lifeos-plugin'))throw Error('Usage: pnpm ai:intelligence <output.lifeos-plugin> [--membership-history <dir>] [--product-history <dir>] [--review-ledger <dir>]');
+ if(!output||!output.endsWith('.lifeos-plugin'))throw Error('Usage: pnpm ai:intelligence <output.lifeos-plugin> [--membership-history <dir>] [--product-history <dir>] [--review-ledger <dir>] [--local-inbox <dir>]');
  const manifest=JSON.parse(await readFile(new URL('../plugins/ai-intelligence/manifest.json',import.meta.url),'utf8'));
  const options=historyOptions(extra),membership=await loadMembershipView(options.membership),history=await loadHistoryDashboard(options);
  const report=await collectFullIntelligence(),pkg=buildIntelligencePackage(report,manifest,membership,undefined,summarizeChanges(report,undefined,membership),history);
