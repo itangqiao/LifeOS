@@ -30,3 +30,14 @@ node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family
 首批 13 条词典记录，分泸州地方媒体及合江方言介绍两组。来源链接在报告和 src/dialect.ts 内，资料可信度为待家庭确认；不覆盖 localTitle。只在标准关系已解析且唯一明确路径命中时展示，跨地区同义称谓分别保留。父亲的“老汉儿”等背称单独标记，避免推荐为当面称呼。未加入需要推测排行或亲疏的词条。资料属于公开地方文化介绍，尚待更权威方志及家庭实际核实。
 
 独立 workflow `.github/workflows/family-graph.yml` 安装固定计算库、Graphviz、中文字体，运行模块测试、真实称谓及 PNG 校验、SDK 安装/启用/卸载。未修改 Foundation CI 或根依赖锁。真实浏览器验收另行开展。
+
+## 第三轮：本地双向查询与视角
+
+可选 birthYear（整数 1–9999）用于共享父母路径中的长幼比较；年份相同或缺失保留长幼候选，不根据数组位置猜测。配偶边不建立亲子身份，父母的配偶、配偶的子女等路径只保留明确关系链，标准称谓待确认。当前不区分同父异母等亲属类型、具体排行序号、收养或继亲。
+
+```sh
+node --experimental-strip-types plugins/family-graph/query.mjs plugins/family-graph/example.json ego father
+node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json .lifeos/exports/father-view.lifeos-plugin --focus father
+```
+
+查询输出双向路径与候选 JSON，可能包含私人信息，仅在私有本机使用。改变视角时清除派生视图中的原视角 localTitle，原始 JSON 不修改。生成新快照仍需通过现有插件管理安装；正式原地更新或动态切换 UI 待插件引擎支持。上一轮 8 项模块测试、真实关系库和 PNG 生成通过；独立 CI 的启用断言使用了错误的 ID 字段，本轮改为 manifest.id 并增加停用、重装及视角验证，最新 CI 待确认。

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { parseFamily, derive } from './src/model.ts';
+import { parseFamily, derive, queryPair, changeFocus } from './src/model.ts';
 import { decodePackage } from '../../packages/plugin-sdk/src/package.ts';
 const calculate=createRequire(import.meta.url)('relationship.js');
 const raw=JSON.parse(readFileSync(new URL('./example.json',import.meta.url),'utf8'));
@@ -13,6 +13,11 @@ for (const [id, expected] of [
   const relation=result.find(x=>x.person.id===id);
   assert.ok(relation?.titles.some(t=>expected.test(t)),id+' actual titles: '+JSON.stringify(relation?.titles));
 }
+const family=parseFamily(raw);
+const pair=queryPair(family,'ego','father',calculate);
+assert.ok(pair.forward.titles.some(t=>/爸|父/.test(t)));
+assert.ok(pair.reverse.titles.some(t=>/儿子|儿/.test(t)));
+assert.equal(changeFocus(family,'father').people.find(p=>p.id==='grandfather').localTitle,undefined);
 const pkg=decodePackage(readFileSync(process.argv[2]));
 assert.equal(pkg.manifest.id,'family.graph');
 const html=Buffer.from(pkg.files[0].content,'base64').toString('utf8');

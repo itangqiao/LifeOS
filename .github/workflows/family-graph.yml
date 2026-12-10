@@ -38,7 +38,19 @@ jobs:
           node --experimental-strip-types scripts/plugin-supervisor.ts status > "$temp/status.json"
           token=$(node -p "require('$temp/status.json').token")
           node --experimental-strip-types scripts/plugin-supervisor.ts enable family.graph "$token" > "$temp/status.json"
-          node -e "if(!require('$temp/status.json').statuses.find(s=>s.id==='family.graph'&&s.effective))process.exit(1)"
+          node -e "if(!require('$temp/status.json').statuses.find(s=>s.manifest.id==='family.graph'&&s.effective))process.exit(1)"
+          node --experimental-strip-types plugins/family-graph/query.mjs plugins/family-graph/example.json ego father > "$temp/pair.json"
+          node -e "const p=require('$temp/pair.json');if(!p.forward.titles.length||!p.reverse.titles.length)process.exit(1)"
+          node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json "$temp/recentered.lifeos-plugin" --focus father
+          node -e "const p=JSON.parse(require('fs').readFileSync('$temp/recentered.lifeos-plugin'));const h=Buffer.from(p.files[0].content,'base64').toString();if(!h.includes('以 示例父亲 为中心')||h.includes('外公（示例，待家族确认）'))process.exit(1)"
+          token=$(node -p "require('$temp/status.json').token")
+          node --experimental-strip-types scripts/plugin-supervisor.ts disable family.graph "$token" > "$temp/status.json"
+          node -e "if(require('$temp/status.json').statuses.find(s=>s.manifest.id==='family.graph').effective)process.exit(1)"
+          node --experimental-strip-types scripts/plugin-supervisor.ts plan family.graph > "$temp/plan.json"
+          token=$(node -p "require('$temp/plan.json').token")
+          node --experimental-strip-types scripts/plugin-supervisor.ts uninstall family.graph "$token" --keep-data
+          test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
+          node --experimental-strip-types scripts/plugin-supervisor.ts install "$temp/recentered.lifeos-plugin"
           node --experimental-strip-types scripts/plugin-supervisor.ts plan family.graph > "$temp/plan.json"
           token=$(node -p "require('$temp/plan.json').token")
           node --experimental-strip-types scripts/plugin-supervisor.ts uninstall family.graph "$token" --keep-data

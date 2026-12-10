@@ -1,17 +1,16 @@
 # 窗口 C · 亲属关系图谱
 
-2026-12-11，独立第二轮。基线 main 8e7df50（PR #20）；PR #23 Draft，分支 feat/family-graph-snapshot。上一 head 4be006f 的 push CI 48590764480：core、oci-experiment、intelligence-live-probe 成功，application 查询时运行中。当前提交及 CI 以 GitHub 为准。
+2026-12-11，独立第三轮。PR #23 Draft，feat/family-graph-snapshot，原基线 8e7df50；本轮开始时 main aad37dc，分支落后 4 个提交。保持独立分支，不合并 main；集成窗口协调同步及冲突。
 
-## 当前交付
-- 第一轮 family.graph SDK v1 静态包、私有 JSON、有界路径推导、Graphviz PNG、家族确认称谓；5 项测试。
-- 第二轮新增泸州/合江方言词典 13 条及区域来源、背称标记、独立词典表和候选列。仅匹配已解析的唯一明确路径，不覆盖家族确认；尚无权威方志/实地确认，不推广到全四川。
-- 增加 3 项纯函数测试及真实 relationship.js、Graphviz PNG、SDK 生命周期专用 CI workflow；依赖只在模块目录临时安装，未修改根锁文件、Foundation workflow、Kernel/SDK 及全局文档。
-- npm 页面核实 relationship.js 1.2.9 MIT；当前容器 npm DNS 仍报 EAI_AGAIN。真实集成测试、当前 head 全量 CI、浏览器及中文视觉验收待核实。Family Tree CN 页面仍无法访问；保留 1Panel 紧凑表格布局。
+## 证据
+- 上一 head a6170cc：Foundation push 48591496455、PR 48591516037 全部通过；独立 Family graph integration 48591496551 / 48591516013 失败。读取 job 149312337292 日志：8/8 模块测试、固定真实 relationship.js、Graphviz 中文字体及 PNG、SDK 包生成、实际安装均成功；启用后的断言误用 status.id，实际契约为 status.manifest.id。未完成后续卸载。本轮已修复断言，最新 CI 未验证。
+- 第二轮 13 条泸州/合江地方资料候选仍待权威方志和家庭确认；Family Tree CN 页面此前未访问成功。
+- 第三轮新增双向查询纯函数与本地 CLI、生成包 --focus 视角切换（清除原视角确认称谓，保留原始数据）、可选出生年份用于明确长幼；对父母配偶/配偶子女保守显示关系链。新增 4 项单元测试、扩充真实关系库及独立 CI 停用、卸载和重装流程。
+- 无公共接口、根依赖锁、Foundation CI、全局文档变更；不修改其他窗口。当前无图形化视角切换、编辑、精确排行和私有持久化。远端提交，未操作真实家庭数据。
 
 ## 下一轮 TodoList
-1. 核实 PR #23 最新 Foundation 和 Family graph integration 工作流；修复失败，浏览器验收安装图谱及中文可读性。
-2. 扩充地方资料及家族确认规则，完善排行、歧义、姻亲与双向查询。
-3. 增加视角切换和私有数据编辑；协调独立动态前端、数据归属、权限、备份与生命周期。
-4. 在隔离运行契约可用后增加交互式缩放、搜索、分支折叠、移动端验收。
-
-预计剩余 3–5 轮，取决于插件引擎窗口；不合并 main、不启用自动合并。全局文档由集成窗口维护。
+1. 检查当前 head Foundation 与专用 CI，修复实际失败；增加独立静态来源 Chromium 验收。
+2. 扩展关系推导与方言资料，完善排行序号、半血缘、继亲和收养显式模型。
+3. 与窗口 D 协调动态 UI、数据所有权、编辑与备份；在隔离契约可用后完成交互式图谱。
+4. 移动端、安全与生命周期验收，交集成窗口。
+预计剩余 3–5 轮（受动态插件契约影响）。不合并 main，不开启自动合并。

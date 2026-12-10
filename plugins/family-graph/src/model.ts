@@ -1,5 +1,5 @@
 export type Sex = 'male' | 'female' | 'unknown';
-export type Person = { id: string; name: string; sex: Sex; localTitle?: string };
+export type Person = { id: string; name: string; sex: Sex; birthYear?: number; localTitle?: string };
 export type Link = { from: string; to: string; kind: 'parent' | 'spouse' };
 export type Family = { focus: string; people: Person[]; links: Link[] };
 export type Calculator = (options: {text: string; sex: number; type: 'default'}) => string[];
@@ -25,7 +25,9 @@ export function parseFamily(value: unknown): Family {
     if (ids.has(key)) throw Error('duplicate person');
     ids.add(key);
     if (p.sex !== 'male' && p.sex !== 'female' && p.sex !== 'unknown') throw Error('invalid sex');
-    return {id:key, name:label(p.name,60), sex:p.sex, ...(p.localTitle === undefined ? {} : {localTitle:label(p.localTitle,60)})};
+    const year=p.birthYear;
+    if(year!==undefined&&(typeof year!=='number'||!Number.isInteger(year)||year<1||year>9999)) throw Error('invalid birth year');
+    return {id:key, ...(year===undefined?{}:{birthYear:year}), name:label(p.name,60), sex:p.sex, ...(p.localTitle === undefined ? {} : {localTitle:label(p.localTitle,60)})};
   });
   const focus = id(raw.focus);
   if (!ids.has(focus)) throw Error('unknown focus');
@@ -51,22 +53,22 @@ export function parseFamily(value: unknown): Family {
   for (const p of people) visit(p.id);
   return {focus,people,links};
 }
-type Step = {to:string; word:string; known:boolean};
+type Step = {to:string; word:string; known:boolean; edge:'up'|'down'|'spouse'};
 export type Relation = {person:Person; path:string[]; titles:string[]; status:'self'|'resolved'|'uncertain'|'disconnected'};
-export function derive(family: Family, calculate: Calculator): Relation[] {
+export function derive(family: Family, calculate: Calculator, target?:string): Relation[] {
   const persons = new Map(family.people.map(p=>[p.id,p]));
   const adjacency = new Map(family.people.map(p=>[p.id,[] as Step[]]));
-  const word = (target: string, male:string, female:string, unknown:string): Step => {
+  const word = (target: string, male:string, female:string, unknown:string, edge:Step['edge']): Step => {
     const sex = persons.get(target)!.sex;
-    return {to:target, word:sex==='male'?male:sex==='female'?female:unknown, known:sex!=='unknown'};
+    return {to:target, word:sex==='male'?male:sex==='female'?female:unknown, known:sex!=='unknown',edge};
   };
   for (const l of family.links) {
     if (l.kind==='parent') {
-      adjacency.get(l.from)!.push(word(l.to,'儿子','女儿','子女'));
-      adjacency.get(l.to)!.push(word(l.from,'爸爸','妈妈','父母'));
+      adjacency.get(l.from)!.push(word(l.to,'儿子','女儿','子女','down'));
+      adjacency.get(l.to)!.push(word(l.from,'爸爸','妈妈','父母','up'));
     } else {
-      adjacency.get(l.from)!.push(word(l.to,'老公','老婆','配偶'));
-      adjacency.get(l.to)!.push(word(l.from,'老公','老婆','配偶'));
+      adjacency.get(l.from)!.push(word(l.to,'老公','老婆','配偶','spouse'));
+      adjacency.get(l.to)!.push(word(l.from,'老公','老婆','配偶','spouse'));
     }
   }
   // Keep all equal-length paths up to a bounded count. Ambiguous routes remain visible.
@@ -89,7 +91,27 @@ export function derive(family: Family, calculate: Calculator): Relation[] {
     }
   }
   const focusSex=persons.get(family.focus)!.sex;
-  return family.people.map(person=>{
+  if(target!==undefined&&!persons.has(target)) throw Error('unknown target');
+  // A pair of explicit parent edges identifies shared parentage. Use recorded
+  // birth years only when distinct; same-year or missing data preserves ambiguity.
+  function calculationWords(path:Step[]):string[] {
+    const words:string[]=[];
+    let current=family.focus;
+    for(let i=0;i<path.length;i++) {
+      const step=path[i], next=path[i+1];
+      if(step.edge==='up'&&next?.edge==='down') {
+        const a=persons.get(current)!,b=persons.get(next.to)!;
+        if(a.birthYear!==undefined&&b.birthYear!==undefined&&a.birthYear!==b.birthYear&&b.sex!=='unknown') {
+          const older=b.birthYear<a.birthYear;
+          words.push(b.sex==='male'?(older?'哥哥':'弟弟'):(older?'姐姐':'妹妹'));
+          current=next.to;i++;continue;
+        }
+      }
+      words.push(step.word);current=step.to;
+    }
+    return words;
+  }
+  return family.people.filter(p=>target===undefined||p.id===target).map(person=>{
     if(person.id===family.focus) return {person,path:[],titles:['本人'],status:'self'};
     const candidates=paths.get(person.id);
     if(!candidates) return {person,path:[],titles:[],status:'disconnected'};
@@ -100,8 +122,12 @@ export function derive(family: Family, calculate: Calculator): Relation[] {
     let uncertain=overflow.has(person.id)||candidates.some(p=>p.some(s=>!s.known));
     for(const path of candidates) {
       if(path.some(s=>!s.known)) continue;
+      // The calculator's traditional assumptions may collapse a parent's
+      // spouse or spouse's child into a biological parent/child. The explicit
+      // graph does not establish that link; preserve the observed path only.
+      if(path.some((s,i)=>(s.edge==='up'&&path[i+1]?.edge==='spouse')||(s.edge==='spouse'&&path[i+1]?.edge==='down'))) {uncertain=true;continue;}
       for(const sex of focusSex==='unknown'?[0,1]:[focusSex==='male'?1:0]) {
-        const result=calculate({text:path.map(s=>s.word).join('的'),sex,type:'default'});
+        const result=calculate({text:calculationWords(path).join('的'),sex,type:'default'});
         if(!Array.isArray(result)||result.length>100||result.some(t=>typeof t!=='string'||t.length>100)) throw Error('invalid calculator result');
         const titles=result.filter(t=>t && t!=='自己' && t!=='本人');
         if(!titles.length) uncertain=true;
@@ -111,4 +137,17 @@ export function derive(family: Family, calculate: Calculator): Relation[] {
     if(focusSex==='unknown' && all.size!==1) uncertain=true;
     return {person,path:routeNames,titles:[...all],status:!uncertain&&all.size===1?'resolved':'uncertain'};
   });
+}
+
+/** Family-specific titles belong to the original focus. A different focus
+ * must never inherit those labels as if they were confirmed for that person. */
+export function changeFocus(family:Family, focus:string):Family {
+  if(!family.people.some(p=>p.id===focus)) throw Error('unknown focus');
+  if(focus===family.focus) return family;
+  return {...family,focus,people:family.people.map(({localTitle,...person})=>person)};
+}
+export function queryPair(family:Family, from:string, to:string, calculate:Calculator) {
+  const forward=derive(changeFocus(family,from),calculate,to)[0];
+  const reverse=derive(changeFocus(family,to),calculate,from)[0];
+  return {from,to,forward,reverse};
 }
