@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from
 import { join, dirname, resolve } from 'node:path';
 import { parseManifest, validateManifestSet, type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { decodePackage } from '../../packages/plugin-sdk/src/package.ts';
+import { recoverTransactions, transact } from './transactions.ts';
 
 type Receipt={manifest:PluginManifest; installation:string};
 export type UninstallPlan={id:string; affected:string[]; blockers:string[]; businessData:string[]; token:string};
@@ -26,7 +27,8 @@ function business(m:PluginManifest){return m.resources.filter(r=>r.retention==='
 function signature(m:PluginManifest){return JSON.stringify({id:m.id,version:m.version,resources:business(m).map(r=>r.kind+':'+r.key).sort()});}
 
 /** Local owner-controlled store. Cooperating CLI operations use an exclusive filesystem lock.
- * A crash leaves the lock/transaction for operator recovery; do not bypass it.
+ * A crash can leave a lock; after an operator verifies no process owns it,
+ * journal recovery runs automatically under the next acquired lock.
  * No plugin code is executed or exposed over HTTP in this phase.
  */
 export class FilesystemSupervisor{
@@ -42,7 +44,7 @@ export class FilesystemSupervisor{
       for(const name of ['installed','business','transactions']){
         const p=join(root,name);await mkdir(p,{recursive:true,mode:0o700});await directory(p);
       }
-      if((await readdir(join(root,'transactions'))).length)throw Error('unfinished transaction; manual recovery required');
+      await recoverTransactions(root);
       return await fn(root);
     }finally{await rm(lock,{recursive:true,force:true});}
   }
@@ -59,22 +61,24 @@ export class FilesystemSupervisor{
     validateManifestSet(list.map(x=>x.manifest));return list;
   }
   list(){return this.run(async root=>(await this.receipts(root)).map(r=>r.manifest));}
-  install(bytes:Buffer){
+  async install(bytes:Buffer){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     return this.run(async root=>{
       const records=await this.receipts(root);
       if(records.some(r=>r.manifest.id===m.id))throw Error('plugin already installed');
       validateManifestSet([...records.map(r=>r.manifest),m]);
-      const id=key(m.id),dest=join(root,'installed',id),data=join(root,'business',id);
+      const id=key(m.id),data=join(root,'business',id);
       const hasData=await exists(data);
       if(hasData){
         await directory(data);
         if((await json(join(data,'owner.json')) as {signature?:string}).signature!==signature(m))throw Error('retained data requires compatible manifest/version');
       }
-      const tx=join(root,'transactions',randomUUID()),staged=join(tx,'program'),stagedData=join(tx,'data');
-      await mkdir(tx,{mode:0o700});
-      let movedData=false,movedProgram=false,committed=false;
-      try{
+      const createData=!hasData&&business(m).length>0;
+      const entries:{area:'installed'|'business';key:string}[]=[
+        ...(createData?[{area:'business' as const,key:id}]:[]),{area:'installed',key:id}
+      ];
+      await transact(root,'install',entries,async stage=>{
+        const staged=join(stage,'installed-'+id),stagedData=join(stage,'business-'+id);
         await mkdir(staged,{mode:0o700});
         for(const f of pkg.files){
           const target=join(staged,'payload',...f.path.split('/'));
@@ -83,20 +87,12 @@ export class FilesystemSupervisor{
         }
         for(const r of m.resources.filter(r=>r.retention==='runtime'))await mkdir(join(staged,'runtime',r.kind,r.key),{recursive:true,mode:0o700});
         await writeJson(join(staged,'receipt.json'),{manifest:m,installation:randomUUID()});
-        if(!hasData&&business(m).length){
+        if(createData){
           await mkdir(stagedData,{mode:0o700});
           await writeJson(join(stagedData,'owner.json'),{signature:signature(m)});
           for(const r of business(m))await mkdir(join(stagedData,r.key),{mode:0o700});
-          await rename(stagedData,data);movedData=true;
         }
-        await rename(staged,dest);movedProgram=true;committed=true;
-      }catch(e){
-        // Undo only newly created resources, never previously retained business data.
-        if(movedProgram)await rename(dest,staged);
-        if(movedData)await rename(data,stagedData);
-        await rm(tx,{recursive:true,force:true});throw e;
-      }
-      if(committed)await rm(tx,{recursive:true,force:true});
+      });
       return {id:m.id,installed:true,execution:false,restoredData:hasData};
     });
   }
@@ -123,18 +119,10 @@ export class FilesystemSupervisor{
       if(plan.blockers.length)throw Error('dependent plugins block uninstall: '+plan.blockers.join(', '));
       if(!['keep','purge'].includes(decision.data))throw Error('explicit data decision required');
       if(decision.data==='purge'&&decision.confirmPurge!==id)throw Error('second confirmation required: confirm exact plugin ID');
-      const tx=join(root,'transactions',randomUUID());await mkdir(tx,{mode:0o700});
-      const moved:{from:string;to:string}[]=[];
-      async function move(from:string,to:string){await rename(from,to);moved.push({from,to});}
-      try{
-        for(const target of plan.affected)await move(join(root,'installed',key(target)),join(tx,'program-'+key(target)));
-        if(decision.data==='purge')for(const target of plan.businessData)await move(join(root,'business',key(target)),join(tx,'data-'+key(target)));
-      }catch(e){
-        for(const entry of moved.reverse())await rename(entry.to,entry.from);
-        await rm(tx,{recursive:true,force:true});throw e;
-      }
-      // Cleanup failure leaves a transaction and blocks new operations; never report success.
-      await rm(tx,{recursive:true,force:true});
+      await transact(root,'uninstall',[
+        ...plan.affected.map(target=>({area:'installed' as const,key:key(target)})),
+        ...(decision.data==='purge'?plan.businessData.map(target=>({area:'business' as const,key:key(target)})):[])
+      ]);
       return {removed:plan.affected,retained:decision.data==='keep'?plan.businessData:[],purged:decision.data==='purge'?plan.businessData:[]};
     });
   }

@@ -40,3 +40,5 @@ pnpm plugin:inspect demo.notes.lifeos-plugin
 ## Supervisor 文件生命周期（开发分支）
 
 `pnpm plugin:install <package>`、`pnpm plugin:list`、`pnpm plugin:plan <id>`；从 plan 复制 token 后执行 `pnpm plugin:uninstall <id> <token> --keep-data`。删除业务文件须改为 `--purge-data --confirm-purge=<id>`，确认范围包括受影响的子插件。未明确选择即拒绝；界面未来默认保留。安装只支持无能力请求、无服务入口的静态 native 或 composite，以及 file/cache/config 资源；数据库和执行类资源拒绝。实际落盘、依赖阻断、计划防过期、物理清理和同版本兼容数据恢复由文件 Supervisor 管理。尚不启用/执行插件、不提供 Web 接口或自动升级。见 docs/SUPERVISOR.md。
+
+文件 Supervisor 增加持久化事务日志：仅在完整暂存与预检后发布事务，提交前回滚、提交后清理。进程遗留锁需确认无活跃持有者后人工解除；断电一致性、运行隔离及数据库事务仍待实现。
