@@ -21,7 +21,7 @@
 ## B-15 两项任务
 - B-15A：独立预研页面增加 /history 与 /history/detail，固定四种模拟运行（运行中、完成、失败、取消），状态筛选、阶段详情、可展开事件记录；仅 GET，严格查询参数、未知 ID 404。无真实历史文件读取、无真实运行状态，明确样例。
 - B-15B：纯 lifecycle 预检复用严格 fixture 收据模型，区分取消候选、停用/卸载候选和实际授权，所有 executionAllowed=false，terminalConfirmed=false；页面操作均禁用。新增 2 项测试、扩展既有 Chromium 脚本；本轮 CI 待核实。
-- B-14 333da31 的 Foundation 48607170764 core/typecheck/build/OCI 成功，application 浏览器与专项 48607170623 原型步骤本轮检查时仍执行。
+- B-14 333da31 Foundation 48607170764 四项全部通过；专项 48607170623 静态生命周期成功，原型 POST 后等待 60 次预算超时。推测 no-referrer 使表单 Origin 变为 null；改 same-origin 保留精确 Origin 校验，浏览器断言 POST HTTP 200，新增真实 loopback HTTP 负例测试，修复效果待新 CI。
 - #48 base 已改 main，未合并 main、未强推或改变旧 PR；D #35 仍为受控卸载范围，动态联网授权待确认。
 
 ## 待 Kernel / 集成窗口确认（建议，非已存在接口）

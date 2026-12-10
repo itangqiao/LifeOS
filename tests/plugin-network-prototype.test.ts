@@ -13,3 +13,15 @@ test('prototype escapes configuration and keeps actual execution disabled',()=>{
  assert.match(page,/&lt;script&gt;bad/);assert.doesNotMatch(page,/<script>/);
  assert.match(page,/<button disabled>执行诊断<\/button>/);assert.match(page,/配置存在错误/);
 });
+
+import { startPrototype } from '../plugins/network-diagnostics/prototype/server.ts';
+test('local prototype accepts exact same origin, rejects foreign and opaque origins and exposes no mutation route',async()=>{
+ const server=await startPrototype();
+ try{
+  const get=await fetch(server.origin);assert.equal(get.headers.get('referrer-policy'),'same-origin');
+  const post=(origin:string)=>fetch(server.origin,{method:'POST',headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:fields+'&httpEnabled=on'});
+  const good=await post(server.origin);assert.equal(good.status,200);assert.match(await good.text(),/27 次/);
+  assert.equal((await post('null')).status,403);assert.equal((await post('https://example.invalid')).status,403);
+  assert.equal((await fetch(server.origin+'/history',{method:'POST'})).status,405);
+ }finally{await server.close();}
+});

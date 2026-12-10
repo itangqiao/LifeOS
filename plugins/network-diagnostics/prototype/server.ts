@@ -8,7 +8,7 @@ export async function startPrototype(){
  const server=createServer({requestTimeout:5000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','text/html; charset=utf-8');
   res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
-  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');
   const respond=(status:number,body:string)=>{res.statusCode=status;res.end(body);};
   if(req.headers.host!==new URL(origin).host||!req.url||!req.url.startsWith('/')||req.url.startsWith('//'))return respond(404,'Not found');
   const url=new URL(req.url,origin);

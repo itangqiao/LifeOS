@@ -10,6 +10,10 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
  const unexpected=[];
  await page.route('**/*',route=>{if(new URL(route.request().url()).origin===server.origin)return route.continue();unexpected.push(route.request().url());return route.abort();});
+ const submit=async()=>{
+  const [response]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&r.url()===server.origin+'/'),page.getByRole('button',{name:'更新预检'}).click()]);
+  assert.equal(response.status(),200,'same-origin preview form must return HTTP 200');
+ };
  await page.goto(server.origin);
  await page.getByRole('heading',{name:'网络诊断工作台',exact:true}).waitFor();
  await page.getByText('18 次',{exact:true}).waitFor();
@@ -19,7 +23,7 @@ try{
  await page.getByLabel('每条路径采样次数').selectOption('5');
  await page.getByLabel('定时监测',{exact:true}).check();
  await page.getByLabel('间隔（分钟）').fill('15');
- await page.getByRole('button',{name:'更新预检'}).click();
+ await submit();
  await page.getByText('60 次',{exact:true}).waitFor();await page.getByText('96 次',{exact:true}).waitFor();
  await page.getByLabel('HTTP 端口').fill('65536');
  await page.getByRole('button',{name:'更新预检'}).click();
