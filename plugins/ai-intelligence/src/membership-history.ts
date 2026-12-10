@@ -10,8 +10,8 @@ type Good=Extract<MembershipRecord,{status:'ok'}>;
 type Baseline={checkedAt:string;record:Good};
 export type MembershipHistoryView={checkedAt:string;attempts:number;sources:{current:MembershipRecord;baseline?:Baseline;change:MembershipChange}[]};
 
-async function rootOf(location:string){
- await mkdir(resolve(location),{recursive:true,mode:0o700});
+async function rootOf(location:string,create=true){
+ if(create)await mkdir(resolve(location),{recursive:true,mode:0o700});
  const st=await lstat(resolve(location));if(!st.isDirectory()||st.isSymbolicLink())throw Error('unsafe membership archive directory');
  return realpath(resolve(location));
 }
@@ -42,7 +42,7 @@ export async function appendMembershipAttempt(location:string,snapshot:Membershi
  }finally{await rm(temp,{force:true});}
  return target;
 }
-export async function readMembershipHistory(location:string){return records(await rootOf(location));}
+export async function readMembershipHistory(location:string){return records(await rootOf(location,false));}
 /** Every source gets its own last successful observation strictly before the latest attempt. */
 export function membershipHistoryView(history:readonly MembershipSnapshot[]):MembershipHistoryView{
  if(!history.length)throw Error('membership archive is empty');
