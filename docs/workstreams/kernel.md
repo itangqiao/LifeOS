@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-05c：内部联合卸载执行器与物理归属
+- 基线 #35 head 68bdad7，CI 48604995366 core/OCI/application 全成功，独立 live probe 失败；另行 family workflow 48604996137 本轮开始在执行。继续原 Draft，提交前核实。
+- 新增 CatalogRemovalCoordinator，内部 preview/start/resume：完整图 token、目标显式确认、全部目标 disabled、保留业务数据。发布 journal 前检查全部静态业务归属与 managed 撤销审批/未决收据；执行时逐步复核全部剩余目标、使用原 registry 适配器删除单个叶节点、观察实际结果后 CAS 写 checkpoint；异常保留 journal 以阻断正常写入。无公开 CLI/HTTP 入口，未开放 purge。
+- outer lock 回调引入仅活动期有效且绑定真实根目录的 RemovalScope，注册表内部 step adapter 重新读取 matching journal/完整图并确认精确 next/source/revision；静态复用原事务的 installed-only rename，managed 保留审批、镜像及收据。禁止任意路径或跳过步骤；遗留外层锁仍需人工确认进程退出后解除。journal store 拒绝额外遗留工件，保留原 fail-closed。
+- 静态物理资源校验复用原 owner signature，要求已声明业务目录及子目录存在且真实目录；不遍历或删除业务内容，保留数据允许原版本重装。所有资源保持 keep；数据库及共享引用清理未开放。
+- 新增 2 项真实配对 registry 集成测试：旧 token、确认、活动审批、历史收据、篡改 owner/缺目录、实际联合卸载与保留重装；真实 child 删除后未 checkpoint 的恢复、过期 scope 与写门。模拟中断位置而非 SIGKILL，下一轮补真实进程故障注入与受控 CLI。最新 CI 待核实；无公共接口、依赖或数据库变更。
+
 ## D-05b：两项并行任务 — CI 修复与事务写门
 - 基线 feat/kernel-removal-journal 42b72ab，push CI 48600914091 core/真实 OCI 成功；typecheck/build 通过，application 在 Chromium columnheader 可见性断言超时；live probe 失败。调整表头为 DOM 附着检查、期望状态为独立 span，并继续验证真实动态工具资格；保留其余浏览器流程。#35 尚在旧 head a7b802c，尝试安全整合，禁止 force push。
 - 共同 catalog 外层锁新增 canonical .catalog-removal 目录门。普通 static/managed 安装、启停、执行、刷新、卸载及 plan 在持锁后先检查目录，任何日志（含完成待清理）、遗留锁、异常文件均 fail-closed，释放自身 outer lock；空目录允许正常操作。检查不创建、不修改、不自动清理事务状态。符号路径拒绝。

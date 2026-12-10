@@ -5,7 +5,8 @@ import { type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { type RuntimeApproval } from './runtime-policy.ts';
 import { localApprovals,type ApprovalRecord,type RuntimeApprovals } from './runtime-approvals.ts';
 import { FilesystemSupervisor } from './filesystem.ts';
-import { withCatalogWriteLock } from './catalog-write-lock.ts';
+import { withCatalogWriteLock,requireRemovalScope,type RemovalScope } from './catalog-write-lock.ts';
+import { assertJournalRemovalStep } from './catalog-removal-executor-policy.ts';
 import { admitManagedTool,validateManagedReceipt,managedReceiptKey,readManagedRecords,managedCatalogRecords,type ManagedTool } from './managed-registry.ts';
 import { assertSupportedCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
 import { planCatalogActivation } from './catalog-activation.ts';
@@ -174,6 +175,33 @@ export class ManagedTools{
    await assertNoDrainRequest(root,r);
    // Real execution reacquires approval and receipts, verifies daemon baseline.
    return this.deps.run(r.manifest,r.approval,r.approvalId);
+  });
+ }
+ /** Preflight every managed target before publishing a joint journal. Actual
+  * deletion repeats these checks under the same approval/receipt policy. */
+ async preflightJournalRemoval(scope:RemovalScope,ids:readonly string[]){
+  if(!this.deps.coordinationRoot)throw Error('paired managed registry required');
+  await requireRemovalScope(this.deps.coordinationRoot,scope);
+  return this.locked(async root=>{
+   for(const id of ids){
+    const r=await this.required(root,id);
+    if(r.enabled)throw Error('disabled managed target required: '+id);
+    await this.deps.approvals.withRevokedOrMissing(id,()=>this.deps.assertNoUnresolved(id));
+   }
+  });
+ }
+ async removeJournalStep(scope:RemovalScope,planHash:string,id:string):Promise<{id:string;sharedImageRetained:boolean;auditRetained:boolean}>{
+  if(!this.deps.coordinationRoot)throw Error('paired managed registry required');
+  const store=await requireRemovalScope(this.deps.coordinationRoot,scope);
+  return this.locked(async root=>{
+   const r=await this.required(root,id);
+   assertJournalRemovalStep(await store.current(),planHash,await this.catalog(root),id,'managed');
+   if(r.enabled)throw Error('disable managed tool before uninstall');
+   return this.deps.approvals.withRevokedOrMissing(id,async()=>{
+    await this.deps.assertNoUnresolved(id);
+    await rm(join(root,managedReceiptKey(id)+'.json'));
+    return {id,sharedImageRetained:true,auditRetained:true};
+   });
   });
  }
  async uninstall(id:string,token:string){

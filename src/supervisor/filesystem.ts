@@ -4,7 +4,8 @@ import { join, dirname, resolve } from 'node:path';
 import { parseManifest, validateManifestSet, type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { decodePackage, safePayloadPath, LIMITS } from '../../packages/plugin-sdk/src/package.ts';
 import { recoverTransactions, transact } from './transactions.ts';
-import { withCatalogWriteLock } from './catalog-write-lock.ts';
+import { withCatalogWriteLock,requireRemovalScope,type RemovalScope } from './catalog-write-lock.ts';
+import { assertJournalRemovalStep } from './catalog-removal-executor-policy.ts';
 import { assertSupportedCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
 import { readManagedCatalogPeer } from './managed-registry.ts';
 import { planCatalogActivation } from './catalog-activation.ts';
@@ -223,6 +224,45 @@ export class FilesystemSupervisor{
         }
       });
       return {id:m.id,installed:true,execution:false,restoredData:hasData};
+    });
+  }
+  /** Physical business ownership check. Retained data is never traversed or
+   * deleted by the joint keep-data transaction. Missing declared directories
+   * or mismatched ownership require repair before removal. */
+  private async checkRetainedBusiness(root:string,m:PluginManifest){
+    const p=join(root,'business',key(m.id)),declared=business(m);
+    const present=await exists(p);
+    if(!present&&declared.length)throw Error('declared business data directory missing: '+m.id);
+    if(!present)return;
+    await directory(p);
+    if((await json(join(p,'owner.json')) as {signature?:string}).signature!==signature(m))throw Error('business data ownership mismatch: '+m.id);
+    for(const r of declared)await directory(join(p,r.key));
+  }
+  async preflightJournalRemoval(scope:RemovalScope,ids:readonly string[]){
+    await requireRemovalScope(this.location,scope);
+    return this.run(async root=>{
+      const records=await this.receipts(root);
+      for(const id of ids){
+        const r=records.find(x=>x.manifest.id===id);
+        if(!r||r.desiredEnabled)throw Error('disabled static target required: '+id);
+        await this.checkRetainedBusiness(root,r.manifest);
+      }
+    });
+  }
+  /** Internal one-step adapter, only while the matching journal owns the
+   * catalog lock. Reuses the existing static transaction and keep-data rules. */
+  async removeJournalStep(scope:RemovalScope,planHash:string,id:string):Promise<{id:string;retained:string[]}>{
+    const store=await requireRemovalScope(this.location,scope);
+    const peer=this.managedRoot===undefined?[]:await readManagedCatalogPeer(this.managedRoot);
+    return this.run(async root=>{
+      const records=await this.receipts(root),all=[...this.project(records),...peer];
+      assertJournalRemovalStep(await store.current(),planHash,all,id,'static');
+      const plan=await this.makePlan(root,id,all);
+      if(plan.blockers.length||plan.affected.length!==1||plan.affected[0]!==id)throw Error('journal static step must remove one unblocked leaf');
+      const record=records.find(r=>r.manifest.id===id)!;
+      await this.checkRetainedBusiness(root,record.manifest);
+      await transact(root,'uninstall',[{area:'installed',key:key(id)}]);
+      return {id,retained:plan.businessData};
     });
   }
   private async makePlan(root:string,id:string,all:readonly CatalogWriteRecord[]):Promise<UninstallPlan>{

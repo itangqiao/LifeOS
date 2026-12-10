@@ -33,6 +33,19 @@ export function withCatalogWriteLock<T>(staticRoot:string,fn:()=>Promise<T>):Pro
 /** Internal journal-only coordinator entry. It owns the outer lock even
  * during recovery; normal registry write methods cannot be nested here.
  * No CLI or HTTP path invokes this prototype yet. */
-export function withCatalogRemovalJournal<T>(staticRoot:string,fn:(store:RemovalJournalStore)=>Promise<T>):Promise<T>{
- return withOuterLock(staticRoot,root=>fn(new RemovalJournalStore(join(root,CATALOG_REMOVAL_DIR))));
+export type RemovalScope=object;
+const activeScopes=new WeakMap<RemovalScope,{root:string;store:RemovalJournalStore}>();
+export function withCatalogRemovalJournal<T>(staticRoot:string,fn:(store:RemovalJournalStore,scope:RemovalScope)=>Promise<T>):Promise<T>{
+ return withOuterLock(staticRoot,async root=>{
+  const store=new RemovalJournalStore(join(root,CATALOG_REMOVAL_DIR)),scope={};
+  activeScopes.set(scope,{root,store});
+  try{return await fn(store,scope);}finally{activeScopes.delete(scope);}
+ });
+}
+/** A scope exists only inside the actual outer-lock callback, for this root. */
+export async function requireRemovalScope(staticRoot:string,scope:RemovalScope){
+ const active=activeScopes.get(scope);
+ if(!active||active.root!==await realpath(resolve(staticRoot)))throw Error('active removal coordination scope required');
+ if(activeScopes.get(scope)!==active)throw Error('expired removal coordination scope');
+ return active.store;
 }

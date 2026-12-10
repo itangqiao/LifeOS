@@ -16,7 +16,10 @@ export class RemovalJournalStore{
   if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe removal journal root');
   const root=await realpath(this.location),lock=join(root,'.lock');
   try{await mkdir(lock,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code==='EEXIST')throw Error('removal journal locked; inspect before recovery');throw e;}
-  try{return await fn(root);}finally{await rmdir(lock);}
+  try{
+   if((await readdir(root)).some(name=>name!=='.lock'&&name!=='removal.json'))throw Error('unexpected removal journal artifact; inspect before recovery');
+   return await fn(root);
+  }finally{await rmdir(lock);}
  }
  private async read(root:string){
   const file=join(root,'removal.json');
