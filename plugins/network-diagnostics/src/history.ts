@@ -102,8 +102,8 @@ export async function appendHistory(root:string,snapshot:HistorySnapshot):Promis
  const name=String(Date.parse(s.checkedAt)).padStart(13,'0')+'-'+randomUUID()+'.json',temp=join(dir,'.tmp-'+randomUUID()),dest=join(dir,name);
  const data=JSON.stringify(s);if(Buffer.byteLength(data)>MAX_BYTES)throw bad();
  const handle=await open(temp,'wx',0o600);
- try{await handle.writeFile(data);await handle.sync();}finally{await handle.close();}
- try{await link(temp,dest);}finally{await unlink(temp);}
+ try{try{await handle.writeFile(data);await handle.sync();}finally{await handle.close();}
+ await link(temp,dest);}finally{await unlink(temp);}
 }
 function rate(p:Point):number|null{const measured=p.successful+p.failed;return measured?Math.round(p.successful/measured*1000)/10:null;}
 function keyText(key:string):string{return (JSON.parse(key) as unknown[]).filter(v=>v!==null).join(' / ');}

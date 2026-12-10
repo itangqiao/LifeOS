@@ -27,13 +27,16 @@ try{
  const iframe=page.locator('iframe[title="插件独立页面"]');
  await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');
  const frame=page.frameLocator('iframe[title="插件独立页面"]');
+ for(const name of ['网络质量与出口','路由与运营商证据','历史与监测'])await frame.getByText(name,{exact:true}).click();
  for(const heading of ['网络诊断中心','多目标质量采样','ICMP 逐跳路由','Globalping 全球探针','历史趋势与变化事件','监测事件与恢复'])await frame.getByRole('heading',{name:heading,exact:true}).waitFor();
  await frame.getByText('当前活动异常 2 条 · 本次状态变化 2 条',{exact:true}).waitFor();
  await frame.getByText('<script>fixture</script>',{exact:true}).waitFor();
  assert.equal(await frame.locator('script').count(),0);
- const details=frame.locator('details').filter({hasText:'www.google.com / IPv4 直连 / 3'});
+ const details=frame.locator('details:not(.workspace-group)').filter({has:frame.getByText('www.google.com / IPv4 直连 / 3',{exact:true})});
  await details.locator('summary').click();assert.equal(await details.getAttribute('open'),'');
  await details.getByText('220',{exact:true}).waitFor();
+ await details.getByRole('group',{name:'最近十四次中位 HTTPS 耗时'}).getByText('220 ms',{exact:true}).waitFor();
+ assert.equal(await frame.locator('details.workspace-group').count(),4);
  await page.setViewportSize({width:390,height:844});
  await frame.getByRole('heading',{name:'网络诊断中心',exact:true}).waitFor();
  assert.equal(await frame.locator('body').evaluate(b=>b.scrollWidth<=b.clientWidth+1),true,'report should scroll tables rather than page');

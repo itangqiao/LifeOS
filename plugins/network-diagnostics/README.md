@@ -1,4 +1,4 @@
-# 网络诊断中心（B-10）
+# 网络诊断中心（B-11）
 
 独立可安装静态报告插件，ID `network.diagnostics`，复用 SDK v1 与现有文件 Supervisor。规划占位 network / network.local / network.trace / network.probe 不变；当前实际插件为独立根节点，无公共 API 变更、无第三方依赖。后续父子插件映射需与集成窗口协调，避免双重登记。
 
@@ -71,10 +71,16 @@ node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/e
 
 监测 stdout 为结构化 JSON，包含档案、活动异常数及 opened/recovered 状态变化；无 Webhook、邮件或通知发送。消费者须自行做持久交付和幂等，进程在写入历史后、输出前崩溃可能丢失 stdout，状态保存在历史中；不承诺恰好一次通知。外部调度不受插件中心停用自动控制，启停由操作者管理。后续由集成/Kernel 窗口确认许可、任务登记、停止与卸载协调。
 
+## 工作台与事件补读
+
+静态报告顶部概览四项状态，按本机连接与代理、网络质量与出口、路由与运营商证据、历史与监测分为四个原生折叠区域，默认仅展开基础诊断。历史序列展示最近 14 次中位 HTTPS 耗时的条形趋势及完整时间点表格；未知值留空。无需 JavaScript、表单或网络资源，保持当前静态插件隔离。
+
+监测 stdout 的每个 opened/recovered 事件带稳定 SHA-256 id、档案、时间、配置摘要，便于消费者幂等处理。运行 `node --experimental-strip-types plugins/network-diagnostics/src/journal-cli.ts home-telecom [--since=2026-12-10T00:00:00.000Z]` 读取最近 90 份可读历史中的事件，按时间排序并去重；无探测、无外部传输，读取器可创建空档案目录。输出包含 skipped，无可靠投递或无限回溯承诺。消费者按 id 去重，并在读取窗口内补读；操作者保留私有日志。
+
 ## 验证
 
 ```sh
-node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts tests/plugin-network-asn.test.ts tests/plugin-network-reverse.test.ts tests/plugin-network-history.test.ts tests/plugin-network-monitor.test.ts
+node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts tests/plugin-network-asn.test.ts tests/plugin-network-reverse.test.ts tests/plugin-network-history.test.ts tests/plugin-network-monitor.test.ts tests/plugin-network-journal.test.ts
 node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagnostics/manifest.json
 ```
 

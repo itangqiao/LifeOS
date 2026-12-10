@@ -13,6 +13,7 @@ import { readRouteEvidence,compareRoutes } from './reverse-evidence.ts';
 import { validateProfile,makeHistory,readHistory,appendHistory,analyzeHistory,withHistoryLock } from './history.ts';
 import { createHash } from 'node:crypto';
 import { evaluateMonitor } from './monitor.ts';
+import { journalEvents } from './monitor-journal.ts';
 export async function runNetworkCli(args:string[]){
  const [output,consent,...options]=args;
  if(!output||!output.endsWith('.lifeos-plugin')||consent!=='--confirm-network-probe'||options.length>16)
@@ -72,7 +73,7 @@ export async function runNetworkCli(args:string[]){
  await mkdir(dirname(path),{recursive:true,mode:0o700});
  await writeFile(path,JSON.stringify(pkg),{flag:'wx',mode:0o600});
  if(snapshot)await appendHistory(historyRoot,snapshot);
- if(snapshot?.monitor)console.log(JSON.stringify({type:'lifeos.network.monitor',profile:snapshot.profile,checkedAt:snapshot.checkedAt,active:snapshot.monitor.active.length,reset:snapshot.monitor.reset,transitions:snapshot.monitor.transitions}));
+ if(snapshot?.monitor)console.log(JSON.stringify({type:'lifeos.network.monitor',profile:snapshot.profile,checkedAt:snapshot.checkedAt,active:snapshot.monitor.active.length,reset:snapshot.monitor.reset,transitions:journalEvents(snapshot)}));
  else console.log('Private snapshot created: '+path+' (inspect and install in /plugins; do not share)');
  };
  if(historyProfile!==undefined)await withHistoryLock(historyRoot,historyProfile,execute);else await execute();
