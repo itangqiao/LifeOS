@@ -1,0 +1,34 @@
+name: AI daily archive live probe
+on:
+  push:
+    branches:
+      - 'feat/intelligence-daily-*'
+    paths:
+      - 'plugins/ai-intelligence/**'
+      - 'tests/plugin-ai-daily-archive.test.ts'
+      - '.github/workflows/intelligence-daily-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  daily-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect and replay private daily observation
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          node --experimental-strip-types plugins/ai-intelligence/daily-cli.ts collect "$temp/archive" "$temp/first.html" > "$temp/first.json"
+          cat "$temp/first.json"
+          day="$(node -p 'require(process.argv[1]).day' "$temp/first.json")"
+          node --experimental-strip-types plugins/ai-intelligence/daily-cli.ts report "$temp/archive" "$temp/replay.html" "$day" > "$temp/replay.json"
+          cmp "$temp/first.html" "$temp/replay.html"
+          node -e "const s=require(process.argv[1]);if(s.productAttempts!==1||s.candidateCount!==0||!s.sources.some(x=>x.state==='first'))process.exit(1)" "$temp/first.json"
+          echo "Daily live collection and offline HTML replay succeeded; first observation did not create notification candidates." >> "$GITHUB_STEP_SUMMARY"
