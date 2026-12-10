@@ -54,7 +54,7 @@ export async function publishLocalInbox(location:string,digest:DailyDigest,confi
  if(ids.size!==candidates.length||candidates.some(c=>observationDay(c.observedAt)!==digest.day))throw Error('invalid digest candidate identity');
  const publishedAt=now().toISOString();
  if(candidates.some(c=>c.observedAt>publishedAt))throw Error('publication predates observation');
- if(!candidates.length)return {published:0,existing:0};
+ // Even an explicitly authorized empty publication establishes a validated empty inbox.
  const root=await rootOf(location,true);
  return locked(root,async()=>{
   const existing=new Map((await readAll(root)).map(r=>[r.candidate.id,r]));
