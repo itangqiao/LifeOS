@@ -31,3 +31,6 @@ src/supervisor/filesystem.ts 消费 SDK 的已验证包，在独立用户私有�
 
 ## 统一本机服务管理（开发分支）
 `scripts/lifeos.mjs` 以 Node 子进程管理 Shell 与静态来源，固定回环端口，规范化共享 store，预检端口并有限等待健康检查；子进程意外退出时停止同组进程。健康探测固定 URL、禁止重定向、1.5 秒超时，并比对服务标记与存储路径摘要。摘要只用于匹配配置，不证明身份或数据可用性。当前无守护式重启、跨主机编排、动态插件进程权限或正式认证。
+
+## 动态运行隔离方向（ADR 0003）
+选择成熟 OCI 容器运行时作为动态 service/tool 的隔离方向；Shell 不直接执行上传代码。初期 offline-tool-v1 计划要求操作者独立批准精确 ID/version 和镜像 digest，固定无网络、无挂载、非 root、只读和资源限制。当前仅纯函数计划校验，无容器启动。后续镜像预检、审批、受控 adapter、每插件来源与 Kernel broker 分阶段落实；见 docs/adr/0003-dynamic-plugin-isolation.md。

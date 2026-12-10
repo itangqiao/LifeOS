@@ -50,3 +50,6 @@ pnpm plugin:inspect demo.notes.lifeos-plugin
 
 ## 静态页面渲染（开发分支）
 静态 native 可通过独立本机来源渲染已声明 HTML 入口。当前只支持单 HTML、内联样式及 data 图片，禁止脚本、表单、外部子资源和任意路径访问；不提供相对资源或后端。独立来源目前所有插件共享 127.0.0.1:3001，iframe 采用 opaque origin sandbox；仅可信本机预览，不保证阻止所有框内导航。停用/卸载阻止新读取并关闭当前工作台中的预览。
+
+## 动态运行契约（开发分支）
+SDK v1 保持兼容。独立操作者审批记录拟绑定插件 ID、版本、OCI 镜像摘要和 offline-tool-v1 配置；声明不直接授予执行权限。当前 runtime-policy.ts 仅生成固定参数计划，拒绝额外 flags、UI、能力及持久化资源；动态安装仍被文件 Supervisor 拒绝。后续按 ADR 0003 实现并验证实际执行。

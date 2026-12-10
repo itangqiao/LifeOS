@@ -29,3 +29,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 统一启动与健康状态（开发分支）
 `pnpm dev` / `pnpm start` 启动两项本机服务，共享 LIFEOS_PLUGIN_HOME；Ctrl+C 停止。3000/3001 已占用时提示退出，不接管旧服务。保留 `pnpm dev:shell` / `pnpm start:shell` / `pnpm plugin:serve` 单独调试。管理页显示页面服务就绪、不可用或不匹配；15 秒刷新并可手动检测。不可用时退回源码，独立预览按钮关闭。健康检查是配置/连通性检查，非身份认证或全部资源健康证明。仅可信本机。
+
+## 动态运行计划（开发分支）
+按 ADR 0003 新增 src/supervisor/runtime-policy.ts，校验独立审批并生成默认拒绝的 offline-tool-v1 OCI 参数。该模块不调用运行时；文件 Supervisor 继续拒绝动态入口。待镜像预检、审批存储、受控执行、停止和清理真实验收后才开放。

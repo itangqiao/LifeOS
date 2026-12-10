@@ -30,3 +30,5 @@ PR #7 最终 CI 48564578423 全部通过，日志确认 Chromium plugin interact
 PR #8 首次 CI 48565763711：64 项核心测试、CLI、类型、生产构建、Chromium 安装及 Web 生命周期通过；浏览器在外部资源 request 事件计数（1 !== 0）失败。request 事件并不能直接证明目标服务器收到请求。本轮增加真实临时接收端、正向对照和图片 naturalWidth 检查，以实际接收数为依据；新 CI 待确认。
 
 PR #8 CI 48566954891 全部成功，日志确认 Chromium isolated static page、retention、reinstall、purge smoke passed，已合并。第十三轮新增 4 项服务健康测试（共 68 项）；CI 使用统一启动器，检验健康 API/UI、端口占用拒绝、SIGTERM 后两服务不可访问，并保留原生命周期验收。新 CI 待确认。
+
+PR #9 首次 CI 48568445192：68 项核心测试、CLI、frozen install 通过；tests/plugin-service-health.test.ts 的 HeadersInit 类型错误，构建与 Chromium 未执行。已显式标注 HeadersInit[]，新增 5 项离线 OCI 参数计划测试（共 73 项）：固定限制、审批绑定、拒绝非 digest/非法镜像、拒绝额外能力及资源、稳定容器标识。新 CI 待确认；未启动 Docker。
