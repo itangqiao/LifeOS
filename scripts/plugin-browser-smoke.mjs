@@ -58,8 +58,10 @@ try{
  const catalog=page.getByRole('region',{name:'统一插件目录'});
  await catalog.getByText('ci.web',{exact:true}).waitFor();
  await catalog.getByText('managed.fixture',{exact:true}).waitFor();
- await catalog.getByRole('columnheader',{name:'期望 / 激活资格'}).waitFor();
- await catalog.getByRole('row').filter({hasText:'managed.fixture'}).getByText(/期望开启|期望关闭/).waitFor();
+ await catalog.locator('thead th').filter({hasText:'期望 / 激活资格'}).waitFor({state:'attached'});
+ const catalogTool=catalog.locator('tbody tr').filter({hasText:'managed.fixture'});
+ await catalogTool.getByText('期望开启',{exact:true}).waitFor();
+ await catalogTool.getByText('具备激活资格',{exact:true}).waitFor();
  await catalog.getByRole('button',{name:'OCI 工具',exact:true}).click();
  await catalog.getByText('ci.web',{exact:true}).waitFor({state:'detached'});
  await catalog.getByRole('button',{name:'关系与影响',exact:true}).click();

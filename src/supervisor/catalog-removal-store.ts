@@ -1,4 +1,4 @@
-import { lstat,mkdir,readFile,realpath,rename,rm,rmdir,writeFile } from 'node:fs/promises';
+import { lstat,mkdir,readFile,readdir,realpath,rename,rm,rmdir,writeFile } from 'node:fs/promises';
 import { join,resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { validateRemovalJournal,type RemovalJournal } from './catalog-removal-journal.ts';
@@ -52,4 +52,15 @@ export class RemovalJournalStore{
    await rm(join(root,'removal.json'));
   });
  }
+}
+
+export const CATALOG_REMOVAL_DIR='.catalog-removal';
+/** Called with the common outer lock held. Never create or repair artifacts
+ * here. Any unexpected item (including a stale temporary file or lock)
+ * requires explicit inspection. Even completed journals block until cleared. */
+export async function assertNoPendingRemoval(staticRoot:string){
+ const root=join(staticRoot,CATALOG_REMOVAL_DIR);
+ let s;try{s=await lstat(root);}catch(e){if(missing(e))return;throw e;}
+ if(!s.isDirectory()||s.isSymbolicLink()||await realpath(root)!==root)throw Error('store locked; unsafe removal journal directory; inspect before recovery');
+ if((await readdir(root)).length)throw Error('store locked; catalog removal journal requires recovery');
 }

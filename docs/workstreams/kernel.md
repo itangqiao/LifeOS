@@ -1,5 +1,11 @@
 # 窗口 D · 插件引擎交接
 
+## D-05b：两项并行任务 — CI 修复与事务写门
+- 基线 feat/kernel-removal-journal 42b72ab，push CI 48600914091 core/真实 OCI 成功；typecheck/build 通过，application 在 Chromium columnheader 可见性断言超时；live probe 失败。调整表头为 DOM 附着检查、期望状态为独立 span，并继续验证真实动态工具资格；保留其余浏览器流程。#35 尚在旧 head a7b802c，尝试安全整合，禁止 force push。
+- 共同 catalog 外层锁新增 canonical .catalog-removal 目录门。普通 static/managed 安装、启停、执行、刷新、卸载及 plan 在持锁后先检查目录，任何日志（含完成待清理）、遗留锁、异常文件均 fail-closed，释放自身 outer lock；空目录允许正常操作。检查不创建、不修改、不自动清理事务状态。符号路径拒绝。
+- 新增内部 withCatalogRemovalJournal 入口与同一锁域，提供专属日志 store 回调；当前仅日志发布/恢复 checkpoint 原型，未连接生产 CLI/HTTP 或实际卸载执行器。正常写入不能在回调中重入；恢复执行须后续通过受限内部适配器。紧急 requestDrain/stop/recover 与审批撤销保留原独立通道，观察型读取仍保留；直接嵌入未配对的 ManagedTools 仍不加入共同锁域。
+- 新增 2 项真实配对注册表/日志门测试，覆盖重启、旧/完成日志、损坏文件、遗留锁、符号目录、失败释放外层锁与原数据保留。最新 CI 待核实。无 SDK/HTTP/CLI/依赖或数据库格式变更。联合卸载仍关闭。
+
 ## D-05a：联合卸载事务原型与资源归属
 - 本轮 PR #35 head a7b802c，CI 48598283419：真实 OCI 已成功；core 旧 fixture 使用占位 manifestHash 导致 matched 断言失败；application OCI fixture 两处 TS7022；独立 live probe 失败。修正测试真实摘要、私有摘要不外泄断言与显式类型标注，继续原 Draft（提交前复核）。
 - 新增 catalog-ownership.ts：复用 SDK resourceIdentity，按卸载范围区分 runtime 清理、business 保留及显式 purge 要求。逻辑声明不映射物理文件/SQL，镜像与审计独立保留。
