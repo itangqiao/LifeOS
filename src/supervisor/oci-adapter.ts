@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp,rm,stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join,resolve } from 'node:path';
+import { RunReceipts,type RunJournal } from './run-receipts.ts';
 import { planOfflineRuntime } from './runtime-policy.ts';
 
 export type CommandResult={code:number;stdout:string;stderr:string};
@@ -34,7 +35,7 @@ export function inspectApprovedImage(text:string,expected:string){
 export function boundedDockerCommand(binary:string,socket:string,config:string):DockerCommand{
  return (args,timeoutMs,maxBytes)=>new Promise((resolve,reject)=>{
    const child=spawn(binary,['--config',config,'--host','unix://'+socket,...args],{
-     shell:false,stdio:['ignore','pipe','pipe'],env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:config}
+     shell:false,stdio:['ignore','pipe','pipe'],env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:config,NODE_ENV:'production'}
    });
    let bytes=0,reason='',out:Buffer[]=[],err:Buffer[]=[];
    const stop=(message:string)=>{if(!reason){reason=message;child.kill('SIGKILL');}};
@@ -45,7 +46,7 @@ export function boundedDockerCommand(binary:string,socket:string,config:string):
    child.once('close',code=>{clearTimeout(timer);if(reason)reject(Error(reason));else resolve({code:code??1,stdout:Buffer.concat(out).toString('utf8'),stderr:Buffer.concat(err).toString('utf8')});});
  });
 }
-async function removeOwned(command:DockerCommand,name:string,runId:string){
+export async function removeOwned(command:DockerCommand,name:string,runId:string){
  // A unique name permits recovery even when create completed after the client lost its reply.
  // Do not delete a foreign container that happens to use the name.
  const listed=checked(await command(['ps','-a','--no-trunc','--filter','label=lifeos.run='+runId,'--format','{{.ID}}'],CONTROL_TIMEOUT,CONTROL_LIMIT),'list owned containers').trim();
@@ -59,17 +60,19 @@ async function removeOwned(command:DockerCommand,name:string,runId:string){
  if(remaining)throw Error('container cleanup incomplete');
 }
 /** Trusted operator experiment only. No Web route, no install/activation integration. */
-export async function executeOffline(manifest:unknown,approval:unknown,command:DockerCommand,timeoutMs=15000):Promise<OfflineResult>{
+export async function executeOffline(manifest:unknown,approval:unknown,command:DockerCommand,timeoutMs=15000,journal?:RunJournal):Promise<OfflineResult>{
  if(!Number.isInteger(timeoutMs)||timeoutMs<100||timeoutMs>60000)throw Error('invalid execution timeout');
  const p=planOfflineRuntime(manifest,approval);
  const imageId=inspectApprovedImage(checked(await command(['image','inspect',p.image],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect image'),p.image);
  const runId=randomUUID(),name=p.containerName+'-'+runId.slice(0,12);
+ if(journal)await journal.begin({runId,pluginId:p.pluginId,version:p.version,image:p.image,name});
  const flags=p.args.slice(1,-1).filter(a=>a!=='--rm'&&!a.startsWith('--name='));
  // Disable implicit image health checks and daemon-side logging. Output is captured via attach.
- let result:CommandResult|undefined,failure:unknown;
+ let result:CommandResult|undefined,failure:unknown,createdConfirmed=false;
  try{
    const created=checked(await command(['create',...flags,'--name='+name,'--label=lifeos.run='+runId,'--no-healthcheck','--log-driver=none',imageId],CONTROL_TIMEOUT,CONTROL_LIMIT),'create container').trim();
    if(!containerId.test(created))throw Error('invalid created container ID');
+   createdConfirmed=true;
    const info=single(checked(await command(['container','inspect',created],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect created container'));
    const h=info.HostConfig,c=info.Config;
    if(info.Id!==created||info.Name!=='/'+name||info.Image!==imageId||c?.Labels?.['lifeos.run']!==runId||
@@ -87,18 +90,45 @@ export async function executeOffline(manifest:unknown,approval:unknown,command:D
    if(exited.Id!==created||exited.State?.Status!=='exited'||!Number.isInteger(exited.State?.ExitCode)||exited.State.ExitCode!==result.code)throw Error('container exit status unconfirmed');
  }catch(e){failure=e;}
  try{await removeOwned(command,name,runId);}catch(e){
+   if(journal)await journal.finish(runId,'uncertain');
    throw Error('cleanup unconfirmed for run '+runId+'; inspect local Docker before retrying: '+(e instanceof Error?e.message:'unknown error'));
  }
+ if(journal)await journal.finish(runId,createdConfirmed?'cleaned':'uncertain',result?.code);
  if(failure)throw failure;
  if(!result)throw Error('execution returned no result');
  return {runId,exitCode:result.code,stdout:result.stdout,stderr:result.stderr,cleaned:true};
 }
-export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutMs=15000){
- // Trusted operator config only. Explicit local Unix socket, no TCP/SSH daemon.
+async function localCommand<T>(fn:(command:DockerCommand,daemon:string)=>Promise<T>){
  const binary=process.env.LIFEOS_DOCKER_BIN??'/usr/bin/docker';
  const socket=process.env.LIFEOS_DOCKER_SOCKET??'/var/run/docker.sock';
  if(!binary.startsWith('/')||!socket.startsWith('/')||/[\r\n\0]/.test(binary+socket)||!(await stat(socket)).isSocket())throw Error('local Docker Unix socket required');
  const config=await mkdtemp(join(tmpdir(),'lifeos-docker-'));
- try{return await executeOffline(manifest,approval,boundedDockerCommand(binary,socket,config),timeoutMs);}
- finally{await rm(config,{recursive:true,force:true});}
+ try{
+  const command=boundedDockerCommand(binary,socket,config);
+  const daemon=checked(await command(['info','--format','{{.ID}}'],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect local daemon').trim();
+  if(!daemon||daemon.length>256||/[\r\n]/.test(daemon))throw Error('invalid daemon identity');
+  return await fn(command,daemon);
+ }finally{await rm(config,{recursive:true,force:true});}
+}
+const receipts=()=>new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));
+export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutMs=15000){
+ const store=receipts();
+ return store.locked(root=>localCommand((command,daemon)=>executeOffline(manifest,approval,command,timeoutMs,store.journal(root,daemon))));
+}
+export async function listLocalRuns(){
+ const store=receipts();return store.locked(root=>store.list(root));
+}
+/** Explicit operator recovery only. A daemon may complete a lost create later, so keep uncertain records. */
+export async function recoverLocalRun(id:string){
+ const store=receipts();
+ return store.locked(async root=>{
+  const r=await store.read(root,id);
+  return localCommand(async(command,daemon)=>{
+   if(r.daemon!==daemon)throw Error('runtime daemon mismatch; recovery refused');
+   await removeOwned(command,r.name,r.runId);
+   // Preserve uncertainty after an interrupted create; repeatable reconciliation remains possible.
+   await store.journal(root,daemon).finish(id,r.state==='cleaned'?'cleaned':'uncertain');
+   return {runId:id,currentlyAbsent:true,state:r.state==='cleaned'?'cleaned':'uncertain'};
+  });
+ });
 }
