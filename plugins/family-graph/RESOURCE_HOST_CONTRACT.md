@@ -19,3 +19,9 @@
 - [ ] 真实部署检查动态来源、宿主访问控制、审计、资源清理和数据保密。
 
 tests/family-graph-resource-host-contract.test.ts 提供四个确定性内存契约情景：读取权限撤销、CAS 瞬间停用/权限撤销、重装及中途竞争写入。它们验证模块如何响应遵守契约的端口，不能证明生产宿主具备这些能力。待 D 公开契约后将情景迁移到真实宿主集成测试。严禁为让测试通过而开放生产权限或连接真实家庭数据。
+
+## 独立测试入口
+
+`node --experimental-strip-types --test tests/family-graph-resource.test.ts tests/family-graph-resource-host-contract.test.ts`
+
+使用 Node 22 内置测试执行器，不安装 npm 包、Graphviz 或 Chromium。独立 `Family resource contract` CI 提供 12 项确定性资源契约测试；完整家谱集成专项（含真实称谓库、布局、浏览器与生命周期）继续保留。独立测试结果不能替代完整专项或真实宿主事务验收。

@@ -1,0 +1,21 @@
+name: Family resource contract
+on:
+  push:
+    branches: ['feat/family-resource-*', main]
+    paths: ['plugins/family-graph/src/**', 'tests/family-graph-resource*.test.ts', '.github/workflows/family-resource-contract.yml']
+  pull_request:
+    branches: [main]
+    paths: ['plugins/family-graph/src/**', 'tests/family-graph-resource*.test.ts', '.github/workflows/family-resource-contract.yml']
+permissions:
+  contents: read
+jobs:
+  resource-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deterministic resource and host contract tests
+        run: node --experimental-strip-types --test tests/family-graph-resource.test.ts tests/family-graph-resource-host-contract.test.ts
