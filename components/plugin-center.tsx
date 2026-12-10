@@ -1,0 +1,53 @@
+'use client';
+import { useEffect,useState,useRef } from 'react';
+import Link from 'next/link';
+import { Blocks, Package, RefreshCw, Search, Upload, ChevronRight, ArrowLeft } from 'lucide-react';
+import type { PluginManifest } from '@/packages/plugin-sdk/src/index';
+import type { UninstallPlan } from '@/src/supervisor/filesystem';
+type Preview={manifest:PluginManifest;files:number;bytes:number;sha256:string};
+type Removal={removed:string[];retained:string[];purged:string[]};
+const endpoint='/api/plugins';
+const errorMessage=(e:unknown)=>e instanceof Error?e.message:String(e);
+async function request<T>(url:string,init?:RequestInit):Promise<T>{
+ const r=await fetch(url,{cache:'no-store',...init});
+ const body=await r.json();if(!r.ok)throw Error(body.error??'请求失败');return body as T;
+}
+const kindLabel={native:'静态原生',composite:'组合模块',service:'服务',tool:'工具'};
+export default function PluginCenter(){
+ const [plugins,setPlugins]=useState<PluginManifest[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[query,setQuery]=useState('');
+ const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState<Preview|null>(null),[plan,setPlan]=useState<UninstallPlan|null>(null),[stage,setStage]=useState<1|2>(1),[data,setData]=useState<'keep'|'purge'>('keep'),[confirmation,setConfirmation]=useState('');
+ const input=useRef<HTMLInputElement>(null);
+ const operation=useRef(false);
+ async function load(){const r=await request<{plugins:PluginManifest[]}>(endpoint);setPlugins(r.plugins);}
+ useEffect(()=>{let alive=true;request<{plugins:PluginManifest[]}>(endpoint).then(r=>{if(alive)setPlugins(r.plugins);}).catch(e=>{if(alive)setError(errorMessage(e));}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[]);
+ async function run(label:string,task:()=>Promise<void>){if(operation.current)return;operation.current=true;setBusy(label);setError('');setNotice('');try{await task();}catch(e){setError(errorMessage(e));}finally{operation.current=false;setBusy('');}}
+ function clearFile(){setFile(null);setPreview(null);if(input.current)input.current.value='';}
+ async function inspect(){if(!file)return;setPreview(null);await run('检查安装包',async()=>{if(file.size>12*1024*1024)throw Error('安装包超过 12 MiB');setPreview(await request<Preview>(endpoint+'?action=inspect',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file}));});}
+ async function install(){if(!file||!preview)return;await run('安装程序文件',async()=>{
+   const r=await request<{id:string;restoredData:boolean}>(endpoint+'?action=install',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-LifeOS-Package-SHA256':preview.sha256},body:file});
+   clearFile();setNotice('已安装 '+r.id+(r.restoredData?'，已恢复保留的业务文件':'')+'；尚未执行。');await load();
+ });}
+ async function begin(id:string){await run('检查卸载影响',async()=>{const p=await request<UninstallPlan>(endpoint+'?plan='+encodeURIComponent(id));setData('keep');setConfirmation('');setStage(1);setPlan(p);});}
+ async function uninstall(){if(!plan||plan.blockers.length||stage!==2||data==='purge'&&confirmation!==plan.id)return;
+  await run('清理插件文件',async()=>{const result=await request<Removal>(endpoint+'?action=uninstall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:plan.id,token:plan.token,data,...(data==='purge'?{confirmPurge:confirmation}:{})})});setPlan(null);setNotice('已卸载：'+result.removed.join('、')+'；保留数据：'+(result.retained.join('、')||'无')+'；删除数据：'+(result.purged.join('、')||'无'));await load();});
+ }
+ const filtered=plugins.filter(m=>(m.name+' '+m.id).toLowerCase().includes(query.trim().toLowerCase()));
+ const locked=!!busy||loading;
+ return <div className="shell"><aside className="sidebar"><div className="brand"><span className="brand-mark"><Blocks size={23}/></span><div className="brand-copy"><strong>LifeOS</strong><small>个人工作台</small></div></div><p className="nav-caption">工作空间</p><Link href="/" className="nav-item"><ArrowLeft size={18}/><span>工作台</span></Link><Link href="/plugins" className="nav-item selected" aria-current="page"><Package size={18}/><span>插件管理</span></Link><div className="sidebar-bottom">本地开发 · v0.1.0</div></aside>
+ <main className="main"><header className="topbar"><div><Link href="/" className="muted">工作台</Link><ChevronRight size={14}/><strong>插件管理</strong></div><span className="local-label">● 本地文件 Supervisor</span></header>
+ <div className="content"><div className="page-head"><div><h1>插件管理</h1><p className="muted">独立安装包 · 物理卸载 · 业务文件归属</p></div><button className="btn" disabled={locked} onClick={()=>run('刷新列表',load)}><RefreshCw size={15}/>刷新</button></div>
+ <div className="alert info">仅可信本机开发。支持静态插件文件安装，执行、权限授予、升级和数据库清理尚未开放。安装包完整性校验不代表发布者可信。</div>
+ {busy&&<p role="status" className="plugin-working">{busy}…</p>}{error&&!plan&&<div role="alert" className="alert error">{error}</div>}{notice&&<div role="status" className="alert success">{notice}</div>}
+ <section className="panel plugin-upload"><h2>安装本地插件</h2><div className="plugin-controls"><label className="plugin-file"><Upload size={18}/><span>选择 .lifeos-plugin 文件</span><input ref={input} type="file" accept=".lifeos-plugin" disabled={locked||!!plan} onChange={e=>{setFile(e.target.files?.[0]??null);setPreview(null);}}/></label><button className="btn" disabled={!file||locked||!!plan} onClick={inspect}>检查安装包</button></div>
+ {preview&&<div className="plugin-preview"><strong>{preview.manifest.name} · {preview.manifest.version}</strong><p className="muted">{preview.manifest.id} · {kindLabel[preview.manifest.kind]} · {preview.files} 个文件 · {preview.bytes} 字节</p><p>父模块：{preview.manifest.parent??'无'}；依赖：{preview.manifest.dependencies.map(d=>d.id+'@'+d.version).join('、')||'无'}</p><p>请求能力：{preview.manifest.capabilities.join('、')||'无'}</p><p>业务资源：{preview.manifest.resources.filter(r=>r.retention==='business').map(r=>r.kind+':'+r.key).join('、')||'无'}</p><button className="btn primary" disabled={locked||!!plan} onClick={install}>确认安装文件</button> <button className="btn" disabled={locked} onClick={clearFile}>取消</button></div>}
+ </section>
+ <section className="panel table-panel"><div className="toolbar"><div className="tabs"><button className="active">已安装插件 ({plugins.length})</button></div><label className="search"><Search size={16}/><input aria-label="搜索插件" placeholder="搜索插件" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
+ {loading?<div aria-label="加载插件" aria-busy="true" className="plugin-skeleton">{[0,1,2].map(i=><div key={i}/>)}</div>:<div className="table-scroll"><table className="plugin-table"><thead><tr><th>插件名称</th><th>版本</th><th>类型</th><th>父模块 / 依赖</th><th>状态</th><th>操作</th></tr></thead><tbody>{filtered.map(m=><tr key={m.id}><td><strong>{m.name}</strong><small>{m.id}</small></td><td>{m.version}</td><td>{kindLabel[m.kind]}</td><td>{[m.parent,...m.dependencies.map(d=>d.id)].filter(Boolean).join('、')||'无'}</td><td><span className="status on">文件已安装</span><small>未运行</small></td><td><button className="text-danger" disabled={locked||!!plan} onClick={()=>begin(m.id)}>卸载</button></td></tr>)}</tbody></table>{filtered.length===0&&<p className="empty">{plugins.length?'没有匹配插件':'暂无已安装插件，请先选择安装包。'}</p>}</div>}
+ </section>
+ {plan&&<section className="panel plugin-preview" aria-label="卸载确认"><h2>{stage===1?'卸载影响检查':'业务数据处理确认'}</h2><p>目标：<strong>{plan.id}</strong></p><p>将物理移除程序及运行文件：{plan.affected.join('、')}</p><p>专属业务文件归属：{plan.businessData.join('、')||'无'}</p>
+ {plan.blockers.length>0&&<div role="alert" className="alert error">以下依赖阻止卸载：{plan.blockers.join('、')}</div>}
+ {stage===2&&<><label className="radio-row"><input type="radio" name="data" checked={data==='keep'} disabled={locked} onChange={()=>{setData('keep');setConfirmation('');}}/>保留业务数据（默认）</label><label className="radio-row"><input type="radio" name="data" checked={data==='purge'} disabled={locked} onChange={()=>setData('purge')}/>彻底删除受影响插件的专属业务文件</label>{data==='purge'&&<label className="plugin-confirm">输入插件 ID {plan.id} 以二次确认删除<input value={confirmation} onChange={e=>setConfirmation(e.target.value)} disabled={locked}/></label>}</>}
+ {error&&<div role="alert" className="alert error">{error}</div>}
+ <div className="modal-actions"><button className="btn" disabled={locked} onClick={()=>{setPlan(null);setError('');}}>取消</button>{stage===1?<button className="btn danger" disabled={locked||!!plan.blockers.length} onClick={()=>setStage(2)}>下一步</button>:<><button className="btn" disabled={locked} onClick={()=>setStage(1)}>返回</button><button className="btn danger" disabled={locked||!!plan.blockers.length||(data==='purge'&&confirmation!==plan.id)} onClick={uninstall}>确认卸载{data==='purge'?'并删除数据':'并保留数据'}</button></>}</div></section>}
+ </div></main></div>;
+}

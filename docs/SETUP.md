@@ -15,4 +15,6 @@
 
 - 文件 Supervisor 使用 LIFEOS_PLUGIN_HOME（默认 .lifeos/plugin-store）；该目录必须本机用户独占并排除 Git。命令及手动故障恢复见 docs/SUPERVISOR.md。当前不支持公网部署。
 
-- 文件事务已增加持久化 journal；遗留 .lock 必须确认无活跃持有者并备份后人工解除，下一次 CLI 操作恢复已知事务。见 docs/SUPERVISOR.md；新 CI 待确认。
+- 文件事务已增加持久化 journal；遗留 .lock 必须确认无活跃持有者并备份后人工解除，下一次 CLI 操作恢复已知事务。见 docs/SUPERVISOR.md；PR #5 CI 48561274191 通过。
+
+- 开发分支提供 http://127.0.0.1:3000/plugins（文件管理 UI）；与 CLI 共用 LIFEOS_PLUGIN_HOME，不需要额外依赖。仅本地回环，禁止公网及反代。

@@ -58,6 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           export LIFEOS_DATA_DIR="$(mktemp -d)"
+          export LIFEOS_PLUGIN_HOME="$LIFEOS_DATA_DIR/plugin-store"
           pnpm start > /tmp/lifeos-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
@@ -74,6 +75,10 @@ jobs:
           test "$code" = 403
           curl -fsS http://127.0.0.1:3000/api/modules > /tmp/lifeos-modules.json
           node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==1)process.exit(1)"
+          node --experimental-strip-types scripts/plugin-create.ts ci.web "Web smoke"
+          node --experimental-strip-types scripts/plugin-package.ts pack plugins/ci.web /tmp/ci-web.lifeos-plugin
+          node scripts/plugin-web-smoke.mjs /tmp/ci-web.lifeos-plugin
+          test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
       - name: Print server log on failure
         if: failure()
         run: cat /tmp/lifeos-server.log 2>/dev/null || true
