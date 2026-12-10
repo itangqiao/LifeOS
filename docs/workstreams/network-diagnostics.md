@@ -1,20 +1,19 @@
 # 窗口 B — 网络诊断中心
 
-2026-12-11 · B-04 · feat/network-local-diagnostics · PR #21
-原基线 main 8e7df50；本轮观察 main c80587b（AI 情报、Kernel 等，网络文件无重叠）。
+2026-12-11 · B-05 · feat/network-local-diagnostics · PR #21
+原基线 main 8e7df50；观察 main ce39be4。
 
 ## 本轮
-- B-03 head a434220，push CI 48592401741 / PR CI 48592416879：core、typecheck、build、OCI、独立情报探测通过，浏览器当时未完成。
-- 新增显式 --quality-samples=2..5：Cloudflare/Google/GitHub 固定目标，各族直连及已指定代理，最多 60 请求、4 并发、逐批串行。成功/失败/未确认分开，HTTPS 成功率、中位/最小/最大、极差与逐次证据；不宣称 ICMP 丢包或 RTT。
-- 显式 --trace-tools 检查 nexttrace/mtr 版本，固定 PATH，有限超时/输出，仅保留受限版本字符串。实际路由执行尚未实现，JSON 能力及权限待确认。
-- 新增 4 项确定性测试（统计、采样上限、固定目标及版本检查）。本轮提交 CI 待核实；无用户网络实测、真实代理成功或专项 Chromium。外部工具需要可信本机安装。
-- 仅窗口 B 插件、测试和模块文档；不动共享 CI、全局文档、依赖锁或其他窗口；PR 保持 Draft。
+- B-04 head af17a3c push CI 48592923559 已成功；PR CI 48592936424 核查时仍进行。
+- 显式 --trace=nexttrace|mtr|both 与 --trace-family=4|6。固定 Cloudflare DNS IP、3 次、20 跳、两工具串行、35 秒子进程超时、256 KiB 输出上限；临时 HOME/XDG/cwd，无 sudo、无 shell、关闭 GeoIP/PTR。
+- NextTrace MTR JSON v1 与 MTR report.hubs 独立解析；目标回应与进程完成分离，未知 RTT 留空，保留逐跳 IP/发送数/丢包/RTT/标准差。非零退出的部分输出暂不保留；不推断回程、运营商或业务端口可达性。
+- 新增 4 项确定性测试；参考上游正式契约与 man page。当前提交 CI 待确认，真实工具、真实网络、专项 Chromium 仍待验收。旧工具缺失 JSON 支持或权限不足会明确失败；无自动安装或提权。
+- 仅窗口 B 文件；共享接口、全局文档及锁文件未动。PR 保持 Draft。
 
 ## TodoList
-- [ ] 核实 B-04 完整 CI，补专项浏览器、真实代理及出口验收。
-- [ ] NextTrace/MTR 有限实际逐跳执行，结构化输出、权限与安全边界。
+- [ ] 核实 B-05 当前 head CI；专项浏览器、真实代理/出口与 NextTrace/MTR 实测。
 - [ ] Globalping 探针选择、任务状态、配额及失败证据。
-- [ ] ASN/运营商/骨干网、目标/回程证据，明确不可观测项。
-- [ ] 历史趋势、定时任务、异常通知；资源保留、卸载及权限协作。
-- [ ] 动态交互与系统代理识别。
-预计 5–7 个后续轮次，随 CI 和公共运行契约调整。
+- [ ] ASN/运营商/骨干网、目标与回程证据；明确不可观测项。
+- [ ] 受控目标选择与 TCP 探测、历史趋势、定时任务及异常通知。
+- [ ] 动态交互、系统代理、资源保留与权限协作。
+预计 4–6 个后续轮次，依 CI 和公共运行契约调整。
