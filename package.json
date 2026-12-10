@@ -23,7 +23,8 @@
     "plugin:uninstall": "node --experimental-strip-types scripts/plugin-supervisor.ts uninstall",
     "plugin:status": "node --experimental-strip-types scripts/plugin-supervisor.ts status",
     "plugin:enable": "node --experimental-strip-types scripts/plugin-supervisor.ts enable",
-    "plugin:disable": "node --experimental-strip-types scripts/plugin-supervisor.ts disable"
+    "plugin:disable": "node --experimental-strip-types scripts/plugin-supervisor.ts disable",
+    "plugin:serve": "node --experimental-strip-types scripts/plugin-serve.ts"
   },
   "dependencies": {
     "next": "^16.0.0",
