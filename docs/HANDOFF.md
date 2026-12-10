@@ -1,31 +1,30 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-10，第十四轮。每轮覆盖更新；Git、PR、CI 的实际结果优先于本快照。
+更新：2026-12-10，第十六轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
 
 ## 快速恢复
-1. 读 AGENTS.md 和本文件；核实 itangqiao/LifeOS 的工作目录、git status、分支、HEAD、远端 main、在途 PR 的 head/base/draft/CI。优先读取在途分支的最新 HANDOFF；保留本地未提交改动。
+1. 读 AGENTS.md 和本文件；核实 itangqiao/LifeOS 的工作目录、git status、分支、HEAD、远端 main、在途 PR 的 head/base/draft/CI。优先读取在途分支最新 HANDOFF；保留本地未提交改动。
 2. 优先修复验证及合并阻塞；只在当前 head 完整 CI 通过后按授权推进合并。
 3. 按下方有序 TodoList 继续；只读必要专题文档。
 4. 完成或受阻时同步 HANDOFF、受影响文档、CHANGELOG、ROADMAP、版本档案，附 TodoList；如实区分已提交、已验证和待验证。
 
 ## 检查点
-- main 已合并 PR #8：b86fc83bae38f0337cd34bd2e440429d1c66f3b6。
-- 在途 [PR #9](https://github.com/itangqiao/LifeOS/pull/9)，分支 feat/unified-local-services，草稿。
-- 第十四轮代码检查点 84a609d7f64477ed1fdfa12718947aca8bebeabf；最终 head 以实时 PR 为准。
-- 版本档案：[v0.1.0-dev.14](releases/v0.1.0-dev.14.md)。
+- main 已合并 PR #9：803bb771c994d59f6482a02921f100fecec7f99f。
+- 在途 [PR #10](https://github.com/itangqiao/LifeOS/pull/10)，草稿，分支 feat/offline-oci-adapter；代码与测试检查点 4ea0cc76773e791922a413eeaf0bc1d62446c9e0；最终 head 实时核实。
+- 版本档案：[v0.1.0-dev.16](releases/v0.1.0-dev.16.md)。
 - 使用远程 GitHub 提交，未读取用户本地工作区，未提交改动未知。
 
 ## 实际进度
-- PR #8 CI 48566954891 完整通过；64 项核心测试、CLI、HTTP、Chromium 独立页面、脚本限制、实际网络资源阻断、保留/重装/清除，已合并。
-- PR #9 首次 CI 48568445192：68 项核心测试、CLI、frozen install 通过；类型检查因 tests/plugin-service-health.test.ts 的 HeadersInit 推断失败，生产构建和浏览器未执行。修复 9c2c483：显式 HeadersInit[]。
-- 本轮新增 ADR 0003 与 runtime-policy.ts：offline-tool-v1 容器参数计划，操作者独立批准精确 ID/version 与镜像 digest，默认禁止网络、主机挂载、Kernel capability 和业务资源，固定非 root、只读、CPU/内存/PID 等限制。5 项新增核心测试（共 73 项）待 CI。没有 Docker 执行器、镜像预检、授权存储或实际容器运行；文件 Supervisor 继续拒绝动态插件安装。
-- 统一启动/健康监控在 PR #9 等待完整 CI；健康摘要仅配置匹配。仅可信本机，禁止公网与反代。
+- PR #9 CI 48569284462 完整通过：73 项核心测试、CLI、类型、构建、统一启动、端口冲突、健康检查、协同关闭与 Chromium 生命周期；OCI 纯函数计划通过。已合并。
+- PR #10 首次 CI 48570773046：81 项核心测试、CLI 和真实 hello-world Docker 容器运行/退出/清理通过；application 因 spawn 环境缺少 Next.js 扩展的 NODE_ENV 类型失败，构建及 Chromium 未执行。修复固定 NODE_ENV:'production'，不继承环境。
+- 第十六轮新增本机运行收据：创建前写入 pending，记录 ID/version/image、daemon ID、run ID 与容器名；结束原子更新 cleaned/uncertain，保存实际退出码；不保存 stdout/stderr。收据锁阻止合作进程并发，恢复须明确指定 run ID、二次命令确认并核对 daemon/容器名/标签。丢失创建回复保留 uncertain；恢复仅证明本次检查时不存在容器，允许重复核查。新增 6 项测试（共 87 项）及真实 Docker 收据/恢复 CI，待确认。
+- 仍为可信本机操作者实验，不接入上传包、Web 或正式启停。没有 fsync 断电保证、自动解除遗留锁、独立持久授权及撤销、daemon 安全基线、迟到创建永久排除或完整动态事务联动。禁止公网和反代。
 
 ## 下一轮有序 TodoList
-- [ ] 核实 PR #9 最新 head 完整 CI；修复实际失败，检查统一启动、端口冲突、协同关闭及浏览器。
-- [ ] CI 通过后合并，更新验证记录。
-- [ ] 按 ADR 0003 实现明确受控的 OCI adapter 及镜像预检、审批持久化、超时/停止/日志限额与孤儿清理；先用可信测试镜像验证最小 offline-tool 生命周期，禁止任意上传代码直接运行。
-- [ ] 动态前端独立来源、资源与导航隔离；Kernel 能力 broker、PostgreSQL/Drizzle 归属和权限、保留/清除、升级/回滚、审计与真实任务进度。
+- [ ] 核实 feat/offline-oci-adapter 在途 PR 当前 head CI（含 oci-experiment）；修复真实 Docker 配置兼容性及验收失败。
+- [ ] 完整 CI 通过后合并，更新验证记录。
+- [ ] 验证新收据及显式恢复 CI，补充进程中断后真实孤儿容器、daemon 安全基线、实际隔离负向测试（非 root、无网络、只读、资源限制）；再推进独立授权/撤销与动态启停事务联动。保持实验接口，禁止任意上传代码直接运行。
+- [ ] 动态前端独立来源、资源与导航隔离；Kernel broker、PostgreSQL/Drizzle 权限及归属、保留/清除、升级/回滚、审计及真实任务进度。
 - [ ] 首个实际业务插件（AI 情报），后续网络诊断与亲属图谱。
 
 ## 长期决策

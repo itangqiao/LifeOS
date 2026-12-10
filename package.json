@@ -26,7 +26,8 @@
     "plugin:disable": "node --experimental-strip-types scripts/plugin-supervisor.ts disable",
     "plugin:serve": "node --experimental-strip-types scripts/plugin-serve.ts",
     "dev:shell": "next dev --hostname 127.0.0.1",
-    "start:shell": "next start --hostname 127.0.0.1"
+    "start:shell": "next start --hostname 127.0.0.1",
+    "plugin:runtime-experiment": "node --experimental-strip-types scripts/plugin-runtime-experiment.ts"
   },
   "dependencies": {
     "next": "^16.0.0",

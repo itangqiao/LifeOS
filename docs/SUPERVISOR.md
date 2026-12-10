@@ -32,3 +32,9 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 动态运行计划（开发分支）
 按 ADR 0003 新增 src/supervisor/runtime-policy.ts，校验独立审批并生成默认拒绝的 offline-tool-v1 OCI 参数。该模块不调用运行时；文件 Supervisor 继续拒绝动态入口。待镜像预检、审批存储、受控执行、停止和清理真实验收后才开放。
+
+## OCI 离线实验（开发分支，待 CI）
+仅本机可信操作者使用 `pnpm plugin:runtime-experiment <local-manifest.json> <operator-approval.json> --confirm-local-experiment`。审批 JSON 包含 pluginId、version、profile（offline-tool-v1）、image（完整仓库名@sha256:摘要）；操作者事先可信获取并本地准备镜像。实验不自动拉取镜像，不读取上传包，不支持额外命令或 flags。默认 /usr/bin/docker 和 /var/run/docker.sock，可在本机设置 LIFEOS_DOCKER_BIN/LIFEOS_DOCKER_SOCKET 为绝对路径（仅 Unix socket）。运行前核查镜像和实际容器配置；15 秒默认执行超时、64 KiB 合并输出限制，结束后按唯一运行标签/容器 ID 清理并复查。清理失败时报告 run ID，操作者核对 Docker 容器及标签后手动处理。进程被杀、daemon 不可用或迟到创建可能残留，暂无持久化恢复；不要盲目删除所有容器。此实验并非完整不可信沙箱，不能在公网或 Web 调用。
+
+## 实验运行收据与恢复（第十六轮，待 CI）
+默认 `.lifeos/runtime-runs`，可设置 LIFEOS_RUNTIME_HOME。创建容器前写 pending 收据，记录批准镜像/插件版本、daemon ID、run ID 和容器名；清理后原子更新 cleaned 或 uncertain（丢失创建回复或清理失败），保存可确认退出码，不持久化 stdout/stderr。`pnpm plugin:runtime-experiment list` 查看收据，`pnpm plugin:runtime-experiment recover <run-id> --confirm-local-recovery` 在同 daemon 核对名称和标签并清理本次运行容器。恢复保持未决收据 uncertain，允许重复检查，currentlyAbsent 仅代表该次检查无残留。收据目录为私有可信本机数据，合作锁阻止并发；遗留 .lock 仅在确认操作者全部停止并备份后人工解除。无 fsync/断电、自动孤儿回收或迟到创建永久排除保证。独立授权中心与正式动态生命周期仍待实现。

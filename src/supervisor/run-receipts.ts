@@ -1,0 +1,55 @@
+import { mkdir,lstat,realpath,readFile,readdir,writeFile,rename,rm } from 'node:fs/promises';
+import { resolve,join } from 'node:path';
+import { createHash,randomUUID } from 'node:crypto';
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export type RunReceipt={schema:1;runId:string;pluginId:string;version:string;image:string;name:string;daemon:string;createdAt:string;state:'pending'|'cleaned'|'uncertain';exitCode?:number};
+export type RunJournal={begin:(r:Omit<RunReceipt,'schema'|'daemon'|'createdAt'|'state'>)=>Promise<void>;finish:(id:string,state:'cleaned'|'uncertain',exitCode?:number)=>Promise<void>};
+function validate(v:unknown):RunReceipt{
+ const r=v as RunReceipt;
+ if(!r||r.schema!==1||typeof r.runId!=='string'||r.runId.length!==36||!uuid.test(r.runId)||typeof r.pluginId!=='string'||! /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(r.pluginId)||r.pluginId.length>96||
+ typeof r.version!=='string'||! /^\d+\.\d+\.\d+$/.test(r.version)||typeof r.image!=='string'||r.image.length>512||! /@sha256:[a-f0-9]{64}$/.test(r.image)||
+ r.name!=='lifeos-offline-'+createHash('sha256').update(r.pluginId).digest('hex').slice(0,32)+'-'+r.runId.slice(0,12)||
+ typeof r.daemon!=='string'||!r.daemon||r.daemon.length>256||typeof r.createdAt!=='string'||!Number.isFinite(Date.parse(r.createdAt))||
+ !['pending','cleaned','uncertain'].includes(r.state)||(r.exitCode!==undefined&&(!Number.isInteger(r.exitCode)||r.exitCode<0||r.exitCode>255)))throw Error('invalid run receipt');
+ return r;
+}
+export class RunReceipts{
+ private location:string;
+ constructor(root:string){this.location=resolve(root);}
+ async locked<T>(fn:(root:string)=>Promise<T>){
+  await mkdir(this.location,{recursive:true,mode:0o700});const s=await lstat(this.location);
+  if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe runtime receipt root');
+  const root=await realpath(this.location),lock=join(root,'.lock');
+  await mkdir(lock,{mode:0o700}).catch(e=>{if(e.code==='EEXIST')throw Error('runtime receipts locked; verify no active operator before removing stale lock');throw e;});
+  try{return await fn(root);}finally{await rm(lock,{recursive:true,force:true});}
+ }
+ async read(root:string,id:string){
+  if(typeof id!=='string'||id.length!==36||!uuid.test(id))throw Error('invalid run ID');
+  const p=join(root,id+'.json'),s=await lstat(p);
+  if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>16384)throw Error('unsafe run receipt');
+  const r=validate(JSON.parse(await readFile(p,'utf8')));if(r.runId!==id)throw Error('receipt identity mismatch');return r;
+ }
+ async list(root:string){
+  const out:RunReceipt[]=[];
+  for(const name of (await readdir(root)).sort()){
+   if(name==='.lock'||/^\.tmp-[a-f0-9-]{36}$/.test(name))continue;
+   if(!name.endsWith('.json'))throw Error('unexpected runtime receipt entry');
+   out.push(await this.read(root,name.slice(0,-5)));
+  }
+  return out;
+ }
+ journal(root:string,daemon:string):RunJournal{
+  return {
+   begin:async record=>{
+    const r=validate({...record,schema:1,daemon,createdAt:new Date().toISOString(),state:'pending'});
+    await writeFile(join(root,r.runId+'.json'),JSON.stringify(r),{flag:'wx',mode:0o600});
+   },
+   finish:async(id,state,exitCode)=>{
+    const old=await this.read(root,id);if(old.daemon!==daemon)throw Error('runtime daemon mismatch');
+    const r=validate({...old,state,...(exitCode===undefined?{}:{exitCode})});
+    const temp=join(root,'.tmp-'+randomUUID());
+    try{await writeFile(temp,JSON.stringify(r),{flag:'wx',mode:0o600});await rename(temp,join(root,id+'.json'));}finally{await rm(temp,{force:true});}
+   }
+  };
+ }
+}

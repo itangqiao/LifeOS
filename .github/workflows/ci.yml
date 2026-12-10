@@ -42,6 +42,30 @@ jobs:
           node --experimental-strip-types scripts/plugin-supervisor.ts uninstall ci.smoke "$token" --keep-data
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
           rm -rf "$LIFEOS_PLUGIN_HOME" plugins/ci.smoke /tmp/ci.lifeos-plugin /tmp/ci-plugin-plan.json
+  oci-experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real trusted OCI container smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull docker.io/library/hello-world:latest
+          digest=$(docker image inspect docker.io/library/hello-world:latest --format '{{index .RepoDigests 0}}')
+          digest="docker.io/library/hello-world@${digest##*@}"
+          export LIFEOS_DOCKER_BIN="$(command -v docker)"
+          export LIFEOS_RUNTIME_HOME="$(mktemp -d)"
+          trap 'rm -rf "$LIFEOS_RUNTIME_HOME"' EXIT
+          node --experimental-strip-types scripts/plugin-oci-smoke.ts "$digest"
+          node --experimental-strip-types scripts/plugin-runtime-experiment.ts list > /tmp/lifeos-run-receipts.json
+          node -e "const r=require('/tmp/lifeos-run-receipts.json'); if(r.length!==1||r[0].state!=='cleaned'||r[0].exitCode!==0)process.exit(1)"
+          run_id=$(node -p "require('/tmp/lifeos-run-receipts.json')[0].runId")
+          node --experimental-strip-types scripts/plugin-runtime-experiment.ts recover "$run_id" --confirm-local-recovery
+          test -z "$(docker ps -aq --filter label=lifeos.plugin=ci.offline)"
   application:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
