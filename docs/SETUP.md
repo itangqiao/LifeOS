@@ -20,3 +20,5 @@
 - 开发分支提供 http://127.0.0.1:3000/plugins（文件管理 UI）；与 CLI 共用 LIFEOS_PLUGIN_HOME，不需要额外依赖。仅本地回环，禁止公网及反代。
 
 - PR #6 本机 Web 管理 CI 已通过。静态启停状态保存在既有私有插件收据中；旧记录默认停用。CI 独立安装固定版本 Playwright 1.56.1 与 Chromium，应用依赖和锁文件不变；首次浏览器 CI 待确认。
+
+- CI 固定 Ubuntu 24.04，避免 ubuntu-latest 漂移破坏固定 Playwright 1.56.1。应用依赖锁文件不变，核心仍使用 node:test；浏览器测试需相应 Chromium 环境。

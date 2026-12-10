@@ -45,3 +45,5 @@ pnpm plugin:inspect demo.notes.lifeos-plugin
 
 ## 静态启停与源码预览（开发分支）
 插件安装后默认停用；父级与依赖须有效启用才可启用子模块；暂停保留子模块开关。native HTML 入口可通过 JSON 传输并以转义纯文本预览。当前不解析 HTML、不运行 JS 或服务、不提供插件页面渲染；动态插件需另行设计独立来源、权限及资源隔离。
+
+静态启停可通过 `pnpm plugin:status` 获取 token，再使用 `pnpm plugin:enable <id> <token>` 或 `pnpm plugin:disable <id> <token>`；Web 与 CLI 共享状态语义。

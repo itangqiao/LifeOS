@@ -20,3 +20,6 @@
 
 ## 静态启停（开发分支）
 receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首个启停操作原子替换收据；无需批量迁移。安装默认停用，父级或依赖停用仅使子级有效状态暂停，保留其独立开关。状态令牌绑定所有收据，防止过期操作。预览仅读取有效启用插件声明的 HTML，逐层检查目录与文件；Web 返回 JSON 并使用 React 转义文本展示，不解析 HTML，不执行任何插件脚本，不提供原始 HTML 路由。真实 UI 渲染、进程隔离与权限授予仍待实现。当前仍仅可信本机；禁止公网及反代。
+
+## CLI 启停
+`pnpm plugin:status` 返回真实状态及 token；`pnpm plugin:enable <id> <token>`、`pnpm plugin:disable <id> <token>` 使用与 Web 相同的锁和状态校验。每次操作后使用新 token。原 plugin:list 输出保持兼容。当前启停控制静态源码访问，无进程执行；已加载内容不可强制撤回。
