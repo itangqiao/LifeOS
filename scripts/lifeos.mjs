@@ -4,15 +4,18 @@ import { resolve } from 'node:path';
 import { mkdir, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { parseShellPort } from '../src/supervisor/shell-port.mjs';
 const mode=process.argv[2];
 if(!['dev','start'].includes(mode)||process.argv.length!==3){console.error('Usage: node scripts/lifeos.mjs dev|start');process.exit(2);}
+const shellPort=parseShellPort(process.env.LIFEOS_SHELL_PORT);
+const shellUrl=`http://127.0.0.1:${shellPort}`;
 const require=createRequire(import.meta.url);
 const next=require.resolve('next/dist/bin/next');
 const home=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
 await mkdir(home,{recursive:true,mode:0o700});
 const canonical=await realpath(home);
 const store=createHash('sha256').update(canonical).digest('hex');
-const env={...process.env,LIFEOS_PLUGIN_HOME:canonical,PORT:'3000'};
+const env={...process.env,LIFEOS_PLUGIN_HOME:canonical,LIFEOS_SHELL_PORT:String(shellPort),PORT:String(shellPort)};
 const children=new Set();
 let stopping=false,exitCode=0;
 function stop(code=0){
@@ -54,14 +57,14 @@ async function assertFree(port){
  });
 }
 try{
- await assertFree(3000);await assertFree(3001);
+ await assertFree(shellPort);await assertFree(3001);
  if(!stopping){
  const staticChild=launch('Static origin',['--experimental-strip-types',resolve('scripts/plugin-serve.ts')]);
  await ready('http://127.0.0.1:3001/health',r=>r.headers.get('x-lifeos-service')==='lifeos-static-v1'&&r.headers.get('x-lifeos-store')===store,staticChild);
  if(!stopping){
- const app=launch('LifeOS',[next,mode,'--hostname','127.0.0.1','--port','3000']);
- await ready('http://127.0.0.1:3000/api/modules',()=>true,app);
- if(!stopping)console.log('LifeOS ready: http://127.0.0.1:3000 (static origin 3001)');
+ const app=launch('LifeOS',[next,mode,'--hostname','127.0.0.1','--port',String(shellPort)]);
+ await ready(`${shellUrl}/api/modules`,()=>true,app);
+ if(!stopping)console.log(`LifeOS ready: ${shellUrl} (static origin 3001)`);
  }
  }
 }catch(e){console.error(e instanceof Error?e.message:String(e));stop(1);}

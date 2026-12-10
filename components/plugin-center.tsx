@@ -29,7 +29,15 @@ export default function PluginCenter(){
  function applySnapshot(r:ActivationSnapshot){setPlugins(r.plugins);setActivation(r);setView(v=>v&&r.statuses.some(s=>s.manifest.id===v.id&&s.effective)?v:null);}
  async function refreshHealth(){try{const h=await request<ServiceHealth>(endpoint+'?health=static');setHealth(h);if(h.state!=='ready')setView(v=>v?{...v,rendered:false}:v);}catch{setHealth({state:'unavailable',checkedAt:new Date().toISOString()});setView(v=>v?{...v,rendered:false}:v);}}
  async function load(){applySnapshot(await request<ActivationSnapshot>(endpoint));await refreshHealth();}
- useEffect(()=>{let alive=true;request<ActivationSnapshot>(endpoint).then(r=>{if(alive)applySnapshot(r);}).catch(e=>{if(alive)setError(errorMessage(e));}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[]);
+ useEffect(()=>{
+  let alive=true;
+  // Strict Mode cleans up its first effect before the status request takes the store lock.
+  queueMicrotask(()=>{
+   if(!alive)return;
+   request<ActivationSnapshot>(endpoint).then(r=>{if(alive)applySnapshot(r);}).catch(e=>{if(alive)setError(errorMessage(e));}).finally(()=>{if(alive)setLoading(false);});
+  });
+  return()=>{alive=false;};
+ },[]);
  useEffect(()=>{void refreshHealth();const t=setInterval(()=>void refreshHealth(),15000);return()=>clearInterval(t);},[]);
  async function run(label:string,task:()=>Promise<void>){if(operation.current)return;operation.current=true;setBusy(label);setError('');setNotice('');try{await task();}catch(e){setError(errorMessage(e));}finally{operation.current=false;setBusy('');}}
  function clearFile(){setFile(null);setPreview(null);if(input.current)input.current.value='';}

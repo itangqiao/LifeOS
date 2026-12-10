@@ -34,7 +34,7 @@ SDK API v1、独立打包、静态/受控 OCI 生命周期详见 [插件规范](
 
 静态插件启停及 Chromium 生命周期测试已通过 PR #7。PR #8 已合并并验证 `pnpm plugin:serve`（独立回环端口 3001），用于插件管理中的静态页面预览；仅可信本机使用，需与主服务共享插件存储。
 
-PR #9 已合并：`pnpm dev` / `pnpm start` 统一启动两个服务；单独调试可用 `pnpm dev:shell`、`pnpm start:shell`、`pnpm plugin:serve`。固定回环端口 3000/3001，健康状态可在插件管理中心查看。该统一启动流程已通过 CI。
+`pnpm dev` / `pnpm start` 统一启动两个服务，默认使用回环端口 3000/3001。若 3000 已被其他项目使用，运行 `LIFEOS_SHELL_PORT=3002 pnpm dev` 并打开 http://127.0.0.1:3002。独立预览仍监听 3001，仅允许配置的工作台端口嵌入。分开启动方式见[环境搭建](docs/SETUP.md)。
 
 ## 首个业务插件
 [AI 产品情报](plugins/ai-intelligence/README.md) 提供 Codex/Gemini CLI 官方版本快照，可生成独立安装包；PR #18 已通过确定性生命周期 CI；真实联网采集需单独核查。

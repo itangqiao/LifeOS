@@ -3,6 +3,7 @@
 ## 原型
 - Node.js >=22.16；pnpm 10.11.0（可通过 Corepack 或已安装的 pnpm 使用）。
 - `pnpm install --frozen-lockfile`、`pnpm dev`，打开 http://127.0.0.1:3000。
+- 3000 被占用时，运行 `LIFEOS_SHELL_PORT=3002 pnpm dev` 并打开 http://127.0.0.1:3002。生产构建使用同样的变量运行 `pnpm start`。分开调试时分别运行 `pnpm dev:shell --port 3002` 和 `LIFEOS_SHELL_PORT=3002 pnpm plugin:serve`。两个进程应共享同一插件存储，独立预览服务固定监听 3001。
 - `pnpm test` 使用 Node 内置测试运行器；`pnpm typecheck` 与 `pnpm build` 依赖安装成功后执行。
 - 数据默认在 .lifeos/modules.json，可通过 LIFEOS_DATA_DIR 指定。不要把目录或真实日志提交到 Git。测试使用临时目录。
 - pnpm-lock.yaml 已从成功 CI 的 artifact 对应日志导入（SHA-256：be101146458b66b046803b1daabbc90f97ec04d952778ce8dcbe59eca2f24f88）。本地及 CI 均使用 frozen 安装。依赖更新须同步提交锁文件。
