@@ -10,6 +10,7 @@ import { assertSupportedCatalog,planCatalogWrite,type CatalogWriteRecord } from 
 import { readManagedCatalogPeer } from './managed-registry.ts';
 import { planCatalogActivation } from './catalog-activation.ts';
 import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
+import { acquireStaticStoreLock } from './static-store-lock.ts';
 
 type Receipt={manifest:PluginManifest; installation:string; desiredEnabled:boolean; stateVersion:string};
 export type PluginStatus={manifest:PluginManifest; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
@@ -53,7 +54,10 @@ export class FilesystemSupervisor{
   private location:string;
   private managedRoot:string|undefined;
   private runtimeRoot:string|undefined;
-  constructor(root:string,managedRoot?:string,runtimeRoot?:string){
+  private readonly staticLockWaitMs:number;
+  constructor(root:string,managedRoot?:string,runtimeRoot?:string,staticLockWaitMs=0){
+    if(!Number.isInteger(staticLockWaitMs)||staticLockWaitMs<0||staticLockWaitMs>1000)throw Error('invalid static store lock wait');
+    this.staticLockWaitMs=staticLockWaitMs;
     this.location=resolve(root);
     // Custom stores used by tests/embedders remain isolated unless explicitly paired.
     const configured=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
@@ -65,7 +69,7 @@ export class FilesystemSupervisor{
     if(!(await lstat(this.location)).isDirectory())throw Error('unsafe store root');
     const root=await realpath(this.location);
     const lock=join(root,'.lock');
-    try{await mkdir(lock,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code==='EEXIST')throw Error('store locked; inspect previous operation before recovery');throw e;}
+    await acquireStaticStoreLock(lock,this.staticLockWaitMs);
     try{
       for(const name of ['installed','business','transactions']){
         const p=join(root,name);await mkdir(p,{recursive:true,mode:0o700});await directory(p);
