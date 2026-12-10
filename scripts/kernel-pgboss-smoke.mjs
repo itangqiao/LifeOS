@@ -8,6 +8,7 @@ import {join,isAbsolute} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
 import {bindIntelligenceJob,dispatchIntelligenceJob,INTELLIGENCE_QUEUE,INTELLIGENCE_DAILY_CRON,INTELLIGENCE_DAILY_ZONE} from '../src/supervisor/kernel-scheduled-task.ts';
+import {approveIntelligenceSchedule,revokeIntelligenceSchedule,startIntelligenceScheduleWorker,reconcileIntelligenceSchedule} from '../src/supervisor/kernel-schedule-authority.ts';
 import {listKernelTasks} from '../src/supervisor/kernel-intelligence-task.ts';
 import {buildIntelligencePackage} from '../plugins/ai-intelligence/src/report.ts';
 import {fixtureWithChatGPT} from '../tests/fixtures/ai-release-fixture.ts';
@@ -75,5 +76,22 @@ try{
  const pending=await boss.send(queue,await bindIntelligenceJob(root));assert.ok(pending);
  await boss.cancel(queue,pending);await waitJob(pending,'cancelled');
  assert.equal((await listKernelTasks(root)).length,1);
+ // Actual authorized worker startup and fixed daily registration.
+ const freshBinding=await bindIntelligenceJob(root),grant=await approveIntelligenceSchedule(root,freshBinding.revision);
+ const configured=await startIntelligenceScheduleWorker(root,boss,async()=>{
+  const report=fixtureWithChatGPT();report.checkedAt='2026-12-11T00:00:01.000Z';return report;
+ },()=>new Date('2026-12-11T00:00:01.000Z'));
+ assert.equal(configured.scheduled,true);
+ const registered=await boss.getSchedule(queue);
+ assert.equal(registered.cron,INTELLIGENCE_DAILY_CRON);assert.equal(registered.timezone,INTELLIGENCE_DAILY_ZONE);
+ const authorized={...freshBinding,grantId:grant.id};
+ const scheduled=await boss.send(queue,authorized);assert.ok(scheduled);await waitJob(scheduled,'completed');
+ assert.equal((await listKernelTasks(root)).find(r=>r.id===scheduled).state,'succeeded');
+ const duplicateDay=await boss.send(queue,authorized);assert.ok(duplicateDay);await waitJob(duplicateDay,'failed');
+ await revokeIntelligenceSchedule(root,grant.id);
+ const afterRevoke=await boss.send(queue,authorized);assert.ok(afterRevoke);await waitJob(afterRevoke,'failed');
+ assert.equal((await reconcileIntelligenceSchedule(root,boss)).scheduled,false);
+ assert.equal((await listKernelTasks(root)).length,2);
+ console.log('Authorized pg-boss worker, daily claim, revocation and schedule removal passed');
  console.log('pg-boss 12.41.0 / PostgreSQL 17: daily timezone preview, real cron delivery, restart persistence, exclusive queue, shared task receipt, replay/stale refusal and queued cancellation passed');
 }finally{try{if(boss)await boss.stop();}finally{await rm(root,{recursive:true,force:true});}}

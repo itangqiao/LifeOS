@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-11c：P0 候选验收完成；P1 每日调度持久授权与实际 worker 适配
+- #83 92098db：pg-boss 48633499238 job149463454726 实际 PostgreSQL17、cron、队列重启、排队取消、失效/replay 拒绝全部通过；Foundation48633499010 四job成功、405/405，application149463452420 typecheck/build/Chromium成功。main 1e10cbd，#82 开源复用原则已入主线。继续独立 #83，不变根 lockfile。
+- 持久本机明确审批：schedule-preview/approve/revoke/status CLI，绑定 static installation:state revision 和独立 grantId；私有 approval.json，严格字段/文件权限/短锁，只有显式审批可启用，撤销不依赖队列可用。每天北京时间08:00–08:59只允许一个持久 claim（失败/崩溃同样消耗，不自动补跑），跨撤销/重批保留当天 claim。拒绝旧 grant、旧安装及窗口外投递。用户选择08:00为现有日报方向的默认值，未启用实际用户日程。
+- 复用既有 task ID/收据/取消与 CAS，publication gate 在实际提交期间持有审批锁：撤销成功后不得发布，提交进行中撤销 busy，网络请求可能自然结束；未确认不盲重试。pg-boss queue adapter create/schedule/work/reconcile，固定 cron/timezone/queue、retry=0；撤销后残存 cron 即使投递也被拒绝，显式 reconcile 移除。无通用任务/任意 SQL/HTTP。
+- 三项核心测试及真实 pg-boss worker fixture：审批、单日重复、revocation during collect、失效 revision、实际 worker 注册、成功/重复/撤销投递、reconcile。最新 CI 待核实。仍需集成窗口协调正式固定依赖/传递许可及安全审查、专用本机 queue DB/连接配置、显式 worker 启动部署与运维手册；当前实现授权与可绑定实际 worker 接口，未部署长期生产 worker 或完整 A 日报归档/投递。真实用户环境未访问。
+- P0：新提交验收；P1：集成审核依赖锁及本机 worker 实际部署、A 日报归档与通知复用；P2 暂缓。禁止为定时任务再自研队列。
+
 ## D-11a/b：P1 pg-boss 隔离验证与任务管理安全易用性
 - #78 02f4af4 已合并 main 42a436f；主线 Foundation 48632425616 四 job 成功、Family 48632425819 查询时运行。按 #82 OSS_REUSE_AUDIT.md 候选路线，独立 D 分支。上游 pg-boss 12.41.0（MIT，Node>=22.12/PG>=13），固定候选版本，仅 CI 隔离 npm install，产生实际传递依赖 lockfile artifact；尚无生产依赖/锁文件或完整传递许可与安全审查。参考 https://pgboss.io/api/scheduling 、https://pgboss.io/api/workers 。
 - kernel-scheduled-task.ts 薄适配：固定队列/每日北京时间08:00候选 cron，绑定真实 static installation:state revision，启动前后核验，复用现有刷新计划、CAS、取消/收据。队列 delivery UUID 与权威 task receipt 共用，锁内拒绝已记录 ID；不把队列状态当业务成功，取消/未确认不自动重试。未开放持久生产调度授权、worker、Web queue 或实际自动日报；这是固定 AI 刷新候选而非完整每日归档投递。

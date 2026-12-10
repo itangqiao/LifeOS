@@ -155,15 +155,17 @@ export async function recoverIntelligenceTask(staticRoot:string,id:string){
 /** Bind the existing refresher's own plan to the caller's explicit preview.
  * Its original page CAS protects against disable, reinstall and concurrent
  * content changes. Never hold the global catalog lock across network I/O. */
+export type TaskPublicationGate=<T>(publish:()=>Promise<T>)=>Promise<T>;
 class BoundRefreshSupervisor extends FilesystemSupervisor{
  private expected:Plan;
  private beforePublish?:()=>Promise<void>;
- constructor(root:string,expected:Plan){super(root);this.expected=expected;}
+ private gate?:TaskPublicationGate;
+ constructor(root:string,expected:Plan,gate?:TaskPublicationGate){super(root);this.expected=expected;this.gate=gate;}
  bindPublication(check:()=>Promise<void>){this.beforePublish=check;}
  override async refreshStaticPage(bytes:Buffer,expected:{token:string;sha256:string}){
   if(!this.beforePublish)throw Error('task publication guard missing');
-  await this.beforePublish();
-  return super.refreshStaticPage(bytes,expected);
+  const publish=async()=>{await this.beforePublish!();return super.refreshStaticPage(bytes,expected);};
+  return this.gate?this.gate(publish):publish();
  }
  override async staticRefreshPlan(id:string){
   const current=await super.staticRefreshPlan(id);
@@ -178,11 +180,11 @@ export async function planIntelligenceTask(staticRoot:string){
 /** Trusted local operator entry, one fixed in-repo handler. No caller-supplied
  * command, URL, file path, manifest or task code. The optional collector is
  * a host-only deterministic test seam, never exposed through CLI or HTTP. */
-export async function runIntelligenceTask(staticRoot:string,expected:Plan,collect?:()=>Promise<ReleaseReport>,executionId?:string){
+export async function runIntelligenceTask(staticRoot:string,expected:Plan,collect?:()=>Promise<ReleaseReport>,executionId?:string,publicationGate?:TaskPublicationGate){
  if(executionId!==undefined&&(typeof executionId!=='string'||!uuid.test(executionId)))throw Error('invalid task execution identity');
  if(expected.id!==plugin||!hex.test(expected.token)||!hex.test(expected.sha256))throw Error('exact intelligence refresh plan required');
  const bound={...expected};
- const manager=new BoundRefreshSupervisor(staticRoot,bound);
+ const manager=new BoundRefreshSupervisor(staticRoot,bound,publicationGate);
  await manager.staticRefreshPlan(plugin);
  const dir=(await directory(staticRoot,true))!,lock=join(dir,'.lock');
  try{await mkdir(lock,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code==='EEXIST')throw Error('kernel task busy or stale lock; inspect before recovery');throw e;}
