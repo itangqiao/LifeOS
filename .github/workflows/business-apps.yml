@@ -1,0 +1,59 @@
+name: Business application workspace
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'src/modules/plugin-apps.ts'
+      - 'src/supervisor/**'
+      - 'plugins/**'
+      - 'scripts/business-apps-browser-smoke.mjs'
+      - '.github/workflows/business-apps.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  business-apps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Install fixture generation and browser tools
+        run: |
+          npm install --prefix plugins/family-graph --no-save --no-package-lock --ignore-scripts relationship.js@1.2.9
+          sudo apt-get update -qq
+          sudo apt-get install -y graphviz fonts-noto-cjk
+          npm install --prefix "$RUNNER_TEMP/lifeos-business-browser" --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/lifeos-business-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real business packages and workspace lifecycle (fictional/offline data)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIFEOS_DATA_DIR="$(mktemp -d)"
+          export LIFEOS_PLUGIN_HOME="$LIFEOS_DATA_DIR/plugin-store"
+          export LIFEOS_RUNTIME_HOME="$LIFEOS_DATA_DIR/runtime-runs"
+          export LIFEOS_APPROVAL_HOME="$LIFEOS_DATA_DIR/runtime-approvals"
+          export LIFEOS_MANAGED_HOME="$LIFEOS_DATA_DIR/managed-tools"
+          trap 'rm -rf "$LIFEOS_DATA_DIR"' EXIT
+          node --experimental-strip-types scripts/ai-intelligence-fixture.ts "$LIFEOS_DATA_DIR/ai.lifeos-plugin"
+          node --experimental-strip-types plugins/network-diagnostics/tests/browser-fixture.ts "$LIFEOS_DATA_DIR/network.lifeos-plugin"
+          node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json "$LIFEOS_DATA_DIR/family.lifeos-plugin"
+          node scripts/lifeos.mjs start > /tmp/lifeos-business-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3001/health && curl -fsS http://127.0.0.1:3000/api/plugins >/dev/null; then break; fi
+            sleep 1
+          done
+          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node scripts/business-apps-browser-smoke.mjs "$LIFEOS_DATA_DIR/ai.lifeos-plugin" "$LIFEOS_DATA_DIR/network.lifeos-plugin" "$LIFEOS_DATA_DIR/family.lifeos-plugin"
+          test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
+      - name: Print server log on failure
+        if: failure()
+        run: cat /tmp/lifeos-business-server.log 2>/dev/null || true
