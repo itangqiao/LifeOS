@@ -5,7 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { storeIdentity } from '../src/supervisor/service-health.ts';
 const home=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
 await mkdir(home,{recursive:true,mode:0o700});
-const manager=new FilesystemSupervisor(home);
+const manager=new FilesystemSupervisor(home,undefined,undefined,500);
 const server=createStaticOrigin(manager,await storeIdentity(home));
 server.on('error',e=>{console.error('Static origin failed:',e.message);process.exitCode=1;});
 server.listen(STATIC_PORT,'127.0.0.1',()=>console.log('LifeOS static origin: '+STATIC_ORIGIN));
