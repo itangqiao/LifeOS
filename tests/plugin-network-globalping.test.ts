@@ -10,7 +10,7 @@ test('Globalping permits only bounded explicit selectors and fixed public target
  assert.deepEqual(options.locations,[{country:'HK',limit:1},{country:'SG',asn:13335,limit:1},{country:'JP',limit:1}]);
  assert.deepEqual(parseLocations('SG+Cloudflare'),[{country:'SG',network:'Cloudflare',limit:1}]);
  for(const x of ['','HK,HK','HK,SG,JP,US','HK+AS4294967296','https://host','SG+<script>'])assert.throws(()=>parseLocations(x));
- const p=buildMeasurement(options);assert.equal(p.target,'1.1.1.1');assert.equal(p.limit,3);assert.equal(p.measurementOptions.packets,3);
+ const p=buildMeasurement(options);assert.equal(p.target,'1.1.1.1');assert.equal('limit' in p,false);assert.equal('ipVersion' in p.measurementOptions,false);assert.equal(p.locations.reduce((n,l)=>n+l.limit,0),3);assert.equal(p.measurementOptions.packets,3);
 });
 test('Globalping normalizes per-probe statistics, preserves offline and excludes private payload',()=>{
  const r=parseMeasurement(measurement('finished',[probe,{...probe,result:{status:'offline'}},{...probe,result:{...probe.result,stats:{total:-1}}}]),'fixture123',options,3);
@@ -46,4 +46,10 @@ test('Globalping rejects invalid IDs, limits polling and classifies incomplete t
  calls=0;
  const done=await collectGlobalping(options,async()=>++calls===1?json({id:'fixture123',probesCount:1}):json(measurement('finished',[probe])),pause);
  assert.equal(done.state,'finished');assert.equal(done.reason,null);
+});
+
+test('Globalping per-location caps constrain actual accepted probe count',async()=>{
+ const single={type:'ping' as const,locations:parseLocations('SG')};let calls=0;
+ const result=await collectGlobalping(single,async(_url,init)=>{calls++;const body=JSON.parse(String(init?.body));assert.deepEqual(body,{type:'ping',target:'1.1.1.1',locations:[{country:'SG',limit:1}],inProgressUpdates:false,measurementOptions:{protocol:'ICMP',packets:3}});return json({id:'fixture123',probesCount:2},202);},pause);
+ assert.equal(calls,1);assert.equal(result.reason,'INVALID_METRIC');assert.equal(result.state,'partial');
 });
