@@ -1,45 +1,40 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-11，第四十九轮（I-22）。实际 Git/PR/CI 优先于快照。
+更新：2026-12-11，第五十轮（I-23）。实际 Git/PR/CI 优先于快照。
 
 ## 快速恢复
-读 AGENTS、ROADMAP、PRODUCT、本文件和各独立 docs/workstreams/。独立分支/worktree；集成窗口核实最新 head、实际 job、代码/依赖/未决审查后固定 SHA 合并，维护全局文档。禁止强推、覆盖其他窗口或提前开放生产权限。P0/P1/P2 待办及继续/暂停判断必保留。
+读 AGENTS、ROADMAP、PRODUCT、本文件与各独立 docs/workstreams/。独立分支/worktree；集成窗口按最新 head、实际 job、代码、依赖与未决审查固定 SHA 合并，维护全局文档。禁止强推、覆盖他人分支、提前开放生产权限。P0/P1/P2 与继续/暂停判断必保留。
 
 ## 本轮主线
-- main c8912935160e6bd8df557eb7d3397e450fe59c65。#70 固定 994b02b，48619472062 四 job 成功，合并 c3d73ff。上一 main 48619247537 四 job、48619247644 PG 成功。
-- #68 固定 17aa88d，家谱 48618432480 实际 55/55、静态/虚构原型及本机编辑 Chromium：空白新建、修改、0600 独占保存、旧版本保留、重开、旧 revision 409 成功。48618432711 资源专项成功，48618432963 确定性三 job 成功（旧 AI live probe 失败单列）。三业务 48618432416 初次 job149409748366 在卸载确认下一步超时，单独重跑 job149414869219 成功。8个 C 文件，无未决线程，固定 SHA 合并 c891293。
-- #68 仅可信单用户独立 loopback CLI（--local-new --save-dir 或 --local-archive FILE --save-dir），明文私有版本文件，输入路径由操作者指定，浏览器无任意路径输入；禁止公网/反向代理，未开放正式宿主认证或真实用户数据验收。
-- #60 旧 family_archive_v1/text revision 与已合并 #56 lifeos_archive_v1/uuid + installationId opaque version 契约不同；评论7596714788，按 C 核心优先决定保持 Draft 暂停，不重复自建表。后续通过固定 Broker 适配 FamilyResourcePort。
-- #69 旧 c7730bd 三 PR 专项成功，但 push 48618691066 的重跑 job149413613548 停用后状态断言仍失败；最新 head 已变化，保留 Ready、等待新验收。不得仅凭旧成功判断。
-- #72 独立共享修复（非 D 分支）：多标签轮询与静态来源共用内层锁，存在短时竞争可能；日志只有超时，根因未确认。仅 Web API/独立来源启用最大500ms获取等待、CLI默认 fail-fast；不重试业务回调、不删除 peer lock、外层协调/token/审批不变。三个真实临时目录回归。初次 3672d59 的 48620494118 因我引入 TS parameter property 与 Node strip-only 不兼容而失败，已用普通字段修复 5dbc72f，最新 CI 待查。不要放宽现有浏览器断言。
-- #71 持久资源授权和事务协调新 PR 已提交，前一查询四 workflow 总体成功，尚未审查实际 job/权限实现；生产 authority 仍须认证/实际 runtime evidence 与驱动。
-- 七项排除保持；dev.49 为开发检查点。最终 main CI 待复核。
+- main 7e3c5d0ef415963ad9b9df5b065578627fa0ad81。#72 固定5dbc72f，Foundation48620953117 四job、377/377；三项真实临时目录锁回归，三业务48620953166 与家谱48620953264 成功，合并0b82366。Web/静态来源内层锁最长500ms；CLI fail-fast、外层锁及token不变，不重试业务写入或删锁。
+- #73 固定20c67fb，48621154321 四job成功，合并2f9ce31；dev.49 入主线。
+- #69 固定7a0ff22 旧网络job149417836334 实际 activation HTTP409 store locked。保留B原分支，独立 feat/network-integration-lock-7a0ff22 / cbfc003，基线2f9ce31与7个B原始blob双父合成；网络48621830883 job149421901933 实际静态、移动、离线原型及origin隔离成功，Foundation48621830715 四job、PG48621830653 成功。固定SHA合并b16cbbb；实际tree 1d35ad9f29cdef471da87a6c21404f070f65a82e 与验收树完全一致。该次409有证据，其他历史超时不能全部归因。离线配置导入导出与历史证据预览，不授权执行、不保存、不读取用户文件。
+- #71 固定最新314f17e，Foundation48621954661 四job、384/384；PG48621954778、Family48621954803、三业务48621954788 成功。实际OCI job149422331571 验证 bound offline service liveness/drain/cleanup、mixed parent卸载及旧工具恢复。此前2d255ec PG48621008008 真实 cross-process grant/lifecycle lock、CAS、权限漂移及保留行通过；最新PG仍成功。23个D独立增量，无未决线程，合并7e3c5d0。
+- #71 内部持久 grant绑定主体/安装实例/revision/manifest/resource/operation/expiry，撤销与生命周期锁持有至数据库COMMIT；16项namespace审查。offline-service-v1 仅 managed service、精确审批、最长60秒，无网络/UI/DB、只读受限容器；收据绑定实例/revision/manifest hash/image ID。advisory liveness不能授予资源。生产 service profile、真实lease、认证、驱动、受控通信与专用数据库完整安全仍关闭。
+- 最新 main PG48622559584成功；Foundation48622559472及Family48622559594查询时运行中。七项排除保持，dev.50 开发检查点。
 
-## 在途 PR（查询快照）
+## 在途
 | PR | head | 状态 | 内容 |
 |---|---|---|---|
-| #72 | 5dbc72f | Draft | fix(workspace): P0 多标签读取与生命周期锁竞争 |
-| #71 | 2d255ec | Draft | feat(kernel): 持久资源授权、真实注册表准入与数据库权限复核 |
-| #69 | 7a0ff22 | Ready | feat(network): B-16 配置迁移与历史证据离线预览 |
-| #60 | 180e643 | Draft | feat(family): PostgreSQL 单档案持久化计划预研 |
+| #74 | eacfedd | Draft | 重庆永川地区与历史称谓，尚未审查 |
+| #60 | 180e643 | Draft 暂停 | 旧自建SQL与统一Broker不同；后续复用固定档案Broker |
 
-## 优先级待办
+## 分级待办
 ### P0 — 必须解决
-- [ ] #72 最新 CI，确认真实三业务与家谱浏览器、网络失败路径复验，安全审查后合并。需要明确真实根因/错误响应，避免盲目重试。
-- [ ] #71 持久资源 grant/lifecycle 排他与 PostgreSQL 实际事务审查，生产认证/实际运行证据仍需落地。
-- [ ] 用户本机拉取、重启、实际三应用及真实家谱独立编辑验收（需要操作者环境）。
-- [ ] 最新 main 与 dev.49 文档 CI。
+- [ ] 用户本机拉取、重启、实际三应用与独立家谱编辑验收，需要操作者环境。
+- [ ] 真实动态业务接入前建立权威 runtime lease、认证主体、受控通信及任务授权/停止；#71 offline liveness仅观察。
+- [ ] 最新 main 与 dev.50 文档 CI。
 
 ### P1 — 主要功能
-- [ ] #69 新 head 的配置迁移、历史证据及真实浏览器复验，协调 P0 后合并。
-- [ ] 统一受控动态页面入口、任务调度/停止、实际网络工具和自动日报通知。
-- [ ] 家谱通过统一 Broker 的持久化适配，#60 旧 SQL 暂缓，避免重复实现。
+- [ ] 实现最小受控动态业务入口与可实际执行的任务中心，优先一个闭环，避免堆叠纯预研。
+- [ ] 真实用户网络/代理/双主机与工具验收；自动日报调度及通知依赖权限契约。
+- [ ] 家谱持久化通过统一Broker适配，旧#60暂缓；#74 按实际来源与用户业务范围验收。
 
 ### P2 — 可暂缓
-- [ ] 安装、视觉、快捷操作、SDK 开发体验及重复离线原型迭代。
+- [ ] UI、安装、快捷操作、SDK细节及重复离线原型。
 
 ## 继续/暂停判断
-建议继续 P0 #72/#71。静态三应用与本机独立家谱编辑已经具备开发环境使用条件，可先本机验证；生产权限仍关闭。明文资料和真实网络报告仅本机，禁止公开提交。#35 keep-only 卸载有效，禁止盲删锁。无需为了 P2 持续开发。
+静态三应用和本机独立家谱编辑已经具备开发环境使用条件，优先用户实际验证。继续开发重点是正式受控动态运行/任务闭环；P2暂停。可信合作本机锁、禁止盲删锁，真实个人资料、密钥、诊断报告不得提交公开仓库。生产数据库和动态权限未经授权验收保持关闭。
 
 ## 长期决策
-DLC、父子依赖、物理卸载、默认保留数据及二次确认清除、共享资源保留；1Panel 风格、Next.js/TS、node:test + Playwright。公开仓库禁止私人数据、密钥与运行日志。本轮远端审查/隔离 CI，未访问用户本机或生产数据库。
+DLC、父子依赖、物理卸载、默认保留数据及二次确认清除、共享资源保留；1Panel风格、Next.js/TS、node:test + Playwright。远端审查与隔离CI，未访问用户本机或生产数据库。
