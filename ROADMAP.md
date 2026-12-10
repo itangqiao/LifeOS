@@ -11,6 +11,8 @@
 - [x] 基础工作台、规划模块目录、核心 CI、frozen lockfile（PR #1–2）
 - [x] SDK API v1 Manifest、校验 CLI、示例（PR #3）
 - [x] 基础管理页面 Chromium 生命周期验收（PR #7；完整视觉和无障碍验收另行开展）
+- [x] 真实启用应用侧栏、首页及独立业务页（P0 #62，362/362、Chromium）
+- [ ] 真实用户本机工作台验收、规划目录只读化及统一应用体验
 - [ ] Kernel 公共服务契约、认证、PostgreSQL/Drizzle、成熟 UI 组件适配
 
 ## V0.2 Plugin Engine（部分能力提前落地）
