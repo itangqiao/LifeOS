@@ -16,3 +16,5 @@ backups/
 *.log
 *.tsbuildinfo
 .DS_Store
+
+*.lifeos-plugin

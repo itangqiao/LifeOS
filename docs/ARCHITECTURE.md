@@ -13,3 +13,6 @@ Next.js 静态打包模块的禁用不等同于物理卸载。须用独立构建
 
 ## SDK 当前落地
 packages/plugin-sdk 为无运行时第三方依赖的 TypeScript 声明校验包，统一 API 版本、精确依赖、资源归属与入口路径；scripts/plugin-validate.ts 提供离线校验。为支持无依赖 CI 核心测试，当前使用小型显式校验器，后续根据需要评估 Zod 或 JSON Schema。独立执行与真实资源清理属于 Supervisor 的职责。
+
+## 小型插件包
+开发者 CLI 生成独立静态入口，SDK package.ts 提供受限 JSON 文件包及 SHA-256 校验；此阶段不依赖归档库，不进行解包或执行。后续独立 Supervisor 消费已验证包，并增加来源信任、事务化落盘、进程和前端隔离。大型插件优先评估成熟 OCI/归档机制。

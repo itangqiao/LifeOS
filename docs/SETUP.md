@@ -9,4 +9,6 @@
 - 原压缩包 12 项测试在 Node 22.16 本地通过；此导入分支的 UI 及存储适配有调整，已由 CI 48557717334、48558193101 确认核心测试、类型、生产构建和 HTTP smoke；锁定依赖后 CI 48558465434 全部通过，PR #2 已合并。
 - 尚无认证；只允许回环访问，不应配置反向代理或绑定公网。PostgreSQL 与 Docker 部署后续实现。
 
-- SDK workspace 包无额外依赖；使用 `pnpm plugin:validate plugins/example/manifest.json` 检查示例声明。新增包后的 frozen CI 待确认。
+- SDK workspace 包无额外依赖；使用 `pnpm plugin:validate plugins/example/manifest.json` 检查示例声明。PR #3 frozen CI 48559152218 已通过。
+
+- 插件开发命令见 docs/PLUGIN_SPEC.md；新增命令使用现有 Node 运行环境，无额外依赖。*.lifeos-plugin 默认忽略，避免把运行包及业务文件提交到公开仓库。

@@ -25,3 +25,14 @@ pnpm plugin:validate plugins/example/manifest.json
 - 示范插件端到端测试：安装→运行→停用→升级→保留数据卸载→重装→确认清除→残留检查。
 
 现有工作台仍使用原型目录状态机。SDK 校验器尚未连接 Supervisor、数据库或执行器，不代表安装成功；后续新增插件须使用 SDK 契约。
+
+## 独立包格式 v1（开发分支）
+
+```sh
+pnpm plugin:create demo.notes '我的笔记'
+pnpm plugin:validate plugins/demo.notes/manifest.json
+pnpm plugin:pack plugins/demo.notes demo.notes.lifeos-plugin
+pnpm plugin:inspect demo.notes.lifeos-plugin
+```
+
+采用小型 JSON 包（format、manifest、files），每个文件包含 dist/ 相对路径、字节数、SHA-256、规范 Base64。只收录 manifest 和 dist 文件，避免默认收录源码、配置及依赖；dist 内仍须人工审查敏感内容。最多 256 个文件、每文件 2 MiB、总载荷 8 MiB、JSON 12 MiB。拒绝路径穿越、链接、大小写冲突及缺失入口。SHA-256 仅验证内容完整性，不能证明发布者身份。包适合初期小型静态插件，后续评估成熟归档/签名规范；暂不支持直接安装运行、解包或不可信并发修改的构建目录。静态 UI 的隔离及动态服务运行仍由后续 Supervisor 实现。

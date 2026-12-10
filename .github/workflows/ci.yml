@@ -21,6 +21,13 @@ jobs:
           node-version: '22'
       - run: node --experimental-strip-types --test tests/*.test.ts
       - run: node --experimental-strip-types scripts/plugin-validate.ts plugins/example/manifest.json
+      - name: Plugin CLI smoke
+        run: |
+          set -eu
+          node --experimental-strip-types scripts/plugin-create.ts ci.smoke 'CI smoke'
+          node --experimental-strip-types scripts/plugin-package.ts pack plugins/ci.smoke /tmp/ci.lifeos-plugin
+          node --experimental-strip-types scripts/plugin-package.ts inspect /tmp/ci.lifeos-plugin
+          rm -rf plugins/ci.smoke /tmp/ci.lifeos-plugin
   application:
     runs-on: ubuntu-latest
     timeout-minutes: 15
