@@ -6,7 +6,7 @@ import {once} from 'node:events';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
-import {listKernelTasks,planIntelligenceTask,runIntelligenceTask,observeKernelTasks,recoverIntelligenceTask} from '../src/supervisor/kernel-intelligence-task.ts';
+import {listKernelTasks,planIntelligenceTask,runIntelligenceTask,observeKernelTasks,recoverIntelligenceTask,requestIntelligenceTaskCancellation} from '../src/supervisor/kernel-intelligence-task.ts';
 import {buildIntelligencePackage} from '../plugins/ai-intelligence/src/report.ts';
 import {fixtureWithChatGPT} from './fixtures/ai-release-fixture.ts';
 const manifest=JSON.parse(await readFile(new URL('../plugins/ai-intelligence/manifest.json',import.meta.url),'utf8'));
@@ -99,4 +99,43 @@ test('actual interrupted process remains blocked; explicit recovery preserves re
   if(child&&child.exitCode===null&&child.signalCode===null){const exited=once(child,'exit');child.kill('SIGKILL');await exited;}
   await rm(root,{recursive:true,force:true});
  }
+});
+
+test('accepted cancellation is durable and prevents any page publication',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'lifeos-task-cancel-'));
+ try{
+  const s=await fixture(root),plan=await planIntelligenceTask(root);
+  const done=await runIntelligenceTask(root,plan,async()=>{
+   const row=(await listKernelTasks(root))[0];
+   assert.equal(row.state,'running');if(row.state!=='running')assert.fail();
+   assert.equal(row.phase,'collecting');
+   const accepted=await requestIntelligenceTaskCancellation(root,row.id);
+   assert.equal(accepted.state,'cancel-requested');
+   assert.deepEqual(await requestIntelligenceTaskCancellation(root,row.id),accepted);
+   const next=fixtureWithChatGPT();next.checkedAt='2026-12-10T15:00:00.000Z';return next;
+  });
+  assert.equal(done.state,'cancelled');assert.equal((await s.staticRefreshPlan(manifest.id)).sha256,plan.sha256);
+  await assert.rejects(requestIntelligenceTaskCancellation(root,done.id),/active task lock/);
+  const next=await runIntelligenceTask(root,await planIntelligenceTask(root),async()=>fixtureWithChatGPT());
+  assert.equal(next.state,'succeeded');
+ }finally{await rm(root,{recursive:true,force:true});}
+});
+test('publication phase refuses cancellation and retains acknowledged result',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'lifeos-task-publish-'));
+ const original=FilesystemSupervisor.prototype.refreshStaticPage;
+ try{
+  await fixture(root);const plan=await planIntelligenceTask(root);
+  let checked=false;
+  // Narrow host fixture intercepts actual CAS only after task has durably
+  // entered publishing. No production option exposes this seam.
+  FilesystemSupervisor.prototype.refreshStaticPage=async function(bytes,expected){
+   const row=(await listKernelTasks(root))[0];
+   assert.equal(row.state,'running');if(row.state!=='running')assert.fail();
+   assert.equal(row.phase,'publishing');
+   await assert.rejects(requestIntelligenceTaskCancellation(root,row.id),/publication started/);
+   checked=true;return original.call(this,bytes,expected);
+  };
+  const done=await runIntelligenceTask(root,plan,async()=>fixtureWithChatGPT());
+  assert.equal(checked,true);assert.equal(done.state,'succeeded');
+ }finally{FilesystemSupervisor.prototype.refreshStaticPage=original;await rm(root,{recursive:true,force:true});}
 });

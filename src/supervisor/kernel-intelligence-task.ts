@@ -14,7 +14,7 @@ const hex=/^[a-f0-9]{64}$/;
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 type Plan={id:string;token:string;sha256:string};
 type TaskBase={schema:1;id:string;task:typeof task;pluginId:typeof plugin;startedAt:string;expectedSha256:string};
-export type TaskReceipt=TaskBase&({state:'running'}|{state:'unconfirmed';finishedAt:string}|{state:'succeeded';finishedAt:string;changed:boolean;sha256:string;checkedAt:string;changeCount:number;historicalSources:number});
+export type TaskReceipt=TaskBase&({state:'running';phase?:'collecting'|'cancel-requested'|'publishing'}|{state:'unconfirmed'|'cancelled';finishedAt:string}|{state:'succeeded';finishedAt:string;changed:boolean;sha256:string;checkedAt:string;changeCount:number;historicalSources:number});
 const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 function parseReceipt(v:unknown):TaskReceipt{
  const x=v as TaskReceipt;
@@ -23,9 +23,11 @@ function parseReceipt(v:unknown):TaskReceipt{
  if(x.state==='succeeded'){
   keys.push('finishedAt','changed','sha256','checkedAt','changeCount','historicalSources');
   if(!date(x.finishedAt)||!date(x.checkedAt)||typeof x.changed!=='boolean'||!hex.test(x.sha256)||!Number.isSafeInteger(x.changeCount)||x.changeCount<0||!Number.isSafeInteger(x.historicalSources)||x.historicalSources<0||x.historicalSources>6)throw Error('invalid kernel task result');
- }else if(x.state==='unconfirmed'){
+ }else if(x.state==='unconfirmed'||x.state==='cancelled'){
   keys.push('finishedAt');if(!date(x.finishedAt))throw Error('invalid kernel task completion');
- }else if(x.state!=='running')throw Error('invalid kernel task state');
+ }else if(x.state==='running'){
+  if(x.phase!==undefined){if(!['collecting','cancel-requested','publishing'].includes(x.phase))throw Error('invalid kernel task phase');keys.push('phase');}
+ }else throw Error('invalid kernel task state');
  if(Object.keys(x).length!==keys.length||keys.some(k=>!Object.hasOwn(x,k)))throw Error('unexpected kernel task receipt field');
  return x;
 }
@@ -43,10 +45,10 @@ async function directory(staticRoot:string,create:boolean){
  return dir;
 }
 async function records(dir:string){
- const names=await readdir(dir);if(names.length>501)throw Error('kernel task history capacity exceeded');
+ const names=await readdir(dir);if(names.length>502)throw Error('kernel task history capacity exceeded');
  const result:TaskReceipt[]=[];
  for(const name of names.sort()){
-  if(name==='.lock'){await privateDirectory(join(dir,name));continue;}
+  if(name==='.lock'||name==='.control-lock'){await privateDirectory(join(dir,name));continue;}
   if(!name.endsWith('.json')||!uuid.test(name.slice(0,-5)))throw Error('unexpected kernel task artifact; inspect before recovery');
   const p=join(dir,name),s=await lstat(p);
   if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>4096||(s.mode&0o077)!==0||(typeof process.getuid==='function'&&s.uid!==process.getuid()))throw Error('unsafe kernel task receipt');
@@ -65,20 +67,55 @@ export async function listKernelTasks(staticRoot:string){
  const dir=await directory(staticRoot,false);
  return dir?records(dir):[];
 }
-async function observeLock(dir:string){
- try{await privateDirectory(join(dir,'.lock'));return true;}
+async function observeLock(dir:string,name='.lock'){
+ try{await privateDirectory(join(dir,name));return true;}
  catch(e){if(missing(e))return false;throw e;}
 }
 export async function observeKernelTasks(staticRoot:string){
  const dir=await directory(staticRoot,false);
- const before=dir?await observeLock(dir):false,rows=dir?await records(dir):[],after=dir?await observeLock(dir):false;
+ const before=dir?(await observeLock(dir)||await observeLock(dir,'.control-lock')):false,rows=dir?await records(dir):[],after=dir?(await observeLock(dir)||await observeLock(dir,'.control-lock')):false;
  return {checkedAt:new Date().toISOString(),advisory:true as const,locked:before||after,total:rows.length,
   running:rows.filter(r=>r.state==='running').length,unconfirmed:rows.filter(r=>r.state==='unconfirmed').length,
   records:rows.slice(0,100).map(r=>({id:r.id,task:r.task,pluginId:r.pluginId,state:r.state,startedAt:r.startedAt,
-   ...(r.state==='running'?{}:{finishedAt:r.finishedAt}),
+   ...(r.state==='running'?{phase:r.phase??'unknown'}:{finishedAt:r.finishedAt}),
    ...(r.state==='succeeded'?{checkedAt:r.checkedAt,changed:r.changed,changeCount:r.changeCount,historicalSources:r.historicalSources}:{})}))};
 }
 export type KernelTaskSnapshot=Awaited<ReturnType<typeof observeKernelTasks>>;
+/** A short separate control lock serializes cancellation and the irreversible
+ * publication boundary. Never remove a stale lock automatically. */
+async function withControl<T>(dir:string,fn:()=>Promise<T>):Promise<T>{
+ const lock=join(dir,'.control-lock'),deadline=Date.now()+1000;
+ for(;;){
+  try{await mkdir(lock,{mode:0o700});break;}
+  catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;if(Date.now()>=deadline)throw Error('kernel task control busy or stale lock');await new Promise(r=>setTimeout(r,25));}
+ }
+ try{return await fn();}
+ finally{try{await rmdir(lock);}catch{try{console.warn('kernel task control lock cleanup failed; inspect before recovery');}catch{/* diagnostic only */}}}
+}
+async function currentRunning(dir:string,id:string){
+ const all=await records(dir),running=all.filter(r=>r.state==='running');
+ const row=running[0];
+ if(running.length!==1||!row||row.id!==id||row.state!=='running')throw Error('current running task required');
+ return row;
+}
+/** Accepted cancellation forbids subsequent publication by this task.
+ * Existing network requests may finish; this is cooperative cancellation,
+ * not a promise to interrupt the collector or undo an earlier commit. */
+export async function requestIntelligenceTaskCancellation(staticRoot:string,id:string){
+ if(typeof id!=='string'||!uuid.test(id))throw Error('exact task ID required');
+ const dir=await directory(staticRoot,false);
+ if(!dir)throw Error('task history not found');
+ return withControl(dir,async()=>{
+  if(!await observeLock(dir))throw Error('active task lock required');
+  const row=await currentRunning(dir,id);
+  if(row.phase==='cancel-requested')return {id,state:'cancel-requested' as const};
+  if(row.phase!=='collecting')throw Error('task publication started or phase unknown; cancellation refused');
+  await save(dir,{...row,phase:'cancel-requested'});
+  return {id,state:'cancel-requested' as const};
+ });
+}
+class CancelBeforePublish extends Error{}
+
 /** An operator verifies that the old writer is gone and explicitly removes
  * its stale lock before using this entry. Never steal a lock, mark success
  * from a page hash, retry network collection or mutate the business page.
@@ -90,13 +127,16 @@ export async function recoverIntelligenceTask(staticRoot:string,id:string){
  const lock=join(dir,'.lock');
  try{await mkdir(lock,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code==='EEXIST')throw Error('kernel task busy or stale lock; inspect before recovery');throw e;}
  try{
+  return await withControl(dir,async()=>{
   const all=await records(dir),row=all.find(r=>r.id===id);
   if(!row)throw Error('task receipt not found');
   if(row.state!=='running')throw Error('only an interrupted running receipt can be recovered');
   if(all.filter(r=>r.state==='running').length!==1)throw Error('ambiguous running task receipts; inspect manually');
-  const next:TaskReceipt={...row,state:'unconfirmed',finishedAt:new Date().toISOString()};
+  const {phase:_,...base}=row;
+  const next:TaskReceipt={...base,state:'unconfirmed',finishedAt:new Date().toISOString()};
   await save(dir,next);
   return next;
+  });
  }finally{
   try{await rmdir(lock);}catch{try{console.warn('kernel task lock cleanup failed; inspect before recovery');}catch{/* diagnostic only */}}
  }
@@ -106,7 +146,14 @@ export async function recoverIntelligenceTask(staticRoot:string,id:string){
  * content changes. Never hold the global catalog lock across network I/O. */
 class BoundRefreshSupervisor extends FilesystemSupervisor{
  private expected:Plan;
+ private beforePublish?:()=>Promise<void>;
  constructor(root:string,expected:Plan){super(root);this.expected=expected;}
+ bindPublication(check:()=>Promise<void>){this.beforePublish=check;}
+ override async refreshStaticPage(bytes:Buffer,expected:{token:string;sha256:string}){
+  if(!this.beforePublish)throw Error('task publication guard missing');
+  await this.beforePublish();
+  return super.refreshStaticPage(bytes,expected);
+ }
  override async staticRefreshPlan(id:string){
   const current=await super.staticRefreshPlan(id);
   if(id!==plugin||current.token!==this.expected.token||current.sha256!==this.expected.sha256)throw Error('stale kernel task plan; refresh preview');
@@ -134,18 +181,31 @@ export async function runIntelligenceTask(staticRoot:string,expected:Plan,collec
   await manager.staticRefreshPlan(plugin);
   const manifest=JSON.parse(await readFile(new URL('../../plugins/ai-intelligence/manifest.json',import.meta.url),'utf8'));
   const row:TaskBase={schema:1,id:randomUUID(),task,pluginId:plugin,startedAt:new Date().toISOString(),expectedSha256:bound.sha256};
-  await save(dir,{...row,state:'running'});
+  await withControl(dir,()=>save(dir,{...row,state:'running',phase:'collecting'}));
+  manager.bindPublication(()=>withControl(dir,async()=>{
+   const active=await currentRunning(dir,row.id);
+   if(active.phase==='cancel-requested')throw new CancelBeforePublish('task cancelled before publication');
+   if(active.phase!=='collecting')throw Error('task publication phase mismatch');
+   await save(dir,{...active,phase:'publishing'});
+  }));
   try{
    const membership=collect?undefined:await loadMembershipView(),history=collect?undefined:await loadHistoryDashboard();
    const result=await refreshIntelligenceResilient(manager,manifest,collect??collectFullIntelligence,membership,history);
    const historicalSources=result.sources.reduce((n,s)=>n+Number(s.latest.status==='historical')+Number(s.recent.status==='historical'),0)+Number(result.chatgpt?.status==='historical')+Number(result.models?.status==='historical');
    const done:TaskReceipt={...row,state:'succeeded',finishedAt:new Date().toISOString(),changed:result.changed,sha256:result.sha256,checkedAt:result.checkedAt,changeCount:result.changeCount,historicalSources};
-   await save(dir,done);return done;
+   await withControl(dir,async()=>{
+    const active=await currentRunning(dir,row.id);
+    if(active.phase!=='publishing')throw Error('task publication state unconfirmed');
+    await save(dir,done);
+   });return done;
   }catch{
    // A failure can happen after the refresh CAS committed. Do not label it
    // a definite rollback, save raw source errors or blindly retry.
-   const uncertain:TaskReceipt={...row,state:'unconfirmed',finishedAt:new Date().toISOString()};
-   await save(dir,uncertain);return uncertain;
+   return withControl(dir,async()=>{
+    const active=await currentRunning(dir,row.id);
+    const terminal:TaskReceipt={...row,state:active.phase==='cancel-requested'?'cancelled':'unconfirmed',finishedAt:new Date().toISOString()};
+    await save(dir,terminal);return terminal;
+   });
   }
  }finally{
   try{await rmdir(lock);}catch{try{console.warn('kernel task lock cleanup failed; inspect before recovery');}catch{/* diagnostic only */}}

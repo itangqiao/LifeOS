@@ -33,7 +33,10 @@ try{
  const taskResponse=await fetch('http://127.0.0.1:3000/api/kernel-tasks');
  assert.equal(taskResponse.status,200);assert.equal((await taskResponse.json()).total,0);
  assert.equal((await fetch('http://127.0.0.1:3000/api/kernel-tasks',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
- assert.equal((await fetch('http://127.0.0.1:3000/api/kernel-tasks',{method:'POST'})).status,405);
+ assert.equal((await fetch('http://127.0.0.1:3000/api/kernel-tasks',{method:'POST'})).status,403);
+ const taskPost=body=>fetch('http://127.0.0.1:3000/api/kernel-tasks',{method:'POST',headers:{'Origin':'http://127.0.0.1:3000','Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await taskPost({action:'run',task:'arbitrary.command',command:'whoami'})).status,400);
+ assert.equal((await taskPost({action:'preview',task:'ai.intelligence.refresh'})).status,409);
  await page.getByRole('button',{name:'运行记录',exact:true}).click();
  const runs=page.getByRole('region',{name:'实验运行记录'});
  await runs.getByText('ci.completed',{exact:true}).waitFor();
@@ -174,6 +177,13 @@ try{
   await intelligence.getByText('Refreshed fixture stable',{exact:true}).first().waitFor();
   await intelligence.getByText('Refreshed fixture ChatGPT update',{exact:true}).waitFor();
 
+  await page.getByRole('button',{name:'业务任务',exact:true}).click();
+  const previewPanel=page.getByRole('region',{name:'业务任务记录'});
+  await previewPanel.getByRole('button',{name:'发起情报刷新'}).click();
+  await previewPanel.getByRole('button',{name:'确认执行'}).waitFor();
+  await previewPanel.getByRole('button',{name:'返回',exact:true}).click();
+  assert.equal((await taskPost({action:'run',task:'ai.intelligence.refresh',token:'0'.repeat(64),sha256:'0'.repeat(64),confirm:'ai.intelligence.refresh'})).status,409);
+  assert.equal((await taskPost({action:'cancel',id:'00000000-0000-0000-0000-000000000000',confirm:'wrong'})).status,400);
   runFixtureRefresh(process.execPath,['--experimental-strip-types','scripts/kernel-task-fixture.ts'],{stdio:'inherit',timeout:20000});
   await page.getByRole('button',{name:'业务任务',exact:true}).click();
   const taskPanel=page.getByRole('region',{name:'业务任务记录'});

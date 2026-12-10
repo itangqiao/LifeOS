@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-10d：P0 本机业务任务执行与提交前取消
+- 基线 #78 dcc078c，Foundation 48625550366 core/OCI 成功、独立旧 live probe 失败、application 运行；真实任务 48625532947/48625550322 均通过；Family/三业务查询时运行，main db08357。沿独立 D PR。
+- 复用固定 AI 刷新与 CAS；POST /api/kernel-tasks 仅本机 Host + exact Origin、拒绝跨来源、JSON 2KiB 严格字段、固定 preview/run/cancel 与精确确认、任务 plan token/page SHA。Web 请求等待实际任务结束，状态继续轮询；无通用命令、路径、URL、注入 collector 或任意任务。非生产认证，禁止公网/反向代理暴露。返回仅 id/state 或预览所需 token/SHA，历史 GET 继续脱敏。
+- 增加持久 collecting/cancel-requested/publishing 阶段、独立短控制锁；取消仅 collecting 接受，写入 durable cancel-requested，原 CAS 前在同一锁中检查并标记 publishing。取消后禁止该任务发布，既有网络请求可能继续结束；已进入提交拒绝取消，不假称即时停止或回滚。终结结果 cancelled/succeeded/unconfirmed，旧 running phase unknown 不允许取消，恢复保守标记 unconfirmed。遗留控制锁同样人工核查，禁止盲删。CLI cancel <id> --confirm-local-cancel。未新增生产调度、认证或 DB。
+- 任务 Tab 增加预览/确认执行/取消确认、已取消状态、提交阶段提示、轮询时防重复提交；两项核心测试覆盖取消前后边界；Chromium 验证固定任务预览、错误计划/参数/来源拒绝，已有真实 fixture 展示。真实 Web 执行/取消端到端尚待后续验收（真实 CLI 网络专项已成功）。
+- P0：最新 CI/集成审查、Web 执行/取消实际验收；P1：定时调度/日报、家谱宿主、升级回滚按用户需求；P2：界面增强暂缓。无共享 SDK/依赖/业务模块修改。用户本机拉取/重启验收仍需操作者。
+
 ## D-10b/c：P0 中断恢复与 P1 业务任务只读管理
 - #78 515663f 基线；Foundation 48624791464 core/OCI/live probe、Family 48624791880 成功；application/三业务 48624791553 查询时运行。main db08357 已合并 A #77；#78 mergeable true。独立 D PR，集成窗口负责合并。
 - kernel-intelligence-task.ts 增加只读 status 快照（记录状态非进程 liveness；锁前后观察；仅最近 100 条摘要、无 token/sha/内容）；显式 CLI recover <taskId> --confirm-local-interruption，需操作者确认旧写入者退出并手工处理遗留锁，恢复本身取得同一任务锁，仅唯一 running 记录标记 unconfirmed，禁止推断成功、自动重试、删除锁或改业务页。已终结记录拒绝重复恢复。新增实际 SIGKILL 子进程测试：锁仍阻断、人工确认后恢复、页面保留、显式新计划重新运行。
