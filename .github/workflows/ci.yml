@@ -60,8 +60,8 @@ jobs:
           if node --experimental-strip-types scripts/ai-intelligence.ts "$temp/live.lifeos-plugin" > "$temp/status.json"; then
             cat "$temp/status.json"
             node --experimental-strip-types scripts/plugin-package.ts inspect "$temp/live.lifeos-plugin"
-            if node -e "const s=require(process.argv[1]);if(s.sources.length!==2||s.sources.some(x=>x.latest!=='ok'||x.recent!=='ok'))process.exit(1)" "$temp/status.json"; then
-              echo "Live AI intelligence: all four official requests succeeded." >> "$GITHUB_STEP_SUMMARY"
+            if node -e "const s=require(process.argv[1]);if(s.chatgpt!=='ok'||s.sources.length!==2||s.sources.some(x=>x.latest!=='ok'||x.recent!=='ok'))process.exit(1)" "$temp/status.json"; then
+              echo "Live AI intelligence: all five official requests succeeded." >> "$GITHUB_STEP_SUMMARY"
             else
               echo "Live AI intelligence: partial source failure; deterministic CI is separate." >> "$GITHUB_STEP_SUMMARY"
               exit 1
