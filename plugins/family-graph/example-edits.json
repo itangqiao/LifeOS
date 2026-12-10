@@ -1,0 +1,12 @@
+[
+  {
+    "op": "set-title",
+    "from": "father",
+    "to": "ego",
+    "title": "幺儿"
+  },
+  {
+    "op": "set-focus",
+    "id": "father"
+  }
+]

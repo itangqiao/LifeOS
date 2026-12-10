@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {decodePackage,LIMITS} from '../../packages/plugin-sdk/src/package.ts';
+const pkg=decodePackage(readFileSync(process.argv[2]));
+const html=Buffer.from(pkg.files[0].content,'base64').toString();
+assert.match(html,/80 位成员 · 160 条明确关系/);
+assert.equal((html.match(/ · 成员资料<\/summary>/g)||[]).length,80);
+assert.equal((html.match(/ · 双向称谓<\/summary>/g)||[]).length,79);
+assert.ok(pkg.files[0].bytes<=LIMITS.fileBytes);
+const image=Buffer.from(html.match(/data:image\/png;base64,([A-Za-z0-9+/=]+)/)?.[1]??'','base64');
+assert.ok(image.length>100&&image.readUInt32BE(16)>0&&image.readUInt32BE(20)>0);
+console.log(JSON.stringify({members:80,links:160,htmlBytes:pkg.files[0].bytes,pngBytes:image.length,width:image.readUInt32BE(16),height:image.readUInt32BE(20)}));
