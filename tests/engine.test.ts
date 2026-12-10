@@ -16,3 +16,17 @@ test('重新登记消除保留标记',()=>{let s=run(network(),'network','uninst
 test('拒绝过期 revision 与未知模块',()=>{const s=network();assert.throws(()=>e.apply(s,{id:'network',action:'disable',revision:0}),/刷新/);assert.throws(()=>run(s,'unknown','install'),/未知/);});
 test('循环依赖与重复 ID 在注册时拒绝',()=>{assert.throws(()=>createEngine([{...catalog[0],dependencies:[catalog[0].id]}]),/Circular/);assert.throws(()=>createEngine([catalog[0],catalog[0]]),/Duplicate/);});
 test('状态变更不修改输入状态',()=>{const s=network();const old=structuredClone(s);run(s,'network','disable');assert.deepEqual(s,old);});
+
+test('取消规划的模块不再出现在目录且不能新增登记，保留网络依赖',()=>{
+ const ids=new Set(catalog.map(m=>m.id));
+ for(const id of ['intel.google','assets']){assert.equal(ids.has(id),false);assert.throws(()=>run(initialState(),id,'install'),/未知模块/);}
+ for(const m of catalog){if(m.parent)assert.ok(ids.has(m.parent));for(const d of m.dependencies)assert.ok(ids.has(d));}
+ assert.deepEqual(e.requires('network.trace'),['network','network.local']);
+ assert.deepEqual(e.requires('intel.openai'),['intel']);
+});
+test('调整规划目录不删除已有登记、保留标记与审计记录',()=>{
+ const s:State={revision:7,entries:{'intel.google':{installed:true,desiredEnabled:true},assets:{installed:true,desiredEnabled:false}},retained:['intel.google','assets'],audit:[{at:'2026-12-10T00:00:00Z',action:'install',id:'intel.google',affected:['intel.google']}]};
+ const old=structuredClone(s),n=run(s,'network.trace','install');
+ for(const id of ['intel.google','assets'])assert.deepEqual(n.entries[id],old.entries[id]);
+ assert.deepEqual(n.retained,old.retained);assert.deepEqual(n.audit.slice(0,old.audit.length),old.audit);assert.deepEqual(s,old);
+});
