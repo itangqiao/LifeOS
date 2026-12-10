@@ -8,8 +8,10 @@ import { FilesystemSupervisor } from './filesystem.ts';
 import { withCatalogWriteLock } from './catalog-write-lock.ts';
 import { admitManagedTool,validateManagedReceipt,managedReceiptKey,readManagedRecords,managedCatalogRecords,type ManagedTool } from './managed-registry.ts';
 import { assertIndependentCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
+import { planCatalogActivation } from './catalog-activation.ts';
+import { assertManagedCatalogAdmission } from './catalog-admission.ts';
 export type { ManagedTool } from './managed-registry.ts';
-import { RunReceipts } from './run-receipts.ts';
+import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
 import { preflightManagedImage,runManagedOffline,type OfflineResult } from './oci-adapter.ts';
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 type Dependencies={
@@ -80,21 +82,31 @@ export class ManagedTools{
   return this.mutate(async root=>{
    const r=await this.required(root,id);if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
    if(typeof enabled!=='boolean')throw Error('invalid managed state');
-   await this.catalog(root);
+   const catalog=await this.catalog(root);
+   const revision=r.installationId+':'+r.stateVersion;
    const save=async()=>{
     if(r.enabled===enabled)return r;
     const next={...r,enabled,stateVersion:randomUUID(),updatedAt:new Date().toISOString()};await this.write(root,next);return next;
    };
-   if(!enabled)return save();
-   return this.deps.approvals.withApproved(r.manifest,r.approval,async a=>{this.match(r,a);await this.deps.assertNoUnresolved(id);return save();});
+   if(!enabled){planCatalogActivation(catalog,{id,enabled:false,revision});return save();}
+   return this.deps.approvals.withApproved(r.manifest,r.approval,async a=>{
+    this.match(r,a);await this.deps.assertNoUnresolved(id);
+    assertManagedCatalogAdmission(catalog,r,a);
+    return save();
+   });
   });
  }
  async run(id:string){
   return this.mutate(async root=>{
    const r=await this.required(root,id);if(!r.enabled)throw Error('managed tool disabled');
-   await this.catalog(root);
-   await this.deps.assertNoUnresolved(id);
-   // The real adapter rechecks the exact approval under its own lock and the daemon baseline.
+   const catalog=await this.catalog(root);
+   // The shared catalog lock freezes registry intent. Approval is independently
+   // mutable, so the real adapter must reacquire and recheck before starting.
+   await this.deps.approvals.withApproved(r.manifest,r.approval,async a=>{
+    this.match(r,a);await this.deps.assertNoUnresolved(id);
+    assertManagedCatalogAdmission(catalog,r,a);
+   });
+   // Real execution reacquires approval and receipts, verifies daemon baseline.
    return this.deps.run(r.manifest,r.approval,r.approvalId);
   });
  }
@@ -121,7 +133,7 @@ export const localManagedTools=()=>{
  assertNoUnresolved:async id=>{
   const store=new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));
   await store.locked(async root=>{
-   if((await store.list(root)).some(r=>r.pluginId===id&&r.state!=='cleaned'))throw Error('unresolved run receipt blocks managed lifecycle; inspect and recover first');
+   assertNoUnresolvedRuns(await store.list(root),id);
   });
  }
  });

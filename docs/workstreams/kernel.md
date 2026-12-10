@@ -1,5 +1,13 @@
 # 窗口 D · 插件引擎交接
 
+## D-03b：权威准入与实际启停/运行门
+- 基线 main 36c869f（集成窗口已合并 PR #30），其 PR CI 48593113777 四个 job 全成功。新独立分支 feat/kernel-runtime-admission。
+- 静态启停调用 planCatalogActivation，保留旧 token、错误语义与独立依赖限制。managed 停用调用规划，启用在现有 approval 锁及未决收据检查后，由 catalog-admission.ts 核实审批 ID、规范 Manifest 摘要、版本、digest、profile、注册 revision 与期望开关，仅目标标记 ready。其他动态模块仍 unknown。
+- managed run 在外层 catalog/managed 锁内先用真实 approval 与收据检查及图规划；释放审批锁后由实际 adapter 再次获取并核对审批及 ID。新增执行层在 receipt 锁内再次检查任何版本的该插件未决收据，再调用 Docker，关闭检查与执行之间的收据竞态；不改变非 managed 实验路径。仍保留 daemon/镜像/隔离检查。
+- 新增 2 项 node:test：真实持久 approval/receipt store、旧版本 pending、撤销/替换审批、阻断执行与实际 adapter 在 Docker 调用前拒绝。当前 CI 待核实；保持公共 SDK/API/CLI 签名、依赖、数据格式及业务插件行为。
+- 决策：准入证据来自现有锁内检查，未引入新持久许可；运行时复核仍独立，审批可在两次检查间变化并导致拒绝。停用只保存期望，未承诺停止遗留容器；混合边继续关闭。
+- 下一轮：建立停止新调度、活动运行确认、可恢复停用事务设计与故障测试，逐步开放混合依赖。
+
 ## D-02c / D-03a：真实进程竞争与有效状态规划
 - 基线 main ce39be4（集成窗口已合并 PR #26）；D-02b head 20a3ca6 的 PR CI 48592469905 四个 job 全通过。新分支 feat/kernel-activation-planning；集成窗口统一合并。
 - 新增独立子进程锁测试：真实进程持锁，另一个生命周期写入被拒绝，正常退出释放；SIGKILL 后遗留锁继续阻断，隔离测试确认唯一持有者退出后才人工解除并验证原状态继续使用。既有 OCI 崩溃恢复 fixture 保留。
@@ -35,6 +43,6 @@
 
 ## 下一轮
 1. 核实 D-02a 新 PR 最新 head 的 core、application、oci-experiment、独立 live probe；通过后交集成窗口。
-2. 权威 revision、图预检、真实进程竞争测试及内部资格规划已接入/新增；继续验收静态恢复与锁作用域，并接入权威 admission 证据。
+2. 权威 revision、图预检、进程竞争测试、资格规划及目标 admission 已接入；下一步调度门与实际停止确认。
 3. 混合父子启停、调度准入、活动运行确认、可恢复事务。逐步开放动态依赖声明，禁止提前扩大 managed profile。
 4. 资源归属、数据库隔离、升级/回滚、权限与任务调度。
