@@ -1,0 +1,33 @@
+name: Integration Globalping contract verification
+on:
+  push:
+    branches: ['integration/network-contract-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  globalping-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Focused contract and regression tests
+        run: node --experimental-strip-types --test tests/plugin-network-globalping.test.ts tests/plugin-network-route.test.ts
+      - name: Real bounded API measurement
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import {collectGlobalping,parseLocations,buildMeasurement} from './plugins/network-diagnostics/src/globalping.ts';
+          const opts={type:'ping',locations:parseLocations('SG')};
+          const request=buildMeasurement(opts);
+          if('limit' in request||'ipVersion' in request.measurementOptions||request.locations.length!==1||request.locations[0].limit!==1)throw Error('unexpected request contract');
+          const r=await collectGlobalping(opts);
+          console.log(JSON.stringify({state:r.state,reason:r.reason,expected:r.expected,probes:r.probes.map(p=>({status:p.status,hasStats:!!p.stats}))}));
+          if(r.state!=='finished'||r.probes.length!==1||!r.probes[0].stats)process.exitCode=1;
+          NODE
