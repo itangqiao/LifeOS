@@ -50,3 +50,5 @@ src/supervisor/filesystem.ts 消费 SDK 的已验证包，在独立用户私有�
 第二十一轮引入独立 ManagedTools 注册表，复用 RuntimeApprovals、RunReceipts 和受控 adapter。锁顺序为 managed → approval → receipts；安装/启用/执行与卸载检查均默认拒绝未满足门槛的请求。daemon 基线为 Linux cgroup v2、资源控制和默认 seccomp；仅初步检查，不替代完整隔离验收。共享镜像由操作者准备，卸载当前只删除注册记录，不删除共享镜像和审计。静态/动态统一依赖、程序归属与资源事务尚待实现。
 
 第二十二轮：managed 注册表提供锁外只读摘要，单独 GET API 与统一插件管理动态工具 Tab；与当前审批快照比较 ID，仅展示匹配/撤销/缺失/变化，不宣称实际运行资格。安装前检查静态目录同名冲突。daemon API 字段改为 CpuCfsQuota（Docker API 定义），保留其他准入条件。
+
+第二十三轮：OCI 归属清理返回 removed/absent 两种证据。一次运行只提交一次 create；同 daemon 归属核对后实际移除并复查无同标签容器可终结未决记录。仅缺失观测保持未决；收据增加可选 cleanupEvidence，保存原状态、来源、容器 ID、观察时间。原证据不因重复查询丢失；仍为可信本机合作锁模型。

@@ -1,6 +1,6 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-10，第二十二轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
+更新：2026-12-10，第二十三轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
 
 ## 快速恢复
 1. 读 AGENTS.md 和本文件；核实 itangqiao/LifeOS 的工作目录、git status、分支、HEAD、远端 main、在途 PR 的 head/base/draft/CI。优先读取在途分支最新 HANDOFF；保留本地未提交改动。
@@ -9,24 +9,23 @@
 4. 完成或受阻时同步 HANDOFF、受影响文档、CHANGELOG、ROADMAP、版本档案，附 TodoList；如实区分已提交、已验证和待验证。
 
 ## 检查点
-- main 已合并 PR #14：26660c30feb447b71de0ad491728420f7401d828。
-- 在途 [PR #15](https://github.com/itangqiao/LifeOS/pull/15)，分支 feat/managed-offline-tools，草稿；代码与测试检查点 a3ff3a5bfa45a6ae5a57e3aadc9640016be91347；最终 head 实时核实。
-- 版本档案：[v0.1.0-dev.22](releases/v0.1.0-dev.22.md)。
+- main 已合并 PR #15：928d7084c6c66b083a134ae19f214de0b8d31cd8。
+- 本轮分支 feat/runtime-recovery-evidence；代码与测试检查点 995b344eef6edd9aeacb4b121532d1f152f2c2fc；最终 head 与 PR 编号实时核实。
+- 版本档案：[v0.1.0-dev.23](releases/v0.1.0-dev.23.md)。
 - 使用远程 GitHub 提交，未读取用户本地工作区，未提交改动未知。
 
 ## 实际进度
-- PR #14 CI 48576887626 全部通过并合并；107 项核心测试、实际容器主动停止、writer 清理、实际执行进程组强制中断及运行中孤儿恢复通过。
-- 本轮新增受控 managed.* 独立 OCI 离线 tool 注册表（默认 .lifeos/managed-tools，LIFEOS_MANAGED_HOME 可覆盖），本机 CLI install/list/enable/run/disable/uninstall。安装要求独立持久审批和本地 digest 镜像预检，默认禁用；运行再次校验确切审批 ID 和 daemon 最小基线。Linux cgroup v2、memory/swap/PID/CPU quota 与默认 seccomp 为基线；不等于完整 daemon 安全审计。
-- 生命周期使用注册表合作锁、原子安装记录和状态版本 token；活动执行期间其他注册表操作拒绝，既有独立 stop CLI 可停止运行。卸载要求停用、撤销当前授权、无 pending/uncertain 收据，删除安装登记；保留操作者预拉取的共享镜像与历史收据/撤销记录。旧实验入口拒绝 managed.*；静态安装禁止新 managed.* ID，旧静态收据仍可读。两注册表尚未统一，managed 安装新增静态目录冲突检查。
-- PR #15 首次 CI 48578036455：114 项核心测试通过；OCI managed smoke 在 daemon 基线检查失败，Docker API 实际字段 CpuCfsQuota 与原代码 CPUCfsQuota 不匹配。核对 Docker API/Moby 定义（https://docs.docker.com/reference/api/engine/version-history/），修复并报告失败字段，保留所有限制条件；修复提交 9f0e295。
-- 第二十二轮增加独立只读 managed snapshot、GET /api/managed-tools、插件管理「动态工具」Tab，显示启用设置与当前审批 ID 是否匹配，支持搜索刷新；安装前核查既有静态同名插件。查询不取得 managed 写锁、不调用 Docker，不暴露镜像或 token。新增 2 项核心测试（共 116 项）及 Chromium 验收；新 CI 待确认。
-- 仅可信本机：首版无 parent/dependencies、service 常驻、业务资源或 Web 操作。镜像预先由操作者提供，未实施下载/镜像所有权与物理回收。uncertain 收据目前只能显式恢复为 uncertain，仍阻断 managed 生命周期，后续需安全的终结确认协议；禁止手动伪造 cleaned。正式统一动态管理仍待建设。
+- PR #15 CI 48578851968 全部通过并合并，116 项核心测试、Docker daemon 基线、真实 managed 安装/启用/运行/停用/撤销/卸载登记以及动态工具 Tab/Chromium 通过。
+- 第二十三轮区分实际容器移除和仅观察到不存在：每次运行使用唯一 run ID、仅提交一次 create；在同 daemon、名称/标签/完整容器 ID 归属核对、成功 rm 和复查无同标签残留后，允许将 pending/uncertain 收据终结为 cleaned。仅观察到不存在时保留未决状态；原已清理记录重复检查不回退。
+- 新增可选 cleanupEvidence（来源、容器 ID、观察时间及前一状态），实际执行失败也可记录清理成功，但不虚构退出码。旧 schema 1 收据保持可读；只读 API 仅暴露清理来源，运行记录 Tab 标注恢复清理。已有证据在重复检查中保留。
+- 新增 4 项核心测试（共 120 项），更新丢失创建回复测试、真实孤儿恢复/重复检查及无容器未决测试，OCI CI 增加 managed 真实执行进程强制中断后恢复、解除阻断并卸载登记；新 CI 待确认。
+- 安全边界：可信本机、单次 create、合作锁及同 daemon；不证明对恶意宿主/daemon、未知外部创建的完全安全。进程崩溃后需明确确认全部执行者退出并人工核实遗留锁，创建回复丢失且从未找到容器的记录仍阻断生命周期。尚无自动遗留锁恢复、共享依赖图、常驻 service、业务资源或镜像物理回收。禁止公网/反代。
 
 ## 下一轮有序 TodoList
-- [ ] 核实 feat/managed-offline-tools 在途 PR 最新 head 全部 CI（含 daemon 字段/真实 managed smoke），处理失败并通过后合并。
-- [ ] 补齐已恢复 uncertain 收据的安全终结协议：区分实际发现并移除的容器与仅观察到不存在的容器，保留历史证据，未获充分证据不解除阻断；检查真实 Docker managed 中断恢复。
-- [ ] 推进共享依赖图、父子联动、审批/停止/卸载事务和镜像资源归属；保持默认保留业务数据与独立二次删除确认，先实现可验证切片。
-- [ ] 动态前端独立来源、资源和导航隔离；Kernel broker、PostgreSQL/Drizzle 归属与权限、保留/清除、升级/回滚、审计与真实任务进度。
+- [ ] 核实 feat/runtime-recovery-evidence 在途 PR 当前 head 的完整 CI（尤其 managed 实际中断恢复卸载及 120 项测试），修复失败，通过后合并。
+- [ ] 统一静态/managed 插件只读目录与依赖图规划；按明确所有权和跨注册表锁顺序设计父子依赖、禁用与卸载联动，先验证无破坏的查询/计划切片。
+- [ ] 共享镜像与独占运行资源的归属、安装卸载事务和镜像物理回收；默认保留业务数据，独立二次删除确认。补充安全终结的边界与故障恢复验收。
+- [ ] 完整审批审计与长期归档；动态前端独立来源、资源/导航隔离，Kernel broker、PostgreSQL/Drizzle 权限及资源归属、保留/清除、升级/回滚、真实任务进度。
 - [ ] 首个实际业务插件（AI 情报），后续网络诊断与亲属图谱。
 
 ## 长期决策
