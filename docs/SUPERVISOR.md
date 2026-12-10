@@ -41,3 +41,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 运行记录查询（第十七轮，待 CI）
 插件管理「运行记录」Tab 查询本机运行收据，支持状态筛选、插件/运行 ID 搜索和刷新；只返回最近 100 条摘要，当前先读取全量收据。锁存在时仍可读原子发布的收据；锁可能属于活动操作者或遗留状态。缺失目录返回空，不创建目录；损坏收据明确报错。页面不执行 Docker、不暴露 daemon/镜像或日志正文、不提供停止/恢复按钮。显式恢复仍由本机 CLI 执行。无正式动态生命周期联动。
+
+## 独立运行审批（第十八轮，开发分支）
+默认私有 `.lifeos/runtime-approvals`，可设置 LIFEOS_APPROVAL_HOME。先 `pnpm plugin:runtime-experiment approve <manifest.json> <approval.json> --confirm-local-approval`，再使用原实验运行命令；`pnpm plugin:runtime-experiment approvals` 查询，`pnpm plugin:runtime-experiment revoke <plugin-id> --confirm-local-revoke` 撤销。审批独立绑定规范化 Manifest 摘要、ID/version、镜像 digest 和 profile，拒绝静默替换；撤销后须重新显式批准。整个实验持有合作审批锁，执行中 revoke 返回锁冲突；不终止现有容器。审批存储与运行收据分离，暂无完整历史及审批 ID 关联。遗留锁须人工核实，无 Web 写操作。仅可信本机，禁止公网。
