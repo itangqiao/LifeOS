@@ -42,3 +42,5 @@ PR #10 CI 48571767694 全部成功，87 项核心与真实 OCI 执行/收据/显
 PR #11 CI 48572965491 全部通过，日志确认 OCI interrupted writer and real orphan recovery passed。第十八轮新增 5 项审批测试（共 96 项），真实 hello-world smoke 扩展批准、运行、撤销、拒绝新运行；可信 BusyBox fixture 使用固定计划与测试命令验证 UID/GID、CapEff、NoNewPrivs、空路由、无 Docker socket、只读根和 /tmp 写入。此 fixture 不是完整 adapter 隔离或实际运行中断验收，新 CI 待确认。
 
 PR #12 CI 48574714895 全部成功，日志确认 OCI in-container policy isolation smoke passed。第十九轮新增 4 项审批快照测试、1 项运行收据兼容/关联测试、1 项 adapter 审批/退出状态测试（共 102 项），真实 OCI job 检查撤销记录与执行收据审批 ID 一致，Chromium 增加权限 Tab 筛选搜索；新 CI 待确认。
+
+PR #13 最终 CI 48575692013 全部成功（102 项核心及 application/oci-experiment）。第二十轮新增 4 项 stop 所有权/状态/并发清理测试、1 项锁内指定收据读取测试（共 107 项）。OCI CI 使用官方 memcached:alpine 当前 digest，经实际运行入口验证活动容器停止与 writer 清理；另杀死真实执行进程组并验证容器仍运行、遗留锁、显式恢复及残留清理。仅隔离 fixture 确认 writer 死亡后人工解除双锁。新 CI 待确认；不代表生产 daemon 安全或持续服务支持。
