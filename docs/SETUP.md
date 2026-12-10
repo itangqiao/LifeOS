@@ -30,3 +30,5 @@
 - PR #9 统一启动 CI 已通过。第十五轮 OCI 实验可选，需要本机 Docker CLI 和可访问 Unix socket、可信预拉取 digest 镜像；不属于默认 pnpm dev/start 依赖。Linux 默认 /usr/bin/docker 与 /var/run/docker.sock，其他本机环境使用 LIFEOS_DOCKER_BIN/LIFEOS_DOCKER_SOCKET 绝对路径。详见 Supervisor；真实 CI 待确认。
 
 - OCI 实验收据默认 .lifeos/runtime-runs（LIFEOS_RUNTIME_HOME 可覆盖）；仅私有本机数据，不得提交。运行 list / recover 子命令见 Supervisor；显式恢复必须使用相同 daemon。新 CI 待确认。
+
+- 第十八轮实验需要预先执行 approve 子命令；LIFEOS_APPROVAL_HOME 默认 .lifeos/runtime-approvals，目录保持私有，禁止提交。原 manifest/approval JSON 和 --confirm-local-experiment 仍保留，新增持久化匹配门槛。详情见 Supervisor，新 CI 待确认。

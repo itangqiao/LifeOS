@@ -59,7 +59,8 @@ jobs:
           digest="docker.io/library/hello-world@${digest##*@}"
           export LIFEOS_DOCKER_BIN="$(command -v docker)"
           export LIFEOS_RUNTIME_HOME="$(mktemp -d)"
-          trap 'rm -rf "$LIFEOS_RUNTIME_HOME"' EXIT
+          export LIFEOS_APPROVAL_HOME="$(mktemp -d)"
+          trap 'rm -rf "$LIFEOS_RUNTIME_HOME" "$LIFEOS_APPROVAL_HOME"' EXIT
           node --experimental-strip-types scripts/plugin-oci-smoke.ts "$digest"
           node --experimental-strip-types scripts/plugin-runtime-experiment.ts list > /tmp/lifeos-run-receipts.json
           node -e "const r=require('/tmp/lifeos-run-receipts.json'); if(r.length!==1||r[0].state!=='cleaned'||r[0].exitCode!==0)process.exit(1)"
@@ -67,6 +68,11 @@ jobs:
           node --experimental-strip-types scripts/plugin-runtime-experiment.ts recover "$run_id" --confirm-local-recovery
           test -z "$(docker ps -aq --filter label=lifeos.plugin=ci.offline)"
           node --experimental-strip-types scripts/plugin-oci-orphan-smoke.ts "$digest"
+          docker pull docker.io/library/busybox:stable
+          busybox_digest=$(docker image inspect docker.io/library/busybox:stable --format '{{index .RepoDigests 0}}')
+          busybox_digest="docker.io/library/busybox@${busybox_digest##*@}"
+          node --experimental-strip-types scripts/plugin-oci-isolation-smoke.ts "$busybox_digest"
+          test -z "$(docker ps -aq --filter label=lifeos.plugin=ci.isolation)"
   application:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

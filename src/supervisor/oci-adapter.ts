@@ -4,6 +4,7 @@ import { mkdtemp,rm,stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join,resolve } from 'node:path';
 import { RunReceipts,type RunJournal } from './run-receipts.ts';
+import { localApprovals } from './runtime-approvals.ts';
 import { planOfflineRuntime } from './runtime-policy.ts';
 
 export type CommandResult={code:number;stdout:string;stderr:string};
@@ -113,7 +114,7 @@ async function localCommand<T>(fn:(command:DockerCommand,daemon:string)=>Promise
 const receipts=()=>new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));
 export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutMs=15000){
  const store=receipts();
- return store.locked(root=>localCommand((command,daemon)=>executeOffline(manifest,approval,command,timeoutMs,store.journal(root,daemon))));
+ return localApprovals().withApproved(manifest,approval,()=>store.locked(root=>localCommand((command,daemon)=>executeOffline(manifest,approval,command,timeoutMs,store.journal(root,daemon)))));
 }
 export async function listLocalRuns(){
  const store=receipts();return store.locked(root=>store.list(root));
