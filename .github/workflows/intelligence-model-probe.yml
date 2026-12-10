@@ -1,0 +1,31 @@
+name: AI model notes live probe
+on:
+  push:
+    branches:
+      - 'feat/intelligence-model-*'
+    paths:
+      - 'plugins/ai-intelligence/**'
+      - 'tests/plugin-ai-model-notes.test.ts'
+      - '.github/workflows/intelligence-model-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model-notes-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect official model note index
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          node --experimental-strip-types plugins/ai-intelligence/model-notes-cli.ts "$temp/models.html" > "$temp/status.json"
+          cat "$temp/status.json"
+          test -s "$temp/models.html"
+          node -e "const s=require(process.argv[1]);if(!Number.isInteger(s.count)||s.count<0||s.count>60)process.exit(1)" "$temp/status.json"
