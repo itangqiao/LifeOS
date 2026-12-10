@@ -1,36 +1,37 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-11，第三十七轮（I-10）。以实际 Git/PR/CI 最新结果为准。
+更新：2026-12-11，集成 I-12/I-13（第三十九/四十轮）。以实际 Git/PR/CI 最新结果为准。
 
 ## 快速恢复
-读 AGENTS、ROADMAP、PRODUCT、本文件及各分支 docs/workstreams/。A/B/C/D 独立分支/worktree；集成窗口维护全局文档和合并顺序。固定最新 SHA，核实确定性和专项 CI、审查与依赖后合并。外部联网单列；禁止强推、覆盖其他窗口。
+读 AGENTS、ROADMAP、PRODUCT、本文件及独立分支 docs/workstreams/。A/B/C/D 独立分支/worktree；集成窗口负责全局文档、依赖和合并顺序。按最新 head 的确定性/专项 CI、审查、依赖固定 SHA 合并；旧外部 AI probe 单列。禁止强推、覆盖其他窗口。
 
-## 主线与操作阻塞
-- main 5d02f2f40b8c450fa70e9f6d00ac7f287ae28595，48598612264 成功。#43 head 5abecc0 CI 48598867587 确定性三 job 成功，旧 live probe 失败独立记录；固定 head 合并操作两次以上返回内部错误，复核仍 open、main 未变。#42 转 Ready 操作重复返回 UNKNOWN Action failed，复核仍 Draft/open。未绕开门禁或直接推 main。
-- 本轮无实际业务合并；本档案基于待合并的 #43 文档分支，需按依赖先合并 #43，再将后继文档 PR 改向 main 复验。七项排除保持。
+## 主线与合并
+- main 检查点 d03991106a7fca36dccb41dcb27a1d8ab07acd28。I-12 #50（0fbeeb0）合并至 B 分支 181f967，固定相同业务 blob 已通过独立真实 API；#51 文档合并 b939422，CI 48606379470 确定性三 job 成功、旧 live probe 失败。main 48606856281 成功。
+- I-13 #21 固定 181f967，Foundation 48606861747 确定性三 job 成功，core 274/274，旧 AI live probe 失败；专项 48606861773 成功，实际 Chromium 桌面/移动、静态隔离与生命周期通过。无未决审查线程，36 个 B 专属文件；合并 d039911。网络静态 0.1.0 入主线，非全局正式发布。
+- #48 已确认 base=main（333da31，Draft），相对最新 main 14 个 B 专属动态预研文件；正式授权、真实联网、定时器和通知仍关闭。
+- 最新 main CI 48607329526 运行中。七项排除保持。
+
+## D 安全门禁（I-12/I-13）
+- #35 c4bc3a0，48606722480 core/application/OCI 成功，243/243（真实 SIGKILL 删除后/checkpoint 前后通过），旧 live probe 失败；家谱 48606722595 成功。支持单向 static parent→managed leaf、真实 OCI stop/crash、目录投影、keep-data 本机联合卸载 CLI、持久 checkpoint。
+- 关键审查阻塞：journal identity/planHash 仅绑定目标及步骤等，未绑定四物理根。恢复误设空 managed 根可能把未删除首子节点当作已删除一步；approval/runtime 漂移可能误判审批/收据。评论 7594918887 已要求物理四根规范身份绑定、拒绝重叠/alias 漂移、旧未绑定日志 fail closed，resume 在 reconcile 前检查，新增真实中断/错误根回归。I-13 重新读取最新 journal 确认仍 c4bc3a0、未修复；保持 Draft，不合并。可信本机合作锁、人工核实遗留锁、keep-only；不承诺断电或任意故障点恢复。
 
 ## 窗口快照
 | 窗口 | head / PR | 进度与阻塞 |
 |---|---|---|
-| A | 1b6b0c6 / #42 | 48598578798 确定性三 job 成功、旧 live probe 失败；模型专项 48598472764 成功，审查无未决线程、业务12个实际增量，先决#40已合并。转 Ready 工具失败。 |
-| A | afaf1f7 / Draft #44 | 基于 #42，私有尝试档案、日报及候选去重；专属 48600428486 collect 报 invalid remembered release，未完成 replay；已评论要求规范化往返回归。 |
-| B | a3b7c59 / Draft #21 | 专用 48598697858 通过；Foundation 48598697317 确定性三 job 成功，旧 live probe 失败；外部 monitor、异常状态与浏览器。真实接口待修复。 |
-| C | b10f7af / Draft #39 | Foundation 48599642518 确定性三 job 成功、旧 probe 失败；专属 48599641488 成功，42/42、80人/160边、真实 Chromium 与缓存压力；虚构原型，生产权限/数据契约待 D。 |
-| D | a7b802c / Draft #35 | 48598283419 失败，先前 push 48598269497 OCI 成功、TS7022/目录状态断言失败；家谱专用 48598283348 成功。 |
+| A | 9c8c529 / Draft #49；9095eb0 / Draft #52 | 修正版日报/历史确认，单次任务与响应式 UI；#52 依赖 #49，旧 #44 失败保留追溯。 |
+| B | 181f967 / #21 已合并；333da31 / Draft #48 | 静态交付完成；动态离线预研依赖正式 Kernel 许可/资源/调度。 |
+| C | af78d4a / Ready #45；bcf18a3 / Draft #46 | 替代 #39 的开发原型/内部资源契约；最新验收待审查，#46 依赖 #45。 |
+| D | c4bc3a0 / Draft #35 | 确定性及故障测试通过，物理根身份绑定安全缺口待修复。 |
 
-## 具体协调
-- B：上轮 Runner 真实 MTR 返回零跳点、目标未确认；Globalping HTTP 400。核实官方 OpenAPI https://github.com/jsdelivr/globalping/blob/master/public/v1/components/schemas.yaml：IpVersion 仅 hostname 允许，固定 IP 字面值请求携带 ipVersion；全局 limit 与 location.limit 互斥，当前同时发送。已评论 #21（7593990950），要求移除 IP 目标 ipVersion、仅保留每地区 limit:1，内部独立限制探针数并实际复验；空跳点单列。未访问用户网络。
-- A：#44 实际采集错误已评论（7593956477），建议检查 parseRelease 幂等及截断/trim 等可能原因，保留来源字段/URL校验。此为修复方向，尚未确认具体根因；#42 依赖 #40 满足，待 GitHub 恢复写操作。
-- C 仅固定虚构数据开发原型，正式动态权限/持久化依赖 D；地域称谓候选待核实。D 不放宽安全校验，混合边未入主线。B 外部定时器需独立授权，不以静态启用代替；私有报告只本地。
-- 当前无发现根依赖锁或数据库迁移变更；合并前复核最新路径、CI 与审查。
-
-## 下一轮 TodoList
-- [ ] 恢复 GitHub 转 Ready/合并操作，复核 #42/#43 实际状态并固定 head 逐个合并。
-- [ ] #44 修复真实日报往返校验，重跑实际 collect/replay、依赖同步。
-- [ ] #21 修复 Globalping 双重契约与 MTR 空观测，真实 API/工具及专项复验、静态交付。
-- [ ] #35 修复类型与目录状态、完整 CI 和安全审查。
-- [ ] #39 原型收敛，协调生产动态权限、持久化与资源归属。
-- [ ] 维护文档及版本档案；保留 SDK/CLI、认证、数据库、移动端、自托管、安全与持续测试。
+## 限制及下一轮
+- B 独立真实 Globalping 48605886044 已验证单 SG 探针有效统计；MTR Runner 空跳点、真实 NextTrace/RIPEstat、用户网络/代理/双主机仍待验。静态页面无主动联网，外部 CLI 显式操作，定时器不随启用授权。
+- C 静态版已入主线，动态虚构原型非生产，真实家谱授权/持久化依赖 D。A 日报/历史须真实 collect/replay 后验收。旧 PR 不擅自关闭。
+- [ ] 复核 main 48607329526 和本轮文档 CI。
+- [ ] D #35 根绑定修复与完整回归、审查后决定合并。
+- [ ] A #49 实际采集与离线重建，核对替代关系；#52 先决验收。
+- [ ] C #45 最新 head 真实专项及替代关系；#46 先决。
+- [ ] B #48 动态预研复验、真实用户环境与网络工具专项。
+- [ ] 公共动态来源、任务授权/停止、资源归属、认证、数据库、移动端、自托管、安全和持续测试。
 
 ## 长期决策
-模块 DLC、父子依赖、物理卸载、业务数据默认保留及二次确认清除、共享资源保留。1Panel 风格、真实进度、Next.js/TS、node:test + Playwright。公开仓库禁止私人数据、密钥及运行日志。本轮远端 GitHub 与官方契约核查，未访问用户本机。
+模块 DLC、父子依赖、物理卸载、业务数据默认保留及二次确认清除、共享资源保留。1Panel 风格、真实进度、Next.js/TS、node:test + Playwright。公开仓库禁止私人数据、密钥和运行日志。本轮仅远端 GitHub 及 CI，未访问用户本机。
