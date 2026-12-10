@@ -16,13 +16,14 @@ pnpm dev
 `pnpm test`、`pnpm typecheck`、`pnpm build` 用于验收。已通过远程依赖安装、类型检查、生产构建与 HTTP smoke；锁定依赖后的 CI 48558465434 已通过，PR #2 已合并。
 
 ## 插件开发
-SDK API v1 声明校验已合并：`pnpm plugin:validate plugins/example/manifest.json`。新增开发分支支持 plugin:create、plugin:pack 和 plugin:inspect，详情见插件规范；实际安装与执行尚待实现。
+SDK API v1 声明校验已合并：`pnpm plugin:validate plugins/example/manifest.json`。PR #4 已合并，支持 plugin:create、plugin:pack 和 plugin:inspect，详情见插件规范；本轮开发分支新增文件 Supervisor（真实程序安装/卸载 CLI，尚待 CI）；执行和数据库待实现。
 
 ## 文档
 - [AGENTS.md](AGENTS.md)
 - [产品设计](docs/PRODUCT.md)
 - [架构](docs/ARCHITECTURE.md)
 - [插件规范](docs/PLUGIN_SPEC.md)
+- [文件 Supervisor](docs/SUPERVISOR.md)
 - [环境](docs/SETUP.md)
 - [实际实现](docs/IMPLEMENTATION.md)
 - [变更记录](CHANGELOG.md)

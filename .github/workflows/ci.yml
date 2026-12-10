@@ -27,7 +27,14 @@ jobs:
           node --experimental-strip-types scripts/plugin-create.ts ci.smoke 'CI smoke'
           node --experimental-strip-types scripts/plugin-package.ts pack plugins/ci.smoke /tmp/ci.lifeos-plugin
           node --experimental-strip-types scripts/plugin-package.ts inspect /tmp/ci.lifeos-plugin
-          rm -rf plugins/ci.smoke /tmp/ci.lifeos-plugin
+          export LIFEOS_PLUGIN_HOME="$(mktemp -d)"
+          node --experimental-strip-types scripts/plugin-supervisor.ts install /tmp/ci.lifeos-plugin
+          node --experimental-strip-types scripts/plugin-supervisor.ts list
+          node --experimental-strip-types scripts/plugin-supervisor.ts plan ci.smoke > /tmp/ci-plugin-plan.json
+          token=$(node -p "require('/tmp/ci-plugin-plan.json').token")
+          node --experimental-strip-types scripts/plugin-supervisor.ts uninstall ci.smoke "$token" --keep-data
+          test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
+          rm -rf "$LIFEOS_PLUGIN_HOME" plugins/ci.smoke /tmp/ci.lifeos-plugin /tmp/ci-plugin-plan.json
   application:
     runs-on: ubuntu-latest
     timeout-minutes: 15

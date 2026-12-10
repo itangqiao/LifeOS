@@ -16,3 +16,6 @@ packages/plugin-sdk 为无运行时第三方依赖的 TypeScript 声明校验包
 
 ## 小型插件包
 开发者 CLI 生成独立静态入口，SDK package.ts 提供受限 JSON 文件包及 SHA-256 校验；此阶段不依赖归档库，不进行解包或执行。后续独立 Supervisor 消费已验证包，并增加来源信任、事务化落盘、进程和前端隔离。大型插件优先评估成熟 OCI/归档机制。
+
+## 文件 Supervisor 阶段 1
+src/supervisor/filesystem.ts 消费 SDK 的已验证包，在独立用户私有目录中安装程序、分离业务文件及运行文件，使用互斥目录和暂存重命名进行受控变更。安装收据是当前文件登记来源，独立于原型 UI。数据库、实际执行、Web 接入和自动恢复仍待实现。详见 docs/SUPERVISOR.md。
