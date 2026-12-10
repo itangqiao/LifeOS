@@ -1,3 +1,4 @@
+import { summarizeChanges } from './change-summary.ts';
 import { createHash } from 'node:crypto';
 import { readSourceMemory,rememberSources,requireFallbacks } from './source-memory.ts';
 import { FilesystemSupervisor } from '../../../src/supervisor/filesystem.ts';
@@ -9,6 +10,7 @@ export async function refreshIntelligence(manager:FilesystemSupervisor,manifest:
  const plan=await manager.staticRefreshPlan('ai.intelligence');
  const report=await collect();
  if(report.sources.length!==2||report.sources.some(s=>!s.latest.ok||!s.recent.ok))throw Error('refresh requires all four release requests to succeed; existing snapshot retained');
+ if(report.models&&!report.models.ok)throw Error('model notes collection failed; existing snapshot retained');
  if(report.chatgpt&&!report.chatgpt.ok)throw Error('ChatGPT release notes collection failed; existing snapshot retained');
  const pkg=buildIntelligencePackage(report,manifest,membership);
  if(pkg.manifest.id!==plan.id)throw Error('intelligence manifest identity mismatch');
@@ -23,13 +25,15 @@ export async function refreshIntelligenceResilient(manager:FilesystemSupervisor,
  const old=await manager.preview(plan.id);
  if(createHash('sha256').update(old.html).digest('hex')!==plan.sha256)throw Error('stale page content; generate a new refresh plan');
  const previous=readSourceMemory(old.html),report=await collect();
+ if(!report.models&&previous?.models)throw Error('model collection missing; existing snapshot retained');
  if(!report.chatgpt&&previous?.chatgpt)throw Error('ChatGPT collection missing; existing snapshot retained');
  const memory=rememberSources(report,previous);
  requireFallbacks(report,memory);
- const pkg=buildIntelligencePackage(report,manifest,membership,memory);
+ const changes=summarizeChanges(report,previous,membership);
+ const pkg=buildIntelligencePackage(report,manifest,membership,memory,changes);
  if(pkg.manifest.id!==plan.id)throw Error('intelligence manifest identity mismatch');
  const result=await manager.refreshStaticPage(Buffer.from(JSON.stringify(pkg)),plan);
- return {...result,checkedAt:report.checkedAt,...(membership?{membershipCheckedAt:membership.checkedAt}:{}),
+ return {...result,checkedAt:report.checkedAt,changeCount:changes.events.length,...(report.models?{models:report.models.ok?{status:'fresh'}:memory.models?{status:'historical',error:report.models.error,lastSuccessAt:memory.models.checkedAt}:{status:'unavailable',error:report.models.error}}:{}),...(membership?{membershipCheckedAt:membership.checkedAt}:{}),
   ...(report.chatgpt?{chatgpt:report.chatgpt.ok?{status:'fresh'}:{status:'historical',error:report.chatgpt.error,lastSuccessAt:memory.chatgpt!.checkedAt}}:{}),
   sources:report.sources.map(s=>{
    const saved=memory.releases.find(x=>x.id===s.source.id)!;

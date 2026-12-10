@@ -1,10 +1,12 @@
+import { validateModelNotes } from './model-memory.ts';
+import type { ModelNotes } from './model-notes.ts';
 import { SOURCES,parseRelease,type Release,type ReleaseReport,type Source } from './releases.ts';
 import type { ChatGPTNotes } from './chatgpt-notes.ts';
 type Success<T>={checkedAt:string;value:T};
 type ReleaseMemory={id:Source['id'];latest?:Success<Release>;recent?:Success<Release[]>};
-export type SourceMemory={schema:1;releases:ReleaseMemory[];chatgpt?:Success<ChatGPTNotes>};
+export type SourceMemory={schema:1;releases:ReleaseMemory[];chatgpt?:Success<ChatGPTNotes>;models?:Success<ModelNotes>};
 const MARKER='lifeos-intelligence-source-memory-v1:';
-const MAX=192*1024;
+const MAX=320*1024;
 const date=(s:unknown):s is string=>typeof s==='string'&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s;
 const day=(s:unknown):s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&date(s+'T00:00:00.000Z');
 function object(x:unknown):Record<string,unknown>{
@@ -50,7 +52,8 @@ export function validateSourceMemory(raw:unknown):SourceMemory{
   return {id:source.id,...(latest?{latest}:{}),...(recent?{recent}:{})};
  });
  const chatgpt=success(x.chatgpt,notes);
- return {schema:1,releases,...(chatgpt?{chatgpt}:{})};
+ const models=success(x.models,(v,at)=>{const model=validateModelNotes(v);if(model.checkedAt!==at)throw Error('model observation time mismatch');return model;});
+ return {schema:1,releases,...(chatgpt?{chatgpt}:{}),...(models?{models}:{})};
 }
 export function rememberSources(report:ReleaseReport,previous?:SourceMemory):SourceMemory{
  if(!date(report.checkedAt)||report.sources.length!==SOURCES.length)throw Error('invalid collection inventory');
@@ -66,7 +69,11 @@ export function rememberSources(report:ReleaseReport,previous?:SourceMemory):Sou
  });
  if(old?.chatgpt&&old.chatgpt.checkedAt>report.checkedAt)throw Error('collection predates remembered evidence');
  const chatgpt=report.chatgpt?.ok?{checkedAt:report.checkedAt,value:report.chatgpt.value}:old?.chatgpt;
- return validateSourceMemory({schema:1,releases,...(chatgpt?{chatgpt}:{})});
+ if(old?.models&&old.models.checkedAt>report.checkedAt)throw Error('collection predates remembered model evidence');
+ const models=report.models?.ok?{checkedAt:report.models.value.checkedAt,value:report.models.value}:old?.models;
+ if(models&&models.checkedAt>report.checkedAt)throw Error('model observation follows collection');
+ if(report.models?.ok&&old?.models&&models!.checkedAt<old.models.checkedAt)throw Error('collection predates remembered model evidence');
+ return validateSourceMemory({schema:1,releases,...(chatgpt?{chatgpt}:{}),...(models?{models}:{})});
 }
 export function sourceMemoryComment(memory:SourceMemory){
  const encoded=Buffer.from(JSON.stringify(validateSourceMemory(memory)),'utf8').toString('base64');
@@ -90,5 +97,5 @@ export function requireFallbacks(report:ReleaseReport,memory:SourceMemory){
   if((!r.latest.ok&&!old?.latest)||(!r.recent.ok&&!old?.recent))throw Error('missing successful source baseline: '+r.source.id);
  }
  if(report.chatgpt&&!report.chatgpt.ok&&!memory.chatgpt)throw Error('missing successful source baseline: chatgpt');
- if(!report.chatgpt?.ok&&!report.sources.some(s=>s.latest.ok||s.recent.ok))throw Error('all product sources failed; existing snapshot retained');
+ if(!report.models?.ok&&!report.chatgpt?.ok&&!report.sources.some(s=>s.latest.ok||s.recent.ok))throw Error('all product sources failed; existing snapshot retained');
 }
