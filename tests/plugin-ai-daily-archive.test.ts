@@ -1,3 +1,5 @@
+import { parseRelease,SOURCES } from '../plugins/ai-intelligence/src/releases.ts';
+import { rawRelease } from './fixtures/ai-release-fixture.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp,rm,writeFile,readdir,mkdir } from 'node:fs/promises';
@@ -69,4 +71,15 @@ test('ambiguous same-time membership snapshots cannot become later baselines',()
  const digest=buildDailyDigest('2026-12-11',[],[a,b,c,d]);
  assert.equal(digest.membershipAttempts,3);assert.equal(digest.truncated,true);assert.equal(digest.candidates.length,0);
  assert.ok(digest.sources.every(s=>s.state==='unchanged'));
+});
+
+test('long official release fields remain canonical when truncated at whitespace',()=>{
+ const s=SOURCES[0],r=report(t1);
+ const raw=rawRelease(s,'v'+'x'.repeat(230),{name:null,body:'x'.repeat(699)+' '+'remaining text'});
+ const parsed=parseRelease(raw,s)!;
+ assert.equal(parsed.excerpt.length,699);assert.equal(parsed.title.length,200);
+ r.sources[0].latest={ok:true,value:parsed};
+ assert.deepEqual(attemptReport(makeProductAttempt(r)).sources[0].latest,r.sources[0].latest);
+ const titled=parseRelease(rawRelease(s,'v2',{name:'x'.repeat(199)+' remaining title'}),s)!;
+ assert.equal(titled.title.length,199);
 });
