@@ -20,7 +20,10 @@
     "plugin:install": "node --experimental-strip-types scripts/plugin-supervisor.ts install",
     "plugin:list": "node --experimental-strip-types scripts/plugin-supervisor.ts list",
     "plugin:plan": "node --experimental-strip-types scripts/plugin-supervisor.ts plan",
-    "plugin:uninstall": "node --experimental-strip-types scripts/plugin-supervisor.ts uninstall"
+    "plugin:uninstall": "node --experimental-strip-types scripts/plugin-supervisor.ts uninstall",
+    "plugin:status": "node --experimental-strip-types scripts/plugin-supervisor.ts status",
+    "plugin:enable": "node --experimental-strip-types scripts/plugin-supervisor.ts enable",
+    "plugin:disable": "node --experimental-strip-types scripts/plugin-supervisor.ts disable"
   },
   "dependencies": {
     "next": "^16.0.0",

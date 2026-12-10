@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   core:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -30,13 +30,20 @@ jobs:
           export LIFEOS_PLUGIN_HOME="$(mktemp -d)"
           node --experimental-strip-types scripts/plugin-supervisor.ts install /tmp/ci.lifeos-plugin
           node --experimental-strip-types scripts/plugin-supervisor.ts list
+          node --experimental-strip-types scripts/plugin-supervisor.ts status > /tmp/ci-plugin-status.json
+          token=$(node -p "require('/tmp/ci-plugin-status.json').token")
+          node --experimental-strip-types scripts/plugin-supervisor.ts enable ci.smoke "$token" > /tmp/ci-plugin-status.json
+          node -e "if(!require('/tmp/ci-plugin-status.json').statuses[0].effective)process.exit(1)"
+          token=$(node -p "require('/tmp/ci-plugin-status.json').token")
+          node --experimental-strip-types scripts/plugin-supervisor.ts disable ci.smoke "$token" > /tmp/ci-plugin-status.json
+          node -e "if(require('/tmp/ci-plugin-status.json').statuses[0].effective)process.exit(1)"
           node --experimental-strip-types scripts/plugin-supervisor.ts plan ci.smoke > /tmp/ci-plugin-plan.json
           token=$(node -p "require('/tmp/ci-plugin-plan.json').token")
           node --experimental-strip-types scripts/plugin-supervisor.ts uninstall ci.smoke "$token" --keep-data
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
           rm -rf "$LIFEOS_PLUGIN_HOME" plugins/ci.smoke /tmp/ci.lifeos-plugin /tmp/ci-plugin-plan.json
   application:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -53,6 +60,10 @@ jobs:
           if-no-files-found: error
       - run: pnpm typecheck
       - run: pnpm build
+      - name: Install pinned browser test tool
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lifeos-browser" --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/lifeos-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Local application smoke test
         shell: bash
         run: |
@@ -76,9 +87,14 @@ jobs:
           curl -fsS http://127.0.0.1:3000/api/modules > /tmp/lifeos-modules.json
           node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==1)process.exit(1)"
           node --experimental-strip-types scripts/plugin-create.ts ci.web "Web smoke"
+          printf '\n<script>document.body.setAttribute("data-executed","yes")</script>\n' >> plugins/ci.web/dist/index.html
+          node -e "const fs=require('node:fs'),p='plugins/ci.web/manifest.json',m=JSON.parse(fs.readFileSync(p));m.resources=[{kind:'file',key:'notes',retention:'business'}];fs.writeFileSync(p,JSON.stringify(m))"
           node --experimental-strip-types scripts/plugin-package.ts pack plugins/ci.web /tmp/ci-web.lifeos-plugin
           node scripts/plugin-web-smoke.mjs /tmp/ci-web.lifeos-plugin
+          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node scripts/plugin-browser-smoke.mjs /tmp/ci-web.lifeos-plugin
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
+          test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/business")"
+          test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/transactions")"
       - name: Print server log on failure
         if: failure()
         run: cat /tmp/lifeos-server.log 2>/dev/null || true

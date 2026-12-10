@@ -17,3 +17,9 @@
 
 ## 本机 Web 管理（开发分支）
 打开 /plugins，选择本地包并检查，确认后按 SHA-256 绑定相同字节安装。卸载需先获取当前计划，界面默认保留业务文件，选择彻底删除时输入目标 ID。API 仅接受回环 Host 和同源写入，限制上传大小；UI 与 CLI 共用 LIFEOS_PLUGIN_HOME，禁止公网及反向代理。仍不执行或展示插件自身 HTML，且未提供身份认证、自动升级、持久化审计或 SSE 进度。
+
+## 静态启停（开发分支）
+receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首个启停操作原子替换收据；无需批量迁移。安装默认停用，父级或依赖停用仅使子级有效状态暂停，保留其独立开关。状态令牌绑定所有收据，防止过期操作。预览仅读取有效启用插件声明的 HTML，逐层检查目录与文件；Web 返回 JSON 并使用 React 转义文本展示，不解析 HTML，不执行任何插件脚本，不提供原始 HTML 路由。真实 UI 渲染、进程隔离与权限授予仍待实现。当前仍仅可信本机；禁止公网及反代。
+
+## CLI 启停
+`pnpm plugin:status` 返回真实状态及 token；`pnpm plugin:enable <id> <token>`、`pnpm plugin:disable <id> <token>` 使用与 Web 相同的锁和状态校验。每次操作后使用新 token。原 plugin:list 输出保持兼容。当前启停控制静态源码访问，无进程执行；已加载内容不可强制撤回。

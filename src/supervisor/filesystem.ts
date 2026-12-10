@@ -2,10 +2,22 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { parseManifest, validateManifestSet, type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
-import { decodePackage } from '../../packages/plugin-sdk/src/package.ts';
+import { decodePackage, safePayloadPath, LIMITS } from '../../packages/plugin-sdk/src/package.ts';
 import { recoverTransactions, transact } from './transactions.ts';
 
-type Receipt={manifest:PluginManifest; installation:string};
+type Receipt={manifest:PluginManifest; installation:string; desiredEnabled:boolean; stateVersion:string};
+export type PluginStatus={manifest:PluginManifest; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
+export type ActivationSnapshot={plugins:PluginManifest[]; statuses:PluginStatus[]; token:string};
+function snapshot(records:Receipt[]):ActivationSnapshot{
+ const ordered=validateManifestSet(records.map(r=>r.manifest));
+ const byId=new Map(records.map(r=>[r.manifest.id,r])),states=new Map<string,PluginStatus>();
+ for(const m of ordered){
+   const blockedBy=[...(m.parent?[m.parent]:[]),...m.dependencies.map(d=>d.id)].filter(id=>!states.get(id)?.effective);
+   const desiredEnabled=byId.get(m.id)!.desiredEnabled;
+   states.set(m.id,{manifest:m,desiredEnabled,effective:desiredEnabled&&blockedBy.length===0,blockedBy});
+ }
+ return {plugins:records.map(r=>r.manifest),statuses:[...states.values()],token:createHash('sha256').update(JSON.stringify(records)).digest('hex')};
+}
 export type UninstallPlan={id:string; affected:string[]; blockers:string[]; businessData:string[]; token:string};
 type Decision={token:string; data:'keep'|'purge'; confirmPurge?:string};
 const key=(id:string)=>createHash('sha256').update(id).digest('hex');
@@ -29,7 +41,7 @@ function signature(m:PluginManifest){return JSON.stringify({id:m.id,version:m.ve
 /** Local owner-controlled store. Cooperating CLI operations use an exclusive filesystem lock.
  * A crash can leave a lock; after an operator verifies no process owns it,
  * journal recovery runs automatically under the next acquired lock.
- * No plugin code is executed or exposed over HTTP in this phase.
+ * Static HTML is read for preview; no plugin code is executed.
  */
 export class FilesystemSupervisor{
   private location:string;
@@ -56,11 +68,45 @@ export class FilesystemSupervisor{
       const r=await json(join(p,'receipt.json')) as Receipt;
       const manifest=parseManifest(r.manifest);
       if(key(manifest.id)!==name||typeof r.installation!=='string'||!/^[a-f0-9-]{36}$/.test(r.installation))throw Error('invalid installation receipt');
-      supported(manifest);list.push({manifest,installation:r.installation});
+      if(r.desiredEnabled!==undefined&&typeof r.desiredEnabled!=='boolean')throw Error('invalid activation state');
+      if(r.stateVersion!==undefined&&(typeof r.stateVersion!=='string'||! /^[a-f0-9-]{36}$/.test(r.stateVersion)))throw Error('invalid activation version');
+      supported(manifest);list.push({manifest,installation:r.installation,desiredEnabled:r.desiredEnabled??false,stateVersion:r.stateVersion??r.installation});
     }
     validateManifestSet(list.map(x=>x.manifest));return list;
   }
   list(){return this.run(async root=>(await this.receipts(root)).map(r=>r.manifest));}
+  status(){return this.run(async root=>snapshot(await this.receipts(root)));}
+  setEnabled(id:string,enabled:boolean,token:string){
+    return this.run(async root=>{
+      const records=await this.receipts(root),current=snapshot(records);
+      if(token!==current.token)throw Error('stale activation state; refresh plugin list');
+      if(typeof enabled!=='boolean')throw Error('invalid activation state');
+      const r=records.find(r=>r.manifest.id===id),s=current.statuses.find(s=>s.manifest.id===id);
+      if(!r||!s)throw Error('plugin not installed');
+      if(enabled&&s.blockedBy.length)throw Error('inactive dependencies: '+s.blockedBy.join(', '));
+      if(r.desiredEnabled===enabled)return current;
+      const dir=join(root,'installed',key(id)),target=join(dir,'receipt.json'),temp=join(dir,'receipt-'+randomUUID()+'.tmp');
+      const next={...r,desiredEnabled:enabled,stateVersion:randomUUID()};
+      try{await writeJson(temp,next);await rename(temp,target);}finally{await rm(temp,{force:true});}
+      return snapshot(records.map(x=>x.manifest.id===id?next:x));
+    });
+  }
+  preview(id:string){
+    return this.run(async root=>{
+      const s=snapshot(await this.receipts(root)).statuses.find(s=>s.manifest.id===id);
+      if(!s)throw Error('plugin not installed');
+      if(!s.effective)throw Error('plugin inactive');
+      const entry=s.manifest.entrypoints.ui;
+      if(!entry)throw Error('plugin has no static page');
+      const parts=safePayloadPath(entry).split('/');
+      let dir=join(root,'installed',key(id),'payload');await directory(dir);
+      for(const segment of parts.slice(0,-1)){dir=join(dir,segment);await directory(dir);}
+      const p=join(dir,parts.at(-1)!);const st=await lstat(p);
+      if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>LIMITS.fileBytes)throw Error('unsafe static entrypoint');
+      const bytes=await readFile(p);if(bytes.length>LIMITS.fileBytes)throw Error('static entrypoint too large');
+      return {id,html:bytes.toString('utf8')};
+    });
+  }
   async install(bytes:Buffer){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     return this.run(async root=>{
@@ -86,7 +132,7 @@ export class FilesystemSupervisor{
           await writeFile(target,Buffer.from(f.content,'base64'),{flag:'wx',mode:0o600});
         }
         for(const r of m.resources.filter(r=>r.retention==='runtime'))await mkdir(join(staged,'runtime',r.kind,r.key),{recursive:true,mode:0o700});
-        await writeJson(join(staged,'receipt.json'),{manifest:m,installation:randomUUID()});
+        await writeJson(join(staged,'receipt.json'),{manifest:m,installation:randomUUID(),desiredEnabled:false,stateVersion:randomUUID()});
         if(createData){
           await mkdir(stagedData,{mode:0o700});
           await writeJson(join(stagedData,'owner.json'),{signature:signature(m)});
