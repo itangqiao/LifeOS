@@ -46,7 +46,7 @@ export function parseHistory(raw:unknown):HistorySnapshot{
   return {target,path,port,attempted,successful,failed,unavailable,medianMs};
  }),pointKey);
  const egress=unique(arr(x.egress,4).map(v=>{const e=obj(v),path=oneOf(e.path,EGRESS_PATHS),ip=str(e.ip);if(!isIP(ip)||ip.includes('%'))throw bad();return {path,port:parsePort(e.port,path),ip};}),egressKey);
- const routes=unique(arr(x.routes,2).map(v=>{
+ const routes=unique(arr(x.routes,2).map((v):Route=>{
   const r=obj(v),tool=oneOf(r.tool,['mtr','nexttrace']) as Route['tool'],family=r.family,target=str(r.target),fingerprint=str(r.fingerprint);
   if((family!==4&&family!==6)||isIP(target)!==family||!publicIp(target)||! /^[a-f0-9]{64}$/.test(fingerprint)||typeof r.responded!=='boolean')throw bad();
   return {tool,family,target,fingerprint,hops:num(r.hops,1,160,true),responded:r.responded};
