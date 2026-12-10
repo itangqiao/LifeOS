@@ -27,7 +27,7 @@ test('DNS failure leaves TLS unconfirmed and preserves other family evidence',as
  const calls:string[]=[];
  const r=await collectNetwork(7890,{...fixture,resolve:async f=>{if(f===6)throw Object.assign(Error('secret'),{code:'ENODATA'});return ['192.0.2.1'];},tls:async address=>{calls.push(address);return {address};}});
  assert.deepEqual(calls,['192.0.2.1']);assert.equal(r.families[1].dns.status,'failed');
- assert.equal(r.families[1].tls.status,'unavailable');assert.equal(r.proxy.status,'ok');
+ assert.equal(r.families[1].tls.status,'unavailable');assert.equal(r.proxy.connect.status,'ok');
  assert.doesNotMatch(renderReport(r),/secret/);
 });
 test('gateway parsers and proxy credentials are bounded to structured evidence',()=>{
