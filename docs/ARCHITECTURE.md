@@ -10,3 +10,6 @@
 - NextTrace、MTR、Globalping、curl：优先复用现有探测实现。
 
 Next.js 静态打包模块的禁用不等同于物理卸载。须用独立构建产物及运行目录验证真正插件生命周期。外部插件的前端来源、进程、凭据与数据访问隔离需要单独安全验收；严禁将任意代码或命令暴露到公网。
+
+## SDK 当前落地
+packages/plugin-sdk 为无运行时第三方依赖的 TypeScript 声明校验包，统一 API 版本、精确依赖、资源归属与入口路径；scripts/plugin-validate.ts 提供离线校验。为支持无依赖 CI 核心测试，当前使用小型显式校验器，后续根据需要评估 Zod 或 JSON Schema。独立执行与真实资源清理属于 Supervisor 的职责。

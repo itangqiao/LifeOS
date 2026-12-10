@@ -40,6 +40,8 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
+  packages/plugin-sdk: {}
+
 packages:
 
   '@alloc/quick-lru@5.3.0':

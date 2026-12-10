@@ -6,5 +6,7 @@
 - `pnpm test` 使用 Node 内置测试运行器；`pnpm typecheck` 与 `pnpm build` 依赖安装成功后执行。
 - 数据默认在 .lifeos/modules.json，可通过 LIFEOS_DATA_DIR 指定。不要把目录或真实日志提交到 Git。测试使用临时目录。
 - pnpm-lock.yaml 已从成功 CI 的 artifact 对应日志导入（SHA-256：be101146458b66b046803b1daabbc90f97ec04d952778ce8dcbe59eca2f24f88）。本地及 CI 均使用 frozen 安装。依赖更新须同步提交锁文件。
-- 原压缩包 12 项测试在 Node 22.16 本地通过；此导入分支的 UI 及存储适配有调整，已由 CI 48557717334、48558193101 确认核心测试、类型、生产构建和 HTTP smoke；锁定依赖后待复验。
+- 原压缩包 12 项测试在 Node 22.16 本地通过；此导入分支的 UI 及存储适配有调整，已由 CI 48557717334、48558193101 确认核心测试、类型、生产构建和 HTTP smoke；锁定依赖后 CI 48558465434 全部通过，PR #2 已合并。
 - 尚无认证；只允许回环访问，不应配置反向代理或绑定公网。PostgreSQL 与 Docker 部署后续实现。
+
+- SDK workspace 包无额外依赖；使用 `pnpm plugin:validate plugins/example/manifest.json` 检查示例声明。新增包后的 frozen CI 待确认。

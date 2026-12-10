@@ -13,7 +13,10 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 访问 http://127.0.0.1:3000。仅本机开发，禁止公网部署。
-`pnpm test`、`pnpm typecheck`、`pnpm build` 用于验收。已通过远程依赖安装、类型检查、生产构建与 HTTP smoke；当前锁文件提交后的 frozen CI 待复验。
+`pnpm test`、`pnpm typecheck`、`pnpm build` 用于验收。已通过远程依赖安装、类型检查、生产构建与 HTTP smoke；锁定依赖后的 CI 48558465434 已通过，PR #2 已合并。
+
+## 插件开发
+SDK API v1 声明校验已进入开发分支：`pnpm plugin:validate plugins/example/manifest.json`。目前仅校验 Manifest，插件安装与执行尚待实现。
 
 ## 文档
 - [AGENTS.md](AGENTS.md)

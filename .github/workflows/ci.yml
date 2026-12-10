@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --experimental-strip-types --test tests/*.test.ts
+      - run: node --experimental-strip-types scripts/plugin-validate.ts plugins/example/manifest.json
   application:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -12,7 +12,8 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "plugin:validate": "node --experimental-strip-types scripts/plugin-validate.ts"
   },
   "dependencies": {
     "next": "^16.0.0",
