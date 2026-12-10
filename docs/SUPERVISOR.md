@@ -47,3 +47,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 权限审批查询与运行关联（第十九轮，待 CI）
 插件管理「权限审批」Tab 查看最新批准/撤销、版本、profile、审批 ID 和更新时间，可搜索/筛选/刷新。GET /api/runtime-approvals 为可信本机只读摘要，不调用 Docker、不提供批准或撤销。运行记录显示实际准入审批 ID；旧记录显示历史未关联。重新批准会替换当前审批记录，旧运行 ID 保留，不能推断其当前授权状态。审批和运行查询均为逐记录原子快照，最多展示 100 条，全量扫描后截取；锁仅为提示。退出码仅记录核对成功的真实容器退出结果。CLI 写入和恢复流程保持不变。
+
+## 活动实验停止（第二十轮，待 CI）
+`pnpm plugin:runtime-experiment stop <run-id> --confirm-local-stop`：读取指定 pending 收据，无需取得运行写锁；同 daemon 下核对完整容器 ID、名称和运行标签，仅对 running 容器发送停止（2 秒优雅期），复查 exited 或 absent。stopRequested 表示已发出停止调用，observed 表示检查当时状态；created 返回 not-started，不阻止后续启动。无容器删除或收据写入，原执行者负责清理和确认退出码。uncertain 使用原 recover 命令；真实执行者崩溃后需先核实其进程及 Docker CLI 均已停止，再备份并人工解除审批/运行遗留锁后恢复。禁止盲删容器或自动解除锁。仅可信本机。
