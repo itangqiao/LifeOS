@@ -72,7 +72,14 @@ jobs:
           export LIFEOS_PLUGIN_HOME="$LIFEOS_DATA_DIR/plugin-store"
           pnpm start > /tmp/lifeos-server.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
+          node --experimental-strip-types scripts/plugin-serve.ts > /tmp/lifeos-static.log 2>&1 &
+          static_pid=$!
+          trap 'kill "$pid" "$static_pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:3001/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3001/health
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3000/api/modules > /tmp/lifeos-modules.json; then break; fi
             sleep 1
@@ -88,6 +95,7 @@ jobs:
           node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==1)process.exit(1)"
           node --experimental-strip-types scripts/plugin-create.ts ci.web "Web smoke"
           printf '\n<script>document.body.setAttribute("data-executed","yes")</script>\n' >> plugins/ci.web/dist/index.html
+          printf '\n<img src="http://127.0.0.1:3002/blocked-plugin-resource.png" alt="blocked">\n' >> plugins/ci.web/dist/index.html
           node -e "const fs=require('node:fs'),p='plugins/ci.web/manifest.json',m=JSON.parse(fs.readFileSync(p));m.resources=[{kind:'file',key:'notes',retention:'business'}];fs.writeFileSync(p,JSON.stringify(m))"
           node --experimental-strip-types scripts/plugin-package.ts pack plugins/ci.web /tmp/ci-web.lifeos-plugin
           node scripts/plugin-web-smoke.mjs /tmp/ci-web.lifeos-plugin
@@ -97,4 +105,4 @@ jobs:
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/transactions")"
       - name: Print server log on failure
         if: failure()
-        run: cat /tmp/lifeos-server.log 2>/dev/null || true
+        run: cat /tmp/lifeos-server.log /tmp/lifeos-static.log 2>/dev/null || true

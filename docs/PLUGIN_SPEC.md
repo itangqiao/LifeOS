@@ -47,3 +47,6 @@ pnpm plugin:inspect demo.notes.lifeos-plugin
 插件安装后默认停用；父级与依赖须有效启用才可启用子模块；暂停保留子模块开关。native HTML 入口可通过 JSON 传输并以转义纯文本预览。当前不解析 HTML、不运行 JS 或服务、不提供插件页面渲染；动态插件需另行设计独立来源、权限及资源隔离。
 
 静态启停可通过 `pnpm plugin:status` 获取 token，再使用 `pnpm plugin:enable <id> <token>` 或 `pnpm plugin:disable <id> <token>`；Web 与 CLI 共享状态语义。
+
+## 静态页面渲染（开发分支）
+静态 native 可通过独立本机来源渲染已声明 HTML 入口。当前只支持单 HTML、内联样式及 data 图片，禁止脚本、表单、外部子资源和任意路径访问；不提供相对资源或后端。独立来源目前所有插件共享 127.0.0.1:3001，iframe 采用 opaque origin sandbox；仅可信本机预览，不保证阻止所有框内导航。停用/卸载阻止新读取并关闭当前工作台中的预览。
