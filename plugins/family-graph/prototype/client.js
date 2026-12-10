@@ -41,6 +41,14 @@ function renderQuality(q){
  for(const group of q.ranks){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=group.parent.name+' · '+group.members.length+' 位已记录子女';details.append(summary);
  const ul=document.createElement('ul');for(const m of group.members){const li=document.createElement('li');li.textContent=m.person.name+' · '+(m.person.birthYear??'年份未知')+' · '+(m.position===null?'顺序待确认':'组内 '+m.position+' / '+m.count);ul.append(li);}details.append(ul);ranks.append(details);}
 }
+async function loadDictionary(){
+ const data={op:'dictionary',query:$('dialect-search').value,scope:$('dialect-scope').value};
+ if($('dialect-region').value)data.region=$('dialect-region').value;
+ const rows=await api(data),out=$('dialect-results');out.replaceChildren();$('dialect-count').textContent='共 '+rows.length+' 条';
+ for(const r of rows){const article=document.createElement('article');article.className='result';const head=document.createElement('strong');head.textContent=r.term+' · '+r.path;const p=document.createElement('p');p.textContent=r.source.region+' · '+({general:'一般候选',reference:'背称候选',historical:'历史记载'}[r.usage])+(r.note?' · '+r.note:'');const source=document.createElement('small');source.textContent=r.source.title+' · '+r.source.url;article.append(head,p,source);out.append(article);}
+}
+$('dialect-find').onclick=()=>run(loadDictionary);
+$('dialect-search').onkeydown=e=>{if(e.key==='Enter')run(loadDictionary);};
 function openPanel(id){const b=document.querySelector('nav button[data-panel="'+id+'"]');if(b)b.click();}
 function invalidate(){editEpoch++;pending=null;$('apply').disabled=true;$('preview-result').textContent='';}
 const fieldKeys=['member','id','name','sex','year','target','kind','title'];
@@ -75,7 +83,7 @@ function buildPatch(){
 }
 async function refreshEditor(){selected=null;$('focus').value='';await load();fillMember();}
 
-for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const x of document.querySelectorAll('nav button')){const active=x===b;x.setAttribute('aria-pressed',String(active));$(x.dataset.panel).hidden=!active;}if(b.dataset.panel==='edit')fillMember();});
+for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const x of document.querySelectorAll('nav button')){const active=x===b;x.setAttribute('aria-pressed',String(active));$(x.dataset.panel).hidden=!active;}if(b.dataset.panel==='edit')fillMember();if(b.dataset.panel==='dictionary')run(loadDictionary);});
 $('node-focus').onclick=()=>run(async()=>{if(!selected)return;$('focus').value=selected;selected=null;$('search').value='';await load();});
 $('node-pair').onclick=()=>{if(!selected)return;openPanel('pair');$('from').value=$('focus').value;$('to').value=selected;$('query').click();};
 $('node-edit').onclick=()=>{if(!selected)return;openPanel('edit');$('operation').value='update-person';$('member').value=selected;fillMember();};

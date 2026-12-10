@@ -15,6 +15,11 @@ try{
   await page.locator('.node').first().waitFor();
   assert.equal(await page.locator('.node').count(),5);
   assert.equal((await page.request.post(url+'/api',{data:{op:'view'}})).status(),403);
+  const token=await page.locator('meta[name=family-token]').getAttribute('content');
+  const headers={'origin':url,'x-family-token':token,'content-type':'application/json'};
+  assert.equal((await page.request.post(url+'/api',{headers:{...headers,origin:'https://example.invalid'},data:{op:'view'}})).status(),403);
+  assert.equal((await page.request.post(url+'/api',{headers,data:{op:'apply',revision:'stale',patch:[]}})).status(),409);
+  assert.equal((await page.request.post(url+'/api',{headers,data:{op:'dictionary',query:'x'.repeat(33000),scope:'all'}})).status(),413);
   await page.getByRole('button',{name:'放大',exact:true}).click();
   const n=page.locator('.node[data-id="father"]');
   await n.scrollIntoViewIfNeeded();await n.focus();await page.keyboard.press('Enter');
@@ -26,12 +31,22 @@ try{
    await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await page.mouse.down();await page.mouse.move(rect.x+rect.width/2+20,rect.y+rect.height/2+15,{steps:5});await page.mouse.up();
    assert.notEqual(await n.getAttribute('transform'),old);
   }
+  await page.locator('#node-pair').click();await page.locator('#pair-result .result').first().waitFor();
+  assert.equal(await page.locator('#to').inputValue(),'father');
+  await page.getByRole('button',{name:'家谱图谱',exact:true}).click();
+  await page.locator('#node-edit').click();assert.equal(await page.locator('#member').inputValue(),'father');
+  await page.getByRole('button',{name:'家谱图谱',exact:true}).click();
+  await page.locator('#node-focus').click();await page.locator('.node.focus[data-id="father"]').waitFor();
+  await page.locator('#focus').selectOption('ego');await page.locator('.node.focus[data-id="ego"]').waitFor();
   await page.locator('#reset').click();await page.locator('.edge.highlight').first().waitFor({state:'detached'});
   await page.locator('#search').fill('外公');await page.locator('#find').click();await page.getByText('匹配 1 位成员',{exact:true}).waitFor();
   await page.getByRole('button',{name:'双向查询',exact:true}).first().click();
   await page.locator('#from').selectOption('ego');await page.locator('#to').selectOption('father');
   await page.locator('#query').click();await page.locator('#pair-result .result').first().waitFor();
   assert.match(await page.locator('#pair-result').innerText(),/爸爸|父亲/);
+  await page.getByRole('button',{name:'方言词典',exact:true}).click();await page.locator('#dialect-results article').first().waitFor();
+  await page.locator('#dialect-search').fill('天天');await page.locator('#dialect-scope').selectOption('historical');await page.locator('#dialect-find').click();await page.getByText('共 1 条',{exact:true}).waitFor();
+  assert.match(await page.locator('#dialect-results').innerText(),/民国合江县志/);
   await page.getByRole('button',{name:'资料检查',exact:true}).click();
   await page.locator('#quality-summary').waitFor();
   assert.match(await page.locator('#quality-summary').innerText(),/需核对/);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIALECT, SOURCES, dialectCandidates } from '../plugins/family-graph/src/dialect.ts';
+import { DIALECT, SOURCES, dialectCandidates, searchDialect } from '../plugins/family-graph/src/dialect.ts';
 import type { Relation } from '../plugins/family-graph/src/model.ts';
 const r=(path:string[],status:Relation['status']='resolved'):Relation=>({person:{id:'x',name:'示例',sex:'male',localTitle:'自定义'},path,titles:['标准称谓'],status});
 test('dialect candidates preserve region, source and reference usage',()=>{
@@ -20,11 +20,21 @@ test('dialect matching does not overwrite family terms or resolve ambiguous rout
 });
 test('seed entries have unique region-path-term keys',()=>{
   assert.equal(new Set(DIALECT.map(x=>[x.region,x.path,x.term].join('|'))).size,DIALECT.length);
-  assert.equal(DIALECT.length,29);
+  assert.equal(DIALECT.length,37);
 });
 
 test('historical entries remain reference-only; modern regional in-laws are matched exactly',()=>{
   assert.ok(DIALECT.some(e=>e.term==='天天'&&e.usage==='historical'));
   assert.ok(dialectCandidates(r(['妈妈的爸爸'])).every(e=>e.usage!=='historical'));
   assert.deepEqual(dialectCandidates(r(['老公的爸爸']),'hejiang').map(e=>e.term),['老人公']);
+});
+
+test('dictionary search separates historical sources and preserves reference usage',()=>{
+ const modern=searchDialect('老丈人');
+ assert.equal(modern.length,2);assert.ok(modern.every(x=>x.usage==='reference'&&x.source.url.startsWith('https://')));
+ assert.equal(searchDialect('天天').length,0);
+ assert.equal(searchDialect('天天','historical').length,1);
+ assert.equal(searchDialect('家家','all').length,2);
+ assert.equal(searchDialect('','modern','hejiang-history').length,0);
+ assert.throws(()=>searchDialect('x'.repeat(121)));
 });

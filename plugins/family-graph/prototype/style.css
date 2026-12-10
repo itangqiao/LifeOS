@@ -3,3 +3,5 @@
 [hidden]{display:none!important}h2{font-size:16px;margin:16px 0 8px}.edit-fields{margin:12px 0}#operation{max-width:240px}#edit-records{padding-left:20px;overflow-wrap:anywhere}#preview-result{min-height:24px}
 
 #quality-issues,#ranks ul{padding-left:20px;overflow-wrap:anywhere}#quality-issues li{padding:5px 0}#ranks details{border-top:1px solid #e2e8f0;padding:8px 0}#ranks summary{cursor:pointer}#node-actions{padding:8px;background:#f1f5f9;border-radius:6px;margin:8px 0}
+
+#dialect-results small{overflow-wrap:anywhere;color:#64748b}#dialect-results article p{margin:4px 0}

@@ -7,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {parseFamily} from './src/model.ts';
 import {createWorkbench} from './src/workbench.ts';
 import {createLayoutCache} from './src/layout-cache.ts';
+import {searchDialect} from './src/dialect.ts';
 import {randomBytes} from 'node:crypto';
 const fixture=parseFamily(JSON.parse(await readFile(new URL('./example.json',import.meta.url),'utf8')));
 const workbench=createWorkbench(fixture,createRequire(import.meta.url)('relationship.js'));
@@ -32,7 +33,8 @@ const server=createServer(async(req,res)=>{
   if(data.op==='view'){
    const result=workbench.view(data.options);
    json(res,200,{revision:result.revision,members:workbench.members(),records:workbench.records(),history:result.history,graph:layoutCache.layout(result.graph),quality:workbench.quality(),route:result.graph.route,matched:result.graph.matched,total:result.graph.total});
-  }else if(data.op==='pair'){json(res,200,workbench.pair(data.from,data.to));}
+  }else if(data.op==='dictionary'){json(res,200,searchDialect(data.query,data.scope,data.region));}
+  else if(data.op==='pair'){json(res,200,workbench.pair(data.from,data.to));}
   else if(data.op==='preview'){const p=workbench.preview(data.revision,data.patch);json(res,200,{beforeRevision:p.beforeRevision,afterRevision:p.afterRevision,changed:p.changed,counts:p.counts,quality:p.quality});}
   else if(data.op==='apply'){json(res,200,workbench.applyInMemory(data.revision,data.patch));}
   else if(data.op==='undo'){json(res,200,workbench.undo(data.revision));}
