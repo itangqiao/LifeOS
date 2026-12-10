@@ -9,7 +9,7 @@ const LIMIT=2000,MAX=8192;
 const iso=(s:unknown):s is string=>typeof s==='string'&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s;
 function validateCandidate(raw:unknown):DigestCandidate{
  const c=raw as DigestCandidate,e=c?.event;
- if(!c||!ID.test(c.id)||!iso(c.observedAt)||!e||!['ChatGPT','Codex','OpenAI 模型','会员政策'].includes(e.source)||!['new-index','changed-index'].includes(e.kind)||typeof e.title!=='string'||!e.title.trim()||e.title.length>800||!['day','timestamp','observation'].includes(e.precision))throw Error('invalid inbox candidate');
+ if(!c||typeof c.id!=='string'||!ID.test(c.id)||!iso(c.observedAt)||!e||!['ChatGPT','Codex','OpenAI 模型','会员政策'].includes(e.source)||!['new-index','changed-index'].includes(e.kind)||typeof e.title!=='string'||!e.title.trim()||e.title.length>800||!['day','timestamp','observation'].includes(e.precision))throw Error('invalid inbox candidate');
  if(e.precision==='day')requireDay(e.date);else if(!iso(e.date))throw Error('invalid inbox event date');
  return {id:c.id,observedAt:c.observedAt,event:{source:e.source,title:e.title,kind:e.kind,date:e.date,precision:e.precision}};
 }
