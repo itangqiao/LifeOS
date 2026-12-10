@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-09d：P0 真实常驻服务受控通信与作用域准入
+- 基线 #76 28d9f91；Foundation 48623088956 四 job、三业务 48623088880 成功，Family 48623088868 查询时执行。main 472571c，集成 I-23 要求实际任务闭环。独立 D 分支。
+- 首个固定宿主通信适配器 resident-service-probe.ts：仅精确 digest 的 docker.io/library/memcached 镜像，使用容器内 BusyBox nc 的 loopback 11211，固定只读 version/quit 协议，非 root、双重时限、输入输出上限及严格响应。无开放端口、挂载、通用 exec/URL/SQL 或用户输入拼接；此是技术验收服务适配器，不代表业务插件能力。
+- probeLocalResidentService 仅接受 runId/current stateVersion。持有 catalog→approval→receipt 锁，真实完整图、当前 installation/revision/manifest/approval/image/daemon/唯一 pending resident receipt；复用创建时全部隔离检查、容器实际 running 与 StartedAt/RestartCount 前后复核，drain 前后拒绝。只执行固定 probe，作用域到返回结束，不发放 bearer token 或可脱离锁复用的 lease。旧 lock-free stopLocalRun 拒绝 resident，必须 stop-service（receipt 锁）；紧急 drain 仍可阻止新请求，宿主/daemon 管理员仍受信任。
+- CLI: node --experimental-strip-types scripts/plugin-runtime-experiment.ts probe-service <runId> <stateVersion> --confirm-local-probe。增加两个核心协议测试；扩展真实 OCI resident fixture，实际读 memcached version、CLI/实例绑定、旧 revision/drain/cleanup 拒绝。最新 CI 待实测。无共享依赖、SDK/HTTP 或生产 DB 变化。
+- P0：最新验收；首个实际业务任务（网络诊断/AI 情报）受控 dispatch/身份授权闭环、生产驱动及数据库 resource authority。P1：任务记录、服务页面、家谱宿主、升级/回滚；P2：UI 与自动重启可延后。避免继续扩大无实际业务收益的 probe 类型；后续优先一个真实业务闭环。
+
 ## D-09c：P0 常驻离线服务与进程监管
 - 基线 #71 314f17e；Foundation 48621954661 四 job、PG 48621938051、三业务 48621954788 全通过。提交期间 #71 已合并，main 7e3c5d0；九个目标文件与旧基线逐项核对一致，独立新分支 feat/kernel-resident-service，集成窗口统一合并。
 - 新增本机 `plugin-managed.ts start-service <id> <stateVersion> --confirm-local-start`，只允许已批准、启用、无 drain 的 offline-service-v1；复用原 OCI create/inspect 策略，显式 restart=no，脱离 CLI 的 Docker 托管进程；启动前持久 resident pending receipt，启动后核验绑定容器真实 running，再释放外层/managed/approval/receipt 锁。未决收据阻断重复运行、停用/父级停用、审批撤销（本机 localApprovals 配置 runtime 根）、卸载；不阻塞无关模块正常写入。旧限时 run 保留。

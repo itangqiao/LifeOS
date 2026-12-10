@@ -1,8 +1,13 @@
 import { spawn } from 'node:child_process';
 import { randomUUID,createHash } from 'node:crypto';
 import { parseManifest } from '../../packages/plugin-sdk/src/index.ts';
-import { readManagedRecords } from './managed-registry.ts';
-import { hasDrainRequest } from './managed-drain.ts';
+import { readManagedRecords,readManagedCatalogPeer } from './managed-registry.ts';
+import { FilesystemSupervisor } from './filesystem.ts';
+import { withCatalogWriteLock } from './catalog-write-lock.ts';
+import { assertSupportedCatalog } from './catalog-write-plan.ts';
+import { assertManagedCatalogAdmission } from './catalog-admission.ts';
+import { assertSupportedServiceProbe,probeMemcachedVersion } from './resident-service-probe.ts';
+import { hasDrainRequest,assertNoDrainRequest } from './managed-drain.ts';
 import { mkdtemp,rm,stat,lstat,realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join,resolve } from 'node:path';
@@ -12,7 +17,7 @@ import { assertDaemonBaseline } from './daemon-policy.ts';
 import { planOfflineRuntime } from './runtime-policy.ts';
 
 export type CommandResult={code:number;stdout:string;stderr:string};
-export type DockerCommand=(args:readonly string[],timeoutMs:number,maxBytes:number)=>Promise<CommandResult>;
+export type DockerCommand=(args:readonly string[],timeoutMs:number,maxBytes:number,input?:Buffer)=>Promise<CommandResult>;
 const idPattern=/^sha256:[a-f0-9]{64}$/;
 const containerId=/^[a-f0-9]{64}$/;
 const LOG_LIMIT=64*1024;
@@ -39,15 +44,17 @@ export function inspectApprovedImage(text:string,expected:string){
 }
 /** Fixed arguments; no shell, no inherited Docker context/proxy settings, bounded output. */
 export function boundedDockerCommand(binary:string,socket:string,config:string):DockerCommand{
- return (args,timeoutMs,maxBytes)=>new Promise((resolve,reject)=>{
+ return (args,timeoutMs,maxBytes,input)=>new Promise((resolve,reject)=>{
+   if(input&&(!Buffer.isBuffer(input)||input.length>4096)){reject(Error('invalid Docker input'));return;}
    const child=spawn(binary,['--config',config,'--host','unix://'+socket,...args],{
-     shell:false,stdio:['ignore','pipe','pipe'],env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:config,NODE_ENV:'production'}
+     shell:false,stdio:[input?'pipe':'ignore','pipe','pipe'],env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:config,NODE_ENV:'production'}
    });
    let bytes=0,reason='',out:Buffer[]=[],err:Buffer[]=[];
    const stop=(message:string)=>{if(!reason){reason=message;child.kill('SIGKILL');}};
    const timer=setTimeout(()=>stop('Docker command timed out'),timeoutMs);
    const add=(chunks:Buffer[],b:Buffer)=>{bytes+=b.length;if(bytes>maxBytes){stop('Docker output limit exceeded');return;}if(!reason)chunks.push(b);};
-   child.stdout.on('data',b=>add(out,b));child.stderr.on('data',b=>add(err,b));
+   child.stdout!.on('data',b=>add(out,b));child.stderr!.on('data',b=>add(err,b));
+   if(input){child.stdin!.on('error',()=>stop('Docker input failed'));child.stdin!.end(input);}
    child.once('error',e=>{clearTimeout(timer);reject(e);});
    child.once('close',code=>{clearTimeout(timer);if(reason)reject(Error(reason));else resolve({code:code??1,stdout:Buffer.concat(out).toString('utf8'),stderr:Buffer.concat(err).toString('utf8')});});
  });
@@ -93,6 +100,22 @@ export async function stopOwned(command:DockerCommand,name:string,runId:string,b
  if(after.state==='exited')return {runId,observed:'exited',stopRequested:true};
  throw Error('container stop unconfirmed (exit '+result.code+'); inspect locally');
 }
+/** Same strict isolation checks at launch and before a service operation. */
+function assertIsolatedContainer(info:any,created:string,name:string,runId:string,imageId:string,serviceBinding?:ServiceRunBinding){
+ const h=info.HostConfig,c=info.Config;
+ if(info.Id!==created||info.Name!=='/'+name||info.Image!==imageId||c?.Labels?.['lifeos.run']!==runId||
+     (serviceBinding&&(c?.Labels?.['lifeos.service-instance']!==serviceBinding.installationId||c?.Labels?.['lifeos.service-revision']!==serviceBinding.stateVersion))||
+     c?.User!=='65532:65532'||c?.Healthcheck?.Test?.[0]!=='NONE'||h?.NetworkMode!=='none'||h?.IpcMode!=='none'||h?.ReadonlyRootfs!==true||
+     h?.Privileged!==false||h?.Memory!==134217728||h?.MemorySwap!==134217728||h?.NanoCpus!==500000000||h?.PidsLimit!==64||
+     !Array.isArray(h?.CapDrop)||!h.CapDrop.includes('ALL')||h?.CapAdd?.length||
+     !Array.isArray(h?.SecurityOpt)||!h.SecurityOpt.some((s:string)=>s==='no-new-privileges'||s==='no-new-privileges:true')||
+     h?.Binds?.length||Object.keys(h?.PortBindings??{}).length||h?.PublishAllPorts||h?.Devices?.length||h?.DeviceRequests?.length||
+     h?.PidMode==='host'||h?.UTSMode==='host'||h?.LogConfig?.Type!=='none'||
+     Object.keys(h?.Tmpfs??{}).length!==1||h.Tmpfs['/tmp']!=='rw,noexec,nosuid,nodev,size=16m'||
+     !Array.isArray(info.Mounts)||info.Mounts.some((m:{Type?:string;Destination?:string})=>m.Type!=='tmpfs'||m.Destination!=='/tmp'))
+     throw Error('created container does not match offline isolation policy');
+
+}
 /** Trusted operator experiment only. No Web route, no install/activation integration. */
 async function executeIsolated(manifest:unknown,approval:unknown,command:DockerCommand,timeoutMs:number,journal?:RunJournal,approvalId?:string,binding?:Pick<ServiceRunBinding,'installationId'|'stateVersion'>,resident=false):Promise<OfflineResult|ResidentServiceResult>{
  if(!Number.isInteger(timeoutMs)||timeoutMs<100||timeoutMs>60000)throw Error('invalid execution timeout');
@@ -112,18 +135,8 @@ async function executeIsolated(manifest:unknown,approval:unknown,command:DockerC
    if(!containerId.test(created))throw Error('invalid created container ID');
    createdConfirmed=true;
    const info=single(checked(await command(['container','inspect',created],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect created container'));
-   const h=info.HostConfig,c=info.Config;
-   if(info.Id!==created||info.Name!=='/'+name||info.Image!==imageId||c?.Labels?.['lifeos.run']!==runId||
-     (serviceBinding&&(c?.Labels?.['lifeos.service-instance']!==serviceBinding.installationId||c?.Labels?.['lifeos.service-revision']!==serviceBinding.stateVersion))||
-     c?.User!=='65532:65532'||c?.Healthcheck?.Test?.[0]!=='NONE'||h?.NetworkMode!=='none'||h?.IpcMode!=='none'||h?.ReadonlyRootfs!==true||
-     h?.Privileged!==false||h?.Memory!==134217728||h?.MemorySwap!==134217728||h?.NanoCpus!==500000000||h?.PidsLimit!==64||
-     !Array.isArray(h?.CapDrop)||!h.CapDrop.includes('ALL')||h?.CapAdd?.length||
-     !Array.isArray(h?.SecurityOpt)||!h.SecurityOpt.some((s:string)=>s==='no-new-privileges'||s==='no-new-privileges:true')||
-     h?.Binds?.length||Object.keys(h?.PortBindings??{}).length||h?.PublishAllPorts||h?.Devices?.length||h?.DeviceRequests?.length||
-     h?.PidMode==='host'||h?.UTSMode==='host'||h?.LogConfig?.Type!=='none'||
-     Object.keys(h?.Tmpfs??{}).length!==1||h.Tmpfs['/tmp']!=='rw,noexec,nosuid,nodev,size=16m'||
-     !Array.isArray(info.Mounts)||info.Mounts.some((m:{Type?:string;Destination?:string})=>m.Type!=='tmpfs'||m.Destination!=='/tmp'))
-     throw Error('created container does not match offline isolation policy');
+   assertIsolatedContainer(info,created,name,runId,imageId,serviceBinding);
+   const h=info.HostConfig;
    if(resident){
     // No attach process and no automatic restart. A durable pending receipt
     // already exists before Docker creates anything; only release the
@@ -226,6 +239,7 @@ export async function startManagedResidentService(manifest:unknown,approval:unkn
 /** Explicit local stop can coexist with the active writer; writer owns final cleanup and receipt. */
 export async function stopLocalRun(id:string){
  const r=await receipts().readCurrent(id);
+ if(r.resident===true)throw Error('resident service requires stop-service');
  if(r.state!=='pending')throw Error('only a pending run can be stopped; use recovery for uncertain receipts');
  return localCommand(async(command,daemon)=>{
   if(r.daemon!==daemon)throw Error('runtime daemon mismatch; stop refused');
@@ -308,6 +322,61 @@ export async function stopLocalResidentService(id:string){
     await store.journal(root,daemon).finish(id,'uncertain');
     throw e;
    }
+  });
+ });
+}
+
+/** Scoped host-initiated service operation. This is deliberately a single
+ * bounded read-only protocol adapter, not a general exec/proxy API. No
+ * bearer token or Docker command is handed to a caller. Current catalog,
+ * installation approval and runtime receipt locks are held through the
+ * protocol exchange; emergency drain may race, so recheck before returning.
+ * Host administrator and daemon remain trusted. A process can die at any
+ * instant; result only establishes successful protocol exchange at observation.
+ */
+export async function probeLocalResidentService(id:string,expectedStateVersion:string){
+ const staticRoot=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store'),managedRoot=resolve(process.env.LIFEOS_MANAGED_HOME??'.lifeos/managed-tools'),store=receipts();
+ return withCatalogWriteLock(staticRoot,async()=>{
+  const initial=await store.readCurrent(id),b=initial.serviceBinding;
+  if(initial.resident!==true||initial.state!=='pending'||!b)throw Error('pending resident service receipt required');
+  if(b.stateVersion!==expectedStateVersion)throw Error('stale service runtime revision');
+  assertSupportedServiceProbe(initial.image);
+  const stat=await lstat(managedRoot);
+  if(!stat.isDirectory()||stat.isSymbolicLink())throw Error('unsafe managed tool root');
+  const root=await realpath(managedRoot);
+  const catalog=[...await new FilesystemSupervisor(staticRoot,managedRoot).catalogWriteRecords(),...await readManagedCatalogPeer(managedRoot)];
+  assertSupportedCatalog(catalog);
+  const m=(await readManagedRecords(root)).find(r=>r.manifest.id===initial.pluginId);
+  if(!m||!m.enabled||m.installationId!==b.installationId||m.stateVersion!==b.stateVersion||m.approvalId!==initial.approvalId||m.approval.profile!=='offline-service-v1'||m.approval.image!==initial.image||m.manifest.version!==initial.version||
+   createHash('sha256').update(JSON.stringify(parseManifest(m.manifest))).digest('hex')!==b.manifestHash)throw Error('resident service installation binding mismatch');
+  await assertNoDrainRequest(root,m);
+  return localApprovals().withApproved(m.manifest,m.approval,a=>{
+   assertManagedCatalogAdmission(catalog,m,a);
+   return store.locked(async runtime=>{
+    const current=await store.read(runtime,id);
+    if(JSON.stringify(current)!==JSON.stringify(initial))throw Error('resident service receipt changed');
+    const unresolved=(await store.list(runtime)).filter(r=>r.pluginId===initial.pluginId&&r.state!=='cleaned');
+    if(unresolved.length!==1||unresolved[0].runId!==id)throw Error('ambiguous resident service receipt');
+    return localCommand(async(command,daemon)=>{
+     if(daemon!==current.daemon)throw Error('runtime daemon mismatch; probe refused');
+     await checkManagedDaemon(command);
+     const owned=await findOwned(command,current.name,id,b);
+     if(!owned||owned.state!=='running')throw Error('resident service not running');
+     async function inspectRunning(){
+      const info=single(checked(await command(['container','inspect',owned!.id],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect live service'));
+      assertIsolatedContainer(info,owned!.id,current.name,id,b!.imageId,b);
+      if(info.State?.Running!==true||info.State?.Status!=='running'||info.State?.Restarting===true||typeof info.State?.StartedAt!=='string'||!Number.isFinite(Date.parse(info.State.StartedAt))||
+       !Number.isInteger(info.RestartCount)||info.RestartCount!==0||(info.HostConfig?.RestartPolicy?.Name!=='no'&&info.HostConfig?.RestartPolicy?.Name!==''))throw Error('resident service running state unconfirmed');
+      return info.State.StartedAt as string;
+     }
+     const startedAt=await inspectRunning();
+     await assertNoDrainRequest(root,m);
+     const result=await probeMemcachedVersion(command,current.image,owned.id);
+     if(await inspectRunning()!==startedAt)throw Error('resident service process identity changed');
+     await assertNoDrainRequest(root,m);
+     return {runId:id,pluginId:m.manifest.id,installationId:b.installationId,stateVersion:b.stateVersion,...result,observedAt:new Date().toISOString()};
+    });
+   });
   });
  });
 }

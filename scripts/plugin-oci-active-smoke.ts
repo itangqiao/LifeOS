@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { RunReceipts } from '../src/supervisor/run-receipts.ts';
 import { localManagedTools } from '../src/supervisor/managed-tools.ts';
 import { localApprovals } from '../src/supervisor/runtime-approvals.ts';
-import { stopLocalRun,recoverLocalRun,observeLocalServiceRun,stopLocalResidentService } from '../src/supervisor/oci-adapter.ts';
+import { stopLocalRun,recoverLocalRun,observeLocalServiceRun,stopLocalResidentService,probeLocalResidentService } from '../src/supervisor/oci-adapter.ts';
 const image=process.argv[2],home=process.env.LIFEOS_RUNTIME_HOME,approvalHome=process.env.LIFEOS_APPROVAL_HOME,managedHome=process.env.LIFEOS_MANAGED_HOME;
 if(process.env.GITHUB_ACTIONS!=='true'||!image||!home||!approvalHome||!managedHome)throw Error('isolated CI fixture only');
 const staticHome=process.env.LIFEOS_PLUGIN_HOME;
@@ -143,6 +143,18 @@ try{
  assert.equal((await tools.snapshot()).locked,false);assert.equal((await store.snapshot()).locked,false);
  assert.equal((await localApprovals().snapshot()).locked,false);
  await assert.rejects(lstat(catalogLock),{code:'ENOENT'});
+ await assert.rejects(probeLocalResidentService(runId,installed.stateVersion),/stale service runtime revision/);
+ let protocol:Awaited<ReturnType<typeof probeLocalResidentService>>|undefined;
+ const deadline=Date.now()+10000;
+ while(Date.now()<deadline){
+  try{protocol=await probeLocalResidentService(runId,enabled.stateVersion);break;}
+  catch(e){if(!(e instanceof Error)||e.message!=='service protocol probe failed')throw e;await delay(150);}
+ }
+ assert.ok(protocol);assert.equal(protocol.adapter,'memcached-version-v1');assert.match(protocol.version,/^\d+\.\d+/);
+ assert.equal(protocol.installationId,enabled.installationId);
+ const cliProbe=JSON.parse(execFileSync(process.execPath,['--experimental-strip-types','scripts/plugin-runtime-experiment.ts','probe-service',runId,enabled.stateVersion,'--confirm-local-probe'],{encoding:'utf8',timeout:30000}));
+ assert.equal(cliProbe.version,protocol.version);
+ await assert.rejects(stopLocalRun(runId),/resident service requires stop-service/);
  // Independent catalog mutation succeeds while resident service lives.
  const unrelated={...parent,id:'ci.resident-unrelated'};
  await s.install(Buffer.from(JSON.stringify({format:1,manifest:unrelated,files:[]})));
@@ -152,12 +164,15 @@ try{
  await assert.rejects(localApprovals().revoke(pluginId),/unresolved run receipt/);
  await assert.rejects(s.setEnabled(parentId,false,(await s.status()).token),/unresolved run receipt/);
  await tools.requestDrain(pluginId,enabled.stateVersion);
+ await assert.rejects(probeLocalResidentService(runId,enabled.stateVersion),/drain requested/);
  assert.equal((await observeLocalServiceRun(runId)).running,false);
  assert.equal(call('inspect','--format','{{.State.Running}}',container),'true');
  await assert.rejects(tools.finishDrain(pluginId,enabled.stateVersion),/unresolved run receipt/);
  const stopped=JSON.parse(execFileSync(process.execPath,['--experimental-strip-types','scripts/plugin-runtime-experiment.ts','stop-service',runId,'--confirm-local-stop'],{encoding:'utf8',timeout:30000}));
  assert.equal(stopped.state,'cleaned');assert.equal(call('ps','-aq','--filter','label=lifeos.run='+runId),'');
  assert.equal((await stopLocalResidentService(runId)).alreadyCleaned,true);
+ await assert.rejects(probeLocalResidentService(runId,enabled.stateVersion),/pending resident service receipt required/);
+ console.log('OCI resident fixed protocol exchange and scoped lifecycle admission verified');
  const disabled=await tools.finishDrain(pluginId,enabled.stateVersion);
  await localApprovals().revoke(pluginId);await tools.uninstall(pluginId,disabled.record.stateVersion);
  const plan=await s.plan(parentId);await s.uninstall(parentId,{token:plan.token,data:'keep'});
