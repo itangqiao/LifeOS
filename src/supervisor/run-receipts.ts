@@ -79,3 +79,8 @@ export class RunReceipts{
   };
  }
 }
+
+/** An unresolved receipt from ANY installation/version of this ID blocks admission. */
+export function assertNoUnresolvedRuns(records:readonly RunReceipt[],id:string){
+ if(records.some(r=>r.pluginId===id&&r.state!=='cleaned'))throw Error('unresolved run receipt blocks managed lifecycle; inspect and recover first');
+}
