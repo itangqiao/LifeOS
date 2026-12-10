@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn,execFileSync } from 'node:child_process';
 import { rm,lstat,rmdir } from 'node:fs/promises';
-import { FilesystemSupervisor } from '../src/supervisor/filesystem.ts';
+import { FilesystemSupervisor,type UninstallPlan } from '../src/supervisor/filesystem.ts';
 import { CATALOG_WRITE_LOCK_NAME } from '../src/supervisor/catalog-write-lock.ts';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -20,7 +20,7 @@ for(const scenario of ['stop','crash','managed-stop','managed-crash']){
  const crash=scenario.endsWith('crash'),managed=scenario.startsWith('managed-');
  const pluginId=managed?(crash?'managed.ci-crash':'managed.ci-stop'):crash?'ci.active-crash':'ci.active-stop';
  const parentId='ci.oci-parent';
- const staticStore=new FilesystemSupervisor(staticHome);
+ const staticStore:FilesystemSupervisor=new FilesystemSupervisor(staticHome);
  if(managed){
   await staticStore.install(Buffer.from(JSON.stringify({format:1,manifest:{apiVersion:1,id:parentId,name:'OCI parent fixture',version:'0.1.0',kind:'composite',dependencies:[],entrypoints:{},capabilities:[],resources:[]},files:[]})));
   await staticStore.setEnabled(parentId,true,(await staticStore.status()).token);
@@ -97,7 +97,7 @@ for(const scenario of ['stop','crash','managed-stop','managed-crash']){
    assert.equal(status.requested,true);assert.equal(status.receiptObservation,'clear');
    assert.equal(status.managedLocked,false);assert.equal(status.runtimeLocked,false);
    await assert.rejects(tools.run(pluginId),/drain requested/);
-   const removal=await staticStore.plan(parentId);assert.ok(removal.blockers.includes(pluginId));
+   const removal:UninstallPlan=await staticStore.plan(parentId);assert.ok(removal.blockers.includes(pluginId));
    await assert.rejects(staticStore.uninstall(parentId,{token:removal.token,data:'keep'}),/dependent plugins block uninstall/);
    await staticStore.setEnabled(parentId,false,(await staticStore.status()).token);
    assert.equal((await tools.list())[0].enabled,true);

@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-05a：联合卸载事务原型与资源归属
+- 本轮 PR #35 head a7b802c，CI 48598283419：真实 OCI 已成功；core 旧 fixture 使用占位 manifestHash 导致 matched 断言失败；application OCI fixture 两处 TS7022；独立 live probe 失败。修正测试真实摘要、私有摘要不外泄断言与显式类型标注，继续原 Draft（提交前复核）。
+- 新增 catalog-ownership.ts：复用 SDK resourceIdentity，按卸载范围区分 runtime 清理、business 保留及显式 purge 要求。逻辑声明不映射物理文件/SQL，镜像与审计独立保留。
+- 新增 catalog-removal-journal.ts：仅 keep-data，完整图与逆拓扑范围、全部目标 disabled、精确 revision 和 manifest 摘要、操作 ID 与计划摘要；恢复观测验证当前图、剩余范围、已移除前缀，最多允许一个已执行但未写 checkpoint 的步骤，其他歧义拒绝人工核查。
+- 新增 catalog-removal-store.ts：独立本地文件 checkpoint、原子 rename、单活动日志、CAS 逐步更新、显式完成清理；拒绝坏日志、符号路径与陈旧锁。不保证断电耐久，不自动清理遗留锁。当前仅原型，未接入生产写门或执行器，日志记录不构成授权；需要下一轮统一 gate、权威审批/收据/所有权、静态批量事务适配及逐步故障注入。
+- 新增 3 项核心测试覆盖所有权、范围/身份变化、重启与 CAS；最新 CI 待核实。无公共 SDK/HTTP/CLI/数据库/依赖变化。保持联合卸载禁止，独立交接，集成窗口负责合并。
+
 ## D-04b：混合关系 OCI 验收、目录投影与管理界面
 - 本轮基线 PR #35 head daabf07，CI 48596070936：core 唯一失败为测试 fixture 重复声明 parent/普通依赖，先触发 SDK 正常拒绝；修正 fixture 为合法普通依赖以实际命中 profile 拒绝。application、OCI、live probe 已通过。
 - 真实 OCI managed stop/crash 两场景均安装静态父级并启用；验证活动锁阻断父级停用、清理后父级停用保留子级期望、卸载父级明确阻塞，子级 finalize/revoke/uninstall 后再移除父级。保留原停用请求与真实运行清理验收。
