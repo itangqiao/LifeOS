@@ -20,7 +20,7 @@ test('dialect matching does not overwrite family terms or resolve ambiguous rout
 });
 test('seed entries have unique region-path-term keys',()=>{
   assert.equal(new Set(DIALECT.map(x=>[x.region,x.path,x.term].join('|'))).size,DIALECT.length);
-  assert.equal(DIALECT.length,37);
+  assert.equal(DIALECT.length,48);
 });
 
 test('historical entries remain reference-only; modern regional in-laws are matched exactly',()=>{
@@ -37,4 +37,17 @@ test('dictionary search separates historical sources and preserves reference usa
  assert.equal(searchDialect('家家','all').length,2);
  assert.equal(searchDialect('','modern','hejiang-history').length,0);
  assert.throws(()=>searchDialect('x'.repeat(121)));
+});
+
+
+test('Yongchuan historical survey entries stay region-scoped and do not become modern recommendations',()=>{
+ const rows=searchDialect('','historical','yongchuan');
+ assert.equal(rows.length,11);
+ assert.ok(rows.every(e=>e.usage==='historical'&&e.source.region.includes('永川')&&e.source.url===SOURCES.yongchuan.url));
+ assert.deepEqual(searchDialect('家爷','all','yongchuan').map(e=>e.path),['老公的爸爸']);
+ assert.deepEqual(searchDialect('家娘','all','yongchuan').map(e=>e.path),['老公的妈妈']);
+ assert.equal(searchDialect('重庆永川','all').length,11);
+ assert.equal(searchDialect('','modern','yongchuan').length,0);
+ assert.deepEqual(dialectCandidates(r(['爸爸']),'yongchuan'),[]);
+ assert.deepEqual(dialectCandidates(r(['老公的爸爸']),'yongchuan'),[]);
 });

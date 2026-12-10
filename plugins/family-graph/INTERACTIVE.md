@@ -42,3 +42,6 @@ node --experimental-strip-types plugins/family-graph/prototype.mjs --local-new -
 node --experimental-strip-types plugins/family-graph/prototype.mjs --local-archive "$HOME/.lifeos/family/实际保存文件.json" --save-dir "$HOME/.lifeos/family"
 ```
 此模式依赖可信本机用户与目录；不防本机其他恶意进程，禁止共享电脑、公网或反向代理。文件明文，禁止提交仓库；已有加密备份 CLI 可用于备份。浏览器无法选择任意服务端路径；启动参数由本机操作者指定。没有数据库或生产插件授权，不改变静态插件 CSP。静态插件仍可通过 generate.mjs 从保存档案生成并安装。
+
+## 重庆永川地区（用户新增要求）
+2026-12-11 查阅杨时逢《四川方言中的几个常用的语汇》（中央研究院历史语言研究所集刊 53(1)，1982，113–128 页，材料采自 1940 年）。[出版记录](https://www1.ihp.sinica.edu.tw/Publications/Bulletin/170/Article/631)；[全文 PDF](https://www11.ihp.sinica.edu.tw/storage/w2_file/3544QYCYBJA.pdf#page=2)。根据可检索的永川表格文字新增 11 条历史记录，合计 48 条。PDF 页面图像访问失败，未进行原版字形及音标复核；公公/婆婆栏按表头记录为夫方父母，具体家庭含义与今用仍待核实。女儿栏仅收录汉字“妹子”，不推断音标。选择重庆永川时，现代资料筛选自动切换为历史记载；历史词条不参与现代自动推荐。静态快照同样收录新地区；现代当地用法待可靠来源或家庭确认。无需增加数据库依赖。

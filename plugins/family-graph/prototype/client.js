@@ -47,9 +47,11 @@ async function loadDictionary(){
  const data={op:'dictionary',query:$('dialect-search').value,scope:$('dialect-scope').value};
  if($('dialect-region').value)data.region=$('dialect-region').value;
  const rows=await api(data),out=$('dialect-results');out.replaceChildren();$('dialect-count').textContent='共 '+rows.length+' 条';
+ if(!rows.length&&data.region==='yongchuan'&&data.scope==='modern'){const p=document.createElement('p');p.textContent='永川现代用法待核实，可切换到历史记载查阅。';out.append(p);}
  for(const r of rows){const article=document.createElement('article');article.className='result';const head=document.createElement('strong');head.textContent=r.term+' · '+r.path;const p=document.createElement('p');p.textContent=r.source.region+' · '+({general:'一般候选',reference:'资料候选',historical:'历史记载'}[r.usage])+(r.note?' · '+r.note:'');const source=document.createElement('small');source.textContent=r.source.title+' · '+r.source.url;article.append(head,p,source);out.append(article);}
 }
 $('dialect-find').onclick=()=>run(loadDictionary);
+$('dialect-region').onchange=()=>{if($('dialect-region').value==='yongchuan'&&$('dialect-scope').value==='modern')$('dialect-scope').value='historical';run(loadDictionary);};
 $('dialect-search').onkeydown=e=>{if(e.key==='Enter')run(loadDictionary);};
 function openPanel(id){const b=document.querySelector('nav button[data-panel="'+id+'"]');if(b)b.click();}
 function invalidate(){editEpoch++;pending=null;$('apply').disabled=true;$('preview-result').textContent='';}

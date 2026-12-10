@@ -47,6 +47,13 @@ try{
   await page.getByRole('button',{name:'方言词典',exact:true}).click();await page.locator('#dialect-results article').first().waitFor();
   await page.locator('#dialect-search').fill('天天');await page.locator('#dialect-scope').selectOption('historical');await page.locator('#dialect-find').click();await page.getByText('共 1 条',{exact:true}).waitFor();
   assert.match(await page.locator('#dialect-results').innerText(),/民国合江县志/);
+  await page.locator('#dialect-search').fill('');await page.locator('#dialect-scope').selectOption('modern');
+  await page.locator('#dialect-region').selectOption('yongchuan');await page.getByText('共 11 条',{exact:true}).waitFor();
+  assert.equal(await page.locator('#dialect-scope').inputValue(),'historical');
+  assert.match(await page.locator('#dialect-results').innerText(),/重庆永川.*1940/);
+  assert.match(await page.locator('#dialect-results').innerText(),/杨时逢/);
+  await page.locator('#dialect-scope').selectOption('modern');await page.locator('#dialect-find').click();
+  await page.getByText('永川现代用法待核实，可切换到历史记载查阅。',{exact:true}).waitFor();
   await page.getByRole('button',{name:'资料检查',exact:true}).click();
   await page.locator('#quality-summary').waitFor();
   assert.match(await page.locator('#quality-summary').innerText(),/需核对/);

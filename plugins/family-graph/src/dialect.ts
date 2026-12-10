@@ -1,10 +1,11 @@
 import type { Relation } from './model.ts';
-export type Region = 'luzhou' | 'hejiang' | 'hejiang-history';
+export type Region = 'luzhou' | 'hejiang' | 'hejiang-history' | 'yongchuan';
 export const SOURCES = {
   luzhou: {region:'泸州（地方媒体）',title:'大泸州网，2016-02-09，亲戚称呼整理',url:'https://read01.com/M7d6d.html'},
   hejiang: {region:'合江（方言介绍转载）',title:'泸州市合江县方言介绍，2021-12-17，亲属称呼部分',url:'https://www.sohu.com/a/509164472_121119017'}
 ,
-  'hejiang-history': {region:'合江（民国历史记载）',title:'《民国合江县志》方言篇',url:'https://www.shidianguji.com/book/7502600436436697128/chapter/1lhqcotk488au'}
+  'hejiang-history': {region:'合江（民国历史记载）',title:'《民国合江县志》方言篇',url:'https://www.shidianguji.com/book/7502600436436697128/chapter/1lhqcotk488au'},
+  yongchuan: {region:'重庆永川（1940 年调查）',title:'杨时逢《四川方言中的几个常用的语汇》，1982，53(1):113–128',url:'https://www1.ihp.sinica.edu.tw/Publications/Bulletin/170/Article/631'}
 } as const;
 export type DialectEntry = {path:string; term:string; region:Region; usage:'general'|'reference'|'historical'; note?:string};
 // A small, reviewed seed lexicon. Exact paths disambiguate homonyms; sources are
@@ -47,7 +48,18 @@ export const DIALECT: readonly DialectEntry[] = [
   {path:'爸爸的爸爸',term:'公',region:'hejiang-history',usage:'historical'},
   {path:'爸爸的妈妈',term:'婆',region:'hejiang-history',usage:'historical'},
   {path:'妈妈的妈妈',term:'家家',region:'hejiang-history',usage:'historical'},
-  {path:'爸爸的爸爸的妈妈',term:'祖祖',region:'hejiang-history',usage:'historical'}
+  {path:'爸爸的爸爸的妈妈',term:'祖祖',region:'hejiang-history',usage:'historical'},
+  {path:"爸爸",term:"爹",region:'yongchuan',usage:'historical',note:"1940 年永川调查记录；今用待确认"},
+  {path:"妈妈",term:"妈",region:'yongchuan',usage:'historical',note:"1940 年永川调查记录；今用待确认"},
+  {path:"爸爸的爸爸",term:"公",region:'yongchuan',usage:'historical',note:"1940 年永川调查记录；今用待确认"},
+  {path:"爸爸的妈妈",term:"婆婆",region:'yongchuan',usage:'historical',note:"1940 年永川调查记录；今用待确认"},
+  {path:"老公的爸爸",term:"家爷",region:'yongchuan',usage:'historical',note:"原表公公栏，家字方言读音见原文；今用待确认"},
+  {path:"老公的妈妈",term:"家娘",region:'yongchuan',usage:'historical',note:"原表婆婆栏，家字方言读音见原文；今用待确认"},
+  {path:"老公",term:"男人",region:'yongchuan',usage:'historical',note:"1940 年永川调查记录；今用待确认"},
+  {path:"老婆",term:"婆娘",region:'yongchuan',usage:'historical',note:"1940 年永川调查记录；今用待确认"},
+  {path:"老婆",term:"女人",region:'yongchuan',usage:'historical',note:"1940 年永川调查记录；今用待确认"},
+  {path:"儿子",term:"娃儿",region:'yongchuan',usage:'historical',note:"1940 年永川调查记录；今用待确认"},
+  {path:"女儿",term:"妹子",region:'yongchuan',usage:'historical',note:"原表女儿栏；原文另有音标，今用待确认"}
 ];
 export function dialectCandidates(relation: Relation, region?:Region): DialectEntry[] {
   // A truncated/ambiguous graph may have multiple roles. Keep the seed dictionary
