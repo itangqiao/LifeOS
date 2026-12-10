@@ -6,31 +6,31 @@
 读 AGENTS、ROADMAP、PRODUCT、本文件；核实 main、在途 PR 最新 head/base/draft/CI 与各分支 docs/workstreams/。A/B/C/D 分别负责 AI 情报、网络诊断、亲属图谱、插件引擎；使用独立分支/worktree。集成窗口独占全局文档，逐个合并完成模块验收、非 Draft 且最新 head 确定性 CI 通过、依赖满足的 PR。外部联网单列，合并后重新核实主线。禁止覆盖其他窗口或强推。
 
 ## 主线
-- main 检查点 aad37dcdcfef245a9c9cc8f0e2d8327dbacd708d：#22 合并 748cffe，#24 合并 aad37dc。#22 的 head 04cce65，CI 48591100122 四 job 成功，核心 144/144，新增六项测试；集成审查确认仅内部图预检、无未决 review thread，转 Ready 后按固定 head 合并。#24 文档 CI 48591182040 成功，确定性 job 完成；合并后主线 push CI 48591674313 查询时 pending，待核实。
+- main 检查点 c80587b9fe283e81d89e66e81dae626b17e37591：#22 合并 748cffe，#24 合并 aad37dc，#25 合并 c80587b。#22 CI 48591100122 四 job 成功，核心 144/144；#24 CI 48591182040 成功，合并后 main CI 48591674313 成功；#25 最新 b6414c5 的 CI 48591603564 四 job、真实联网步骤和 Chromium fixture 均成功，集成审查后转 Ready 固定 head 合并。当前 main push CI 48592079416 运行中。
 - #20 已合并，CI 48587153412 全通过。七项业务排除继续有效（见 PRODUCT）；保留已有兼容实现、数据和必要部署、安全能力。
 - 版本档案 dev.28 已入主线；本轮 [dev.29](releases/v0.1.0-dev.29.md) 为开发检查点，非正式发布。
 
 ## 窗口快照
 | 窗口 | 当前 head / PR | 实际进度与阻塞 |
 |---|---|---|
-| A | b6414c5 / Draft #25 | 官方 ChatGPT 更新日志 14 日标题、刷新与 fixture；旧 CI 48588484539 application TS2339，已修复；最新 CI 48591603564 运行中；已补交接。 |
-| B | 00150fd / Draft #21 | CI 48590697192 四 job 全通过；本机网卡/DNS/双栈 TLS/loopback 代理，专项浏览器与用户本机真实环境待验证。 |
-| C | a6170cc / Draft #23 | 新增泸州/合江 13 条候选称谓、3 项测试及专用真实依赖 workflow；旧 head CI 通过，最新 48591516037、48591516013 运行中；真实库、Graphviz 中文、浏览器待验。 |
-| D | 04cce65 / #22 已合并 | 内部跨注册表图预检、版本绑定，未接生产写入口；下一轮统一锁域、权威 revision 与事务。 |
+| A | b6414c5 / #25 已合并 | ChatGPT 官方标题索引与原地刷新；旧 TS2339 修复，48591603564 完整通过。后续会员权益、价格、额度等。 |
+| B | 325cefb / Draft #21 | B-02 逐族路由、DNS 对照、CONNECT 隧道 TLS 分阶段；旧 00150fd CI 全过；2ee16eb 断言迁移失败后修复，当前 head 尚未查到 PR CI；专项浏览器待验。 |
+| C | a6170cc / Draft #23 | Foundation 48591516037 成功；Family graph 48591516013 失败，8 项模块测试、真实称谓、PNG、包生成及安装成功，安装后生命周期检查失败，中文视觉/浏览器待验。 |
+| D | febf3c9 / Draft #26 | D-01 已合并；D-02a 外层统一注册表协调锁，48591778399 workflow 成功；待逐 job 及锁序、崩溃恢复、旧版本升级兼容审查。 |
 
-交接：各分支 docs/workstreams/intelligence.md、network-diagnostics.md、family-graph.md；main 已有 kernel.md。以最新分支为准。
+交接：main 已有 intelligence.md、kernel.md；B/C/D 在途分支的 docs/workstreams/ 文档以最新 head 为准。
 
 ## 冲突与依赖
-- 最新 A/B/C diff 路径无交集；A 修改 Foundation workflow 和共享 browser smoke，C 新增独立 family-graph.yml，B 当前无共享文件变更。无根锁文件、数据库迁移或 SDK 变更。合并后均需重新核查最新 main/CI。
+- A 已合并 Foundation workflow 与共享 browser smoke 增量；C 新增独立 family-graph.yml，B 仅模块文件，D-02a 修改 Supervisor 及 OCI smoke。最新盘点无直接文件冲突、根锁文件、数据库迁移或 SDK 签名变更。合并后复核最新 main/CI。
 - C 固定 relationship.js@1.2.9、系统 Graphviz，需完成真实依赖与中文图谱验收；地方称谓为待确认候选。A 兼容采集源仍参与刷新门槛，后续协调独立来源失败策略。
 - B/C 实际 ID 与规划目录映射待协调。静态插件可独立交付；动态联网、编辑、持久化和资源归属依赖 D 公共契约。保持历史分支及独立成果。
 
 ## 下一轮 TodoList
-- [ ] 核实 main CI 48591674313 与本轮文档 PR CI，合并本轮全局文档。
-- [ ] A #25 最终 CI/真实联网及共享 CI 增量核查，保持兼容源与七项排除边界。
-- [ ] B #21 补专项 Chromium、真实本机诊断另行记录，完成模块验收后退出 Draft。
-- [ ] C #23 核实最新 Foundation + Family graph integration，补真实中文图谱与浏览器验收。
-- [ ] D 以最新 main 启动独立下一切片，设计统一锁域、权威状态与并发/故障注入测试。
+- [ ] 核实 main CI 48592079416 与本轮文档 PR CI，合并本轮全局文档。
+- [ ] A 基于最新 main 开始会员权益/价格/额度；保持兼容源与七项排除边界。
+- [ ] B #21 最新 CI、专项 Chromium、实际本机诊断另行记录，完成验收后退出 Draft。
+- [ ] C #23 定位安装后生命周期失败，补中文图谱与浏览器验收。
+- [ ] D #26 审查统一锁域、锁序、遗留锁恢复与升级兼容，验证完整 CI 后按依赖合并；后续权威状态与事务。
 - [ ] 按依赖逐个合并，复验主线；协调插件 ID、授权任务、数据保留及迁移。
 - [ ] 继续保留业务任务、Kernel 安全、数据库、任务中心、认证、SDK/CLI、移动端、Docker Compose/1Panel、自托管及持续测试。
 
