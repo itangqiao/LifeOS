@@ -56,8 +56,7 @@ export class RuntimeApprovals{
    await this.write(root,record);return record;
   });
  }
- async list(){
-  return this.locked(async root=>{
+ private async readAll(root:string){
    const result:ApprovalRecord[]=[];
    for(const filename of (await readdir(root)).sort()){
     if(filename==='.lock'||/^\.tmp-[a-f0-9-]{36}$/.test(filename))continue;
@@ -68,7 +67,15 @@ export class RuntimeApprovals{
     if(key(r.approval.pluginId)+'.json'!==filename)throw Error('approval owner mismatch');
     result.push(r);
    }return result;
-  });
+ }
+ async list(){return this.locked(root=>this.readAll(root));}
+ /** Snapshot of individually atomic records; does not acquire or create a writer lock. */
+ async snapshot(){
+  let s;try{s=await lstat(this.location);}catch(e){if(missing(e))return {records:[] as ApprovalRecord[],locked:false};throw e;}
+  if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe approval root');
+  const root=await realpath(this.location),records=await this.readAll(root);
+  let locked=false;try{const l=await lstat(join(root,'.lock'));if(!l.isDirectory()||l.isSymbolicLink())throw Error('unsafe approval lock');locked=true;}catch(e){if(!missing(e))throw e;}
+  return {records,locked};
  }
  /** Hold the approval lock for the whole admitted run; revoke is rejected while busy. */
  async withApproved<T>(manifest:unknown,input:unknown,fn:(record:ApprovalRecord)=>Promise<T>){

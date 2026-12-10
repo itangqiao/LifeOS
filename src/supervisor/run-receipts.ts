@@ -2,7 +2,7 @@ import { mkdir,lstat,realpath,readFile,readdir,writeFile,rename,rm } from 'node:
 import { resolve,join } from 'node:path';
 import { createHash,randomUUID } from 'node:crypto';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export type RunReceipt={schema:1;runId:string;pluginId:string;version:string;image:string;name:string;daemon:string;createdAt:string;state:'pending'|'cleaned'|'uncertain';exitCode?:number};
+export type RunReceipt={schema:1;runId:string;pluginId:string;version:string;image:string;name:string;daemon:string;createdAt:string;state:'pending'|'cleaned'|'uncertain';approvalId?:string;exitCode?:number};
 export type RunJournal={begin:(r:Omit<RunReceipt,'schema'|'daemon'|'createdAt'|'state'>)=>Promise<void>;finish:(id:string,state:'cleaned'|'uncertain',exitCode?:number)=>Promise<void>};
 function validate(v:unknown):RunReceipt{
  const r=v as RunReceipt;
@@ -10,6 +10,7 @@ function validate(v:unknown):RunReceipt{
  typeof r.version!=='string'||! /^\d+\.\d+\.\d+$/.test(r.version)||typeof r.image!=='string'||r.image.length>512||! /@sha256:[a-f0-9]{64}$/.test(r.image)||
  r.name!=='lifeos-offline-'+createHash('sha256').update(r.pluginId).digest('hex').slice(0,32)+'-'+r.runId.slice(0,12)||
  typeof r.daemon!=='string'||!r.daemon||r.daemon.length>256||typeof r.createdAt!=='string'||!Number.isFinite(Date.parse(r.createdAt))||
+ (r.approvalId!==undefined&&(typeof r.approvalId!=='string'||r.approvalId.length!==36||!uuid.test(r.approvalId)))||
  !['pending','cleaned','uncertain'].includes(r.state)||(r.exitCode!==undefined&&(!Number.isInteger(r.exitCode)||r.exitCode<0||r.exitCode>255)))throw Error('invalid run receipt');
  return r;
 }

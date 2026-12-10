@@ -61,15 +61,15 @@ export async function removeOwned(command:DockerCommand,name:string,runId:string
  if(remaining)throw Error('container cleanup incomplete');
 }
 /** Trusted operator experiment only. No Web route, no install/activation integration. */
-export async function executeOffline(manifest:unknown,approval:unknown,command:DockerCommand,timeoutMs=15000,journal?:RunJournal):Promise<OfflineResult>{
+export async function executeOffline(manifest:unknown,approval:unknown,command:DockerCommand,timeoutMs=15000,journal?:RunJournal,approvalId?:string):Promise<OfflineResult>{
  if(!Number.isInteger(timeoutMs)||timeoutMs<100||timeoutMs>60000)throw Error('invalid execution timeout');
  const p=planOfflineRuntime(manifest,approval);
  const imageId=inspectApprovedImage(checked(await command(['image','inspect',p.image],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect image'),p.image);
  const runId=randomUUID(),name=p.containerName+'-'+runId.slice(0,12);
- if(journal)await journal.begin({runId,pluginId:p.pluginId,version:p.version,image:p.image,name});
+ if(journal)await journal.begin({runId,pluginId:p.pluginId,version:p.version,image:p.image,name,...(approvalId===undefined?{}:{approvalId})});
  const flags=p.args.slice(1,-1).filter(a=>a!=='--rm'&&!a.startsWith('--name='));
  // Disable implicit image health checks and daemon-side logging. Output is captured via attach.
- let result:CommandResult|undefined,failure:unknown,createdConfirmed=false;
+ let result:CommandResult|undefined,failure:unknown,createdConfirmed=false,verifiedExitCode:number|undefined;
  try{
    const created=checked(await command(['create',...flags,'--name='+name,'--label=lifeos.run='+runId,'--no-healthcheck','--log-driver=none',imageId],CONTROL_TIMEOUT,CONTROL_LIMIT),'create container').trim();
    if(!containerId.test(created))throw Error('invalid created container ID');
@@ -89,12 +89,13 @@ export async function executeOffline(manifest:unknown,approval:unknown,command:D
    result=await command(['start','-a',created],timeoutMs,LOG_LIMIT);
    const exited=single(checked(await command(['container','inspect',created],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect exit state'));
    if(exited.Id!==created||exited.State?.Status!=='exited'||!Number.isInteger(exited.State?.ExitCode)||exited.State.ExitCode!==result.code)throw Error('container exit status unconfirmed');
+   verifiedExitCode=exited.State.ExitCode;
  }catch(e){failure=e;}
  try{await removeOwned(command,name,runId);}catch(e){
    if(journal)await journal.finish(runId,'uncertain');
    throw Error('cleanup unconfirmed for run '+runId+'; inspect local Docker before retrying: '+(e instanceof Error?e.message:'unknown error'));
  }
- if(journal)await journal.finish(runId,createdConfirmed?'cleaned':'uncertain',result?.code);
+ if(journal)await journal.finish(runId,createdConfirmed?'cleaned':'uncertain',verifiedExitCode);
  if(failure)throw failure;
  if(!result)throw Error('execution returned no result');
  return {runId,exitCode:result.code,stdout:result.stdout,stderr:result.stderr,cleaned:true};
@@ -114,7 +115,7 @@ async function localCommand<T>(fn:(command:DockerCommand,daemon:string)=>Promise
 const receipts=()=>new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));
 export async function runLocalOffline(manifest:unknown,approval:unknown,timeoutMs=15000){
  const store=receipts();
- return localApprovals().withApproved(manifest,approval,()=>store.locked(root=>localCommand((command,daemon)=>executeOffline(manifest,approval,command,timeoutMs,store.journal(root,daemon)))));
+ return localApprovals().withApproved(manifest,approval,record=>store.locked(root=>localCommand((command,daemon)=>executeOffline(manifest,record.approval,command,timeoutMs,store.journal(root,daemon),record.approvalId))));
 }
 export async function listLocalRuns(){
  const store=receipts();return store.locked(root=>store.list(root));
