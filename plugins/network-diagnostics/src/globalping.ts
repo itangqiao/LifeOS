@@ -39,7 +39,7 @@ export function parseLocations(input:string):GlobalpingLocation[]{
 export function buildMeasurement(options:GlobalpingOptions){
  if(!GLOBALPING_TYPES.includes(options.type)||options.locations.length<1||options.locations.length>MAX_PROBES)throw fail('INVALID_OPTIONS');
  const locations=parseLocations(options.locations.map(l=>l.country+(l.asn!==undefined?'+AS'+l.asn:l.network?'+'+l.network:'')).join(','));
- return {type:options.type,target,locations,limit:locations.length,inProgressUpdates:false,measurementOptions:{protocol:'ICMP',ipVersion:4,...(options.type==='traceroute'?{}:{packets:3})}};
+ return {type:options.type,target,locations,inProgressUpdates:false,measurementOptions:{protocol:'ICMP',...(options.type==='traceroute'?{}:{packets:3})}};
 }
 function stats(x:unknown):RemoteStats{
  const s=obj(x),sent=number(s.total,0,100,true),received=number(s.rcv,0,sent,true),loss=number(s.loss,0,100);
@@ -103,7 +103,7 @@ export async function collectGlobalping(options:GlobalpingOptions,fetcher:typeof
  };
  try{
   const created=obj(await request(API,{method:'POST',body:JSON.stringify(payload)}));
-  report.id=id(created.id);report.expected=number(created.probesCount,0,payload.limit,true);
+  report.id=id(created.id);report.expected=number(created.probesCount,0,payload.locations.length,true);
   if(report.expected===0)throw fail('NO_PROBES');
   for(let i=0;i<15;i++){
    await pause(2000);
