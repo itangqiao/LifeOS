@@ -15,9 +15,9 @@ if(!staticHome)throw Error('isolated static store required');
 const catalogLock=join(staticHome,CATALOG_WRITE_LOCK_NAME);
 const docker=process.env.LIFEOS_DOCKER_BIN??'/usr/bin/docker',store=new RunReceipts(home);
 const call=(...args:string[])=>execFileSync(docker,args,{encoding:'utf8',timeout:10000}).trim();
-for(const scenario of ['stop','crash','managed-crash']){
- const crash=scenario!=='stop',managed=scenario==='managed-crash';
- const pluginId=managed?'managed.ci-crash':crash?'ci.active-crash':'ci.active-stop';
+for(const scenario of ['stop','crash','managed-stop','managed-crash']){
+ const crash=scenario.endsWith('crash'),managed=scenario.startsWith('managed-');
+ const pluginId=managed?(crash?'managed.ci-crash':'managed.ci-stop'):crash?'ci.active-crash':'ci.active-stop';
  const manifest={apiVersion:1,id:pluginId,name:'Active OCI fixture',version:'0.1.0',kind:'tool',dependencies:[],entrypoints:{service:'dist/worker'},capabilities:[],resources:[]};
  const approval={pluginId,version:manifest.version,image,profile:'offline-tool-v1'};
  await localApprovals().approve(manifest,approval);
@@ -41,11 +41,27 @@ for(const scenario of ['stop','crash','managed-crash']){
   assert.match(container,/^[a-f0-9]{64}$/);
   assert.ok(runId);
   assert.equal(call('inspect','--format','{{.State.Running}}',container),'true');
+  if(registered){
+   // Real operator CLI request while the worker holds all lifecycle locks.
+   const raw=execFileSync(process.execPath,['--experimental-strip-types','scripts/plugin-managed.ts','request-drain',pluginId,registered.stateVersion,'--confirm-local-drain'],{encoding:'utf8',timeout:10000});
+   assert.deepEqual(JSON.parse(raw),{id:pluginId,stateVersion:registered.stateVersion,requested:true,stopped:false});
+   const status=await localManagedTools().drainStatus(pluginId);
+   assert.equal(status.requested,true);assert.equal(status.managedLocked,true);assert.equal(status.runtimeLocked,true);
+   assert.equal(status.receiptObservation,'busy');
+   assert.ok(status.unresolvedRuns.some(r=>r.runId===runId&&r.state==='pending'));
+   await assert.rejects(tools.finishDrain(pluginId,registered.stateVersion),/catalog write coordination/);
+  }
   if(crash){
    // Kill the actual experiment process group, including the attached Docker CLI.
    assert.ok(child.pid);process.kill(-child.pid,'SIGKILL');assert.equal((await ended).signal,'SIGKILL');
    assert.equal((await store.readCurrent(runId)).state,'pending');
    assert.equal(call('inspect','--format','{{.State.Running}}',container),'true');
+   if(registered){
+    const status=await localManagedTools().drainStatus(pluginId);
+    assert.equal(status.requested,true);
+    assert.ok(status.unresolvedRuns.some(r=>r.runId===runId));
+    await assert.rejects(tools.finishDrain(pluginId,registered.stateVersion),/catalog write coordination/);
+   }
    for(const dir of [home,approvalHome,...(managed?[managedHome]:[])]){
     const lock=join(dir,'.lock');assert.ok((await lstat(lock)).isDirectory());
     // The isolated test knows its only writer has exited.
@@ -68,9 +84,20 @@ for(const scenario of ['stop','crash','managed-crash']){
    assert.equal(receipt.state,'cleaned');assert.ok(Number.isInteger(receipt.exitCode));
   }
   assert.equal(call('ps','-aq','--filter','label=lifeos.run='+runId),'');
-  if(registered)registered=await tools.setEnabled(pluginId,false,registered.stateVersion);
+  if(registered){
+   const status=await localManagedTools().drainStatus(pluginId);
+   assert.equal(status.requested,true);assert.equal(status.receiptObservation,'clear');
+   assert.equal(status.managedLocked,false);assert.equal(status.runtimeLocked,false);
+   await assert.rejects(tools.run(pluginId),/drain requested/);
+   const finalized=await localManagedTools().finishDrain(pluginId,registered.stateVersion);
+   assert.equal(finalized.receiptsClear,true);registered=finalized.record;
+   assert.equal(registered.enabled,false);
+   assert.equal((await tools.drainStatus(pluginId)).requested,false);
+   await assert.rejects(tools.run(pluginId),/disabled/);
+   console.log('OCI managed '+scenario+' drain finalization passed');
+  }
   await localApprovals().revoke(pluginId);
-  if(registered){assert.equal((await tools.uninstall(pluginId,registered.stateVersion)).removed,true);assert.deepEqual(await tools.list(),[]);console.log('OCI managed crash recovery and uninstall passed');}
+  if(registered){assert.equal((await tools.uninstall(pluginId,registered.stateVersion)).removed,true);assert.deepEqual(await tools.list(),[]);console.log('OCI managed '+scenario+' and uninstall passed');}
   console.log(crash?'OCI actual execution interruption and running orphan recovery passed':'OCI active stop and writer cleanup passed');
  }finally{
   if(child.exitCode===null&&child.signalCode===null&&child.pid){process.kill(-child.pid,'SIGKILL');await ended;}

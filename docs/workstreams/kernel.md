@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-03d：真实 OCI 停用验收与只读观察
+- 基线 main bcd2694（集成窗口已合并 PR #32），其 head 04a6dc4 的 CI 48595003270 四个 job 全通过。新独立分支 feat/kernel-drain-oci-verification。
+- 扩展 drain-status：返回 managedLocked、runtimeLocked、receiptObservation（unavailable/busy/unresolved/clear）、该 ID 未决收据的 runId/version/state、advisory。无锁观察不触发 Docker、不取得写锁，读取期间注册 revision 变化则拒绝；clear 只表示观察到收据清空，不能推断容器已停止或允许 finalize。
+- 扩展真实 OCI active smoke：在原 non-managed stop/crash 与 managed crash 基础上加入 managed stop；活动容器期间通过真实 CLI request-drain，核对持锁和 pending 观察，finalize 拒绝；正常 stop 与 SIGKILL/recover 分别验证持久标记、实际容器消失、收据清理、阻断新 run、finish-drain 完成及卸载。隔离 fixture 确认唯一进程退出并恢复后才解除遗留协调锁；不自动删除生产锁。
+- 扩展核心 drain 测试，验证持有 managed 锁时仍可观察、busy/unresolved/clear/unavailable 与未决 ID；旧命令与 token 保持。CLI drain-status 增加只读字段，内部依赖新增可选 observeRuns。无 SDK、HTTP API、数据库、依赖或其他业务变更。
+- 最新 head CI 待核实。当前生产仍需人工调用既有 stop/recover；保留独立 managed 限制，混合父子边及联合事务继续禁止。下一轮优先推进跨注册表单向安全父子关系设计、授权和调度隔离。
+
 ## D-03c：持久停用请求与收据清理确认
 - 本轮开始 main 877aeb5，PR #32 head 4e7c59c 的 CI 48594235832 四个 job 全成功。继续独立分支，提交前重新核实归属。
 - 新增 managed-drain.ts：以插件 ID、installationId、stateVersion 的 SHA256 绑定 .drain-<hash> 目录，原子 mkdir、幂等、异常标记 fail-closed。读取器识别安全标记目录。停用请求可在现有运行锁占用期间通过原子收据读取登记；无锁读取只用于请求/观察，不作为清理确认。
@@ -51,6 +58,6 @@
 
 ## 下一轮
 1. 核实 D-02a 新 PR 最新 head 的 core、application、oci-experiment、独立 live probe；通过后交集成窗口。
-2. 权威 revision、资格规划、准入及持久停用请求/收据确认已接入；下一步真实 OCI 停用与恢复验收。
+2. 持久停用与收据观察已接入，真实 OCI 停用/恢复测试已扩展，按最新 CI 验收。
 3. 混合父子启停、调度准入、活动运行确认、可恢复事务。逐步开放动态依赖声明，禁止提前扩大 managed profile。
 4. 资源归属、数据库隔离、升级/回滚、权限与任务调度。

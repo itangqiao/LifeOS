@@ -12,7 +12,7 @@ import { planCatalogActivation } from './catalog-activation.ts';
 import { assertManagedCatalogAdmission } from './catalog-admission.ts';
 import { assertNoDrainRequest,hasDrainRequest,requestDrainMarker,clearDrainMarker } from './managed-drain.ts';
 export type { ManagedTool } from './managed-registry.ts';
-import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
+import { RunReceipts,assertNoUnresolvedRuns,type RunReceipt } from './run-receipts.ts';
 import { preflightManagedImage,runManagedOffline,type OfflineResult } from './oci-adapter.ts';
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 type Dependencies={
@@ -20,6 +20,7 @@ type Dependencies={
  preflight:(image:string)=>Promise<string>;
  run:(manifest:PluginManifest,approval:RuntimeApproval,approvalId:string)=>Promise<OfflineResult>;
  assertNoUnresolved:(id:string)=>Promise<void>;
+ observeRuns?:()=>Promise<{records:readonly RunReceipt[];locked:boolean}>;
  assertNoStaticCollision?:(id:string)=>Promise<void>;
  // Explicit for isolated test/embedding stores; local factory always configures it.
  coordinationRoot?:string;
@@ -77,9 +78,20 @@ export class ManagedTools{
   if(current.installationId!==r.installationId||current.stateVersion!==token)throw Error('stale managed drain request; refresh list');
   return {id,stateVersion:token,requested:true,stopped:false};
  }
+ /** Advisory observation only. A clear snapshot never authorizes finalization. */
  async drainStatus(id:string){
   const root=await this.observedRoot(),r=await this.required(root,id);
-  return {id,stateVersion:r.stateVersion,enabled:r.enabled,requested:await hasDrainRequest(root,r)};
+  const requested=await hasDrainRequest(root,r);
+  let managedLocked=false;
+  try{const l=await lstat(join(root,'.lock'));if(!l.isDirectory()||l.isSymbolicLink())throw Error('unsafe managed lock');managedLocked=true;}catch(e){if(!missing(e))throw e;}
+  const observed=await this.deps.observeRuns?.();
+  const unresolvedRuns=(observed?.records??[]).filter(x=>x.pluginId===id&&x.state!=='cleaned').map(x=>({runId:x.runId,version:x.version,state:x.state}));
+  const current=await this.required(root,id);
+  if(current.installationId!==r.installationId||current.stateVersion!==r.stateVersion)throw Error('stale managed drain observation; refresh state');
+  return {id,stateVersion:r.stateVersion,enabled:r.enabled,requested,managedLocked,
+   runtimeLocked:observed?.locked??null,
+   receiptObservation:!observed?'unavailable':observed.locked?'busy':unresolvedRuns.length?'unresolved':'clear',
+   unresolvedRuns,advisory:true as const};
  }
  /** Wait-free finalization: existing writer locks reject active runs. Under
   * registry locks, verify the requested revision and authoritative receipts
@@ -178,6 +190,7 @@ export const localManagedTools=()=>{
  return new ManagedTools(process.env.LIFEOS_MANAGED_HOME??resolve('.lifeos/managed-tools'),{
  coordinationRoot:staticRoot,
  approvals:localApprovals(),preflight:preflightManagedImage,run:runManagedOffline,
+ observeRuns:()=>new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs')).snapshot(),
  assertNoStaticCollision:async id=>{const plugins=await new FilesystemSupervisor(staticRoot).list();if(plugins.some(p=>p.id===id))throw Error('existing static plugin ID conflicts with managed installation');},
  assertNoUnresolved:async id=>{
   const store=new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));
