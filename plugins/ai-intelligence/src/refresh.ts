@@ -1,3 +1,4 @@
+import type { HistoryDashboard } from './history-dashboard.ts';
 import { summarizeChanges } from './change-summary.ts';
 import { createHash } from 'node:crypto';
 import { readSourceMemory,rememberSources,requireFallbacks } from './source-memory.ts';
@@ -20,7 +21,7 @@ export async function refreshIntelligence(manager:FilesystemSupervisor,manifest:
 
 /** Source-level partial refresh; CAS against exactly the page used for fallback evidence.
  * Legacy strict API remains available. Never substitute historical evidence for a fresh success. */
-export async function refreshIntelligenceResilient(manager:FilesystemSupervisor,manifest:unknown,collect:()=>Promise<ReleaseReport>=collectIntelligence,membership?:MembershipHistoryView){
+export async function refreshIntelligenceResilient(manager:FilesystemSupervisor,manifest:unknown,collect:()=>Promise<ReleaseReport>=collectIntelligence,membership?:MembershipHistoryView,history?:HistoryDashboard){
  const plan=await manager.staticRefreshPlan('ai.intelligence');
  const old=await manager.preview(plan.id);
  if(createHash('sha256').update(old.html).digest('hex')!==plan.sha256)throw Error('stale page content; generate a new refresh plan');
@@ -30,7 +31,7 @@ export async function refreshIntelligenceResilient(manager:FilesystemSupervisor,
  const memory=rememberSources(report,previous);
  requireFallbacks(report,memory);
  const changes=summarizeChanges(report,previous,membership);
- const pkg=buildIntelligencePackage(report,manifest,membership,memory,changes);
+ const pkg=buildIntelligencePackage(report,manifest,membership,memory,changes,history);
  if(pkg.manifest.id!==plan.id)throw Error('intelligence manifest identity mismatch');
  const result=await manager.refreshStaticPage(Buffer.from(JSON.stringify(pkg)),plan);
  return {...result,checkedAt:report.checkedAt,changeCount:changes.events.length,...(report.models?{models:report.models.ok?{status:'fresh'}:memory.models?{status:'historical',error:report.models.error,lastSuccessAt:memory.models.checkedAt}:{status:'unavailable',error:report.models.error}}:{}),...(membership?{membershipCheckedAt:membership.checkedAt}:{}),

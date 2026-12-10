@@ -6,7 +6,7 @@ import { buildDailyDigest,requireDay } from './src/daily-digest.ts';
 import { historyIndex,renderHistoryIndex } from './src/history-index.ts';
 import { acknowledgeCandidate,reviewDigest } from './src/review-ledger.ts';
 function outside(root:string,target:string){const r=relative(root,target);return !!r&&(r==='..'||r.startsWith('../')||isAbsolute(r));}
-async function canonicalNew(path:string){
+async function canonicalNew(path:string):Promise<string>{
  try{const s=await lstat(path);if(s.isSymbolicLink())throw Error('unsafe symbolic destination');return await realpath(path);}
  catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;return resolve(await canonicalNew(dirname(path)),basename(path));}
 }
