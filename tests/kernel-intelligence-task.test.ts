@@ -1,10 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,readFile,readdir,mkdir} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,readdir,mkdir,rmdir} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
-import {listKernelTasks,planIntelligenceTask,runIntelligenceTask} from '../src/supervisor/kernel-intelligence-task.ts';
+import {listKernelTasks,planIntelligenceTask,runIntelligenceTask,observeKernelTasks,recoverIntelligenceTask} from '../src/supervisor/kernel-intelligence-task.ts';
 import {buildIntelligencePackage} from '../plugins/ai-intelligence/src/report.ts';
 import {fixtureWithChatGPT} from './fixtures/ai-release-fixture.ts';
 const manifest=JSON.parse(await readFile(new URL('../plugins/ai-intelligence/manifest.json',import.meta.url),'utf8'));
@@ -57,4 +59,44 @@ test('no task execution for missing plugin or stale task lock',async()=>{
   await mkdir(join(root,'.kernel-tasks'),{mode:0o700});await mkdir(join(root,'.kernel-tasks','.lock'),{mode:0o700});
   await assert.rejects(runIntelligenceTask(root,plan,async()=>assert.fail()),/busy or stale/);
  }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test('actual interrupted process remains blocked; explicit recovery preserves report and permits fresh task',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'lifeos-task-crash-'));
+ let child:ReturnType<typeof spawn>|undefined;
+ try{
+  const s=await fixture(root),plan=await planIntelligenceTask(root);
+  const moduleUrl=new URL('../src/supervisor/kernel-intelligence-task.ts',import.meta.url).href;
+  const worker=`import {runIntelligenceTask} from ${JSON.stringify(moduleUrl)};
+  await runIntelligenceTask(${JSON.stringify(root)},${JSON.stringify(plan)},async()=>{console.log('ready');await new Promise(()=>setInterval(()=>{},1000));});`;
+  child=spawn(process.execPath,['--experimental-strip-types','--input-type=module','-e',worker],{stdio:['ignore','pipe','pipe']});
+  const ended=once(child,'exit');
+  await new Promise<void>((resolve,reject)=>{
+   let out='',err='';const timer=setTimeout(()=>reject(Error('child fixture timeout '+err)),10000);
+   child!.stderr!.on('data',b=>{err+=String(b);});
+   child!.stdout!.on('data',b=>{out+=String(b);if(out.includes('ready')){clearTimeout(timer);resolve();}});
+   child!.once('exit',()=>{clearTimeout(timer);reject(Error('child exited early '+err));});
+  });
+  const snapshot=await observeKernelTasks(root);
+  assert.equal(snapshot.locked,true);assert.equal(snapshot.running,1);
+  assert.equal(Object.hasOwn(snapshot.records[0],'expectedSha256'),false);
+  const id=snapshot.records[0].id;
+  await assert.rejects(recoverIntelligenceTask(root,id),/busy or stale lock/);
+  child.kill('SIGKILL');await ended;
+  await assert.rejects(recoverIntelligenceTask(root,id),/busy or stale lock/);
+  // Only this fixture knows the old process was reaped. Production operator
+  // must verify the old process and all writers before manual stale removal.
+  await rmdir(join(root,'.kernel-tasks','.lock'));
+  await assert.rejects(runIntelligenceTask(root,plan,async()=>assert.fail()),/unresolved kernel task/);
+  assert.equal((await recoverIntelligenceTask(root,id)).state,'unconfirmed');
+  assert.equal((await s.staticRefreshPlan(manifest.id)).sha256,plan.sha256);
+  await assert.rejects(recoverIntelligenceTask(root,id),/only an interrupted/);
+  const done=await runIntelligenceTask(root,await planIntelligenceTask(root),async()=>fixtureWithChatGPT());
+  assert.equal(done.state,'succeeded');
+  const after=await observeKernelTasks(root);
+  assert.equal(after.running,0);assert.equal(after.locked,false);assert.equal(after.unconfirmed,1);
+ }finally{
+  if(child&&child.exitCode===null&&child.signalCode===null){const exited=once(child,'exit');child.kill('SIGKILL');await exited;}
+  await rm(root,{recursive:true,force:true});
+ }
 });

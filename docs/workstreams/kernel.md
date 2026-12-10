@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-10b/c：P0 中断恢复与 P1 业务任务只读管理
+- #78 515663f 基线；Foundation 48624791464 core/OCI/live probe、Family 48624791880 成功；application/三业务 48624791553 查询时运行。main db08357 已合并 A #77；#78 mergeable true。独立 D PR，集成窗口负责合并。
+- kernel-intelligence-task.ts 增加只读 status 快照（记录状态非进程 liveness；锁前后观察；仅最近 100 条摘要、无 token/sha/内容）；显式 CLI recover <taskId> --confirm-local-interruption，需操作者确认旧写入者退出并手工处理遗留锁，恢复本身取得同一任务锁，仅唯一 running 记录标记 unconfirmed，禁止推断成功、自动重试、删除锁或改业务页。已终结记录拒绝重复恢复。新增实际 SIGKILL 子进程测试：锁仍阻断、人工确认后恢复、页面保留、显式新计划重新运行。
+- /api/kernel-tasks 只读本机 GET，复用 web-policy、no-store；插件中心业务任务 Tab 自动刷新、筛选、完成/未确认/未终结、锁提示。Chrome 测试空状态、真实 fixture 任务结果、筛选、跨来源拒绝、POST 405 及摘要脱敏。未开放 Web 执行、生产认证、定时调度或写接口。
+- 新增独立 Kernel live intelligence task CI，临时安装真实业务包、CLI preview/run/list、真实联网 collector、页面 SHA 与收据一致性验收；外部可用性与确定性 CI 分开，历史来源非零不记为全新鲜；最新执行待核实。无共享依赖或业务模块变更。
+- P0：最新 CI/安全复审、任务实际联网链路；生产认证与受控执行入口按实际需求推进。P1：定时任务与真实进度/取消、家谱宿主、升级回滚。P2：管理视觉、额外通信适配器暂缓。用户本机实际验收优先。核心任务完成后停止预研性迭代。
+
 ## D-10a：P0 首个实际业务任务闭环（AI 情报刷新）
 - 基线 #76 aa73a67，Foundation 48624066950 四 job、Family 48624066954 成功，三业务 48624066913 查询时运行；提交期间 #76 已合并；main 0f17f2c，四文件基线一致，新分支 feat/kernel-intelligence-task。选择复用 A 已有 ai.intelligence 原地刷新、完整采集与历史展示，不修改 A 模块或新增采集来源（既有历史兼容来源保留）。独立 D 分支。
 - kernel-intelligence-task.ts 与 scripts/kernel-task.ts：可信本机固定任务 ai.intelligence.refresh，preview 返回现有启用状态 token 与页面 SHA，run 需二者及显式确认。复用 refreshIntelligenceResilient、collectFullIntelligence、已保存 membership/history 和 FilesystemSupervisor CAS；禁用/重装/页面变化导致旧计划不能发布。网络 I/O 不持有全局锁，单任务互斥，独立私有 .kernel-tasks 收据记录 running/succeeded/unconfirmed、时间/变化数/历史来源数/页面 SHA；无原始报告、URL、错误或个人数据入任务记录。终结写入失败可能留下 running，保守阻断；不自动删遗留锁、重跑或断言回滚。最多 500 收据；人工恢复/历史管理后续实施。

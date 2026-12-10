@@ -65,6 +65,42 @@ export async function listKernelTasks(staticRoot:string){
  const dir=await directory(staticRoot,false);
  return dir?records(dir):[];
 }
+async function observeLock(dir:string){
+ try{await privateDirectory(join(dir,'.lock'));return true;}
+ catch(e){if(missing(e))return false;throw e;}
+}
+export async function observeKernelTasks(staticRoot:string){
+ const dir=await directory(staticRoot,false);
+ const before=dir?await observeLock(dir):false,rows=dir?await records(dir):[],after=dir?await observeLock(dir):false;
+ return {checkedAt:new Date().toISOString(),advisory:true as const,locked:before||after,total:rows.length,
+  running:rows.filter(r=>r.state==='running').length,unconfirmed:rows.filter(r=>r.state==='unconfirmed').length,
+  records:rows.slice(0,100).map(r=>({id:r.id,task:r.task,pluginId:r.pluginId,state:r.state,startedAt:r.startedAt,
+   ...(r.state==='running'?{}:{finishedAt:r.finishedAt}),
+   ...(r.state==='succeeded'?{checkedAt:r.checkedAt,changed:r.changed,changeCount:r.changeCount,historicalSources:r.historicalSources}:{})}))};
+}
+export type KernelTaskSnapshot=Awaited<ReturnType<typeof observeKernelTasks>>;
+/** An operator verifies that the old writer is gone and explicitly removes
+ * its stale lock before using this entry. Never steal a lock, mark success
+ * from a page hash, retry network collection or mutate the business page.
+ * All receipt changes require the same task lock as runIntelligenceTask. */
+export async function recoverIntelligenceTask(staticRoot:string,id:string){
+ if(typeof id!=='string'||!uuid.test(id))throw Error('exact task ID required');
+ const dir=await directory(staticRoot,false);
+ if(!dir)throw Error('task history not found');
+ const lock=join(dir,'.lock');
+ try{await mkdir(lock,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code==='EEXIST')throw Error('kernel task busy or stale lock; inspect before recovery');throw e;}
+ try{
+  const all=await records(dir),row=all.find(r=>r.id===id);
+  if(!row)throw Error('task receipt not found');
+  if(row.state!=='running')throw Error('only an interrupted running receipt can be recovered');
+  if(all.filter(r=>r.state==='running').length!==1)throw Error('ambiguous running task receipts; inspect manually');
+  const next:TaskReceipt={...row,state:'unconfirmed',finishedAt:new Date().toISOString()};
+  await save(dir,next);
+  return next;
+ }finally{
+  try{await rmdir(lock);}catch{try{console.warn('kernel task lock cleanup failed; inspect before recovery');}catch{/* diagnostic only */}}
+ }
+}
 /** Bind the existing refresher's own plan to the caller's explicit preview.
  * Its original page CAS protects against disable, reinstall and concurrent
  * content changes. Never hold the global catalog lock across network I/O. */

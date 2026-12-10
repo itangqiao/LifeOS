@@ -27,6 +27,13 @@ try{
  assert.equal(statusResponse.status,200);assert.equal((await statusResponse.json()).state,'idle');
  assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
  assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{method:'POST'})).status,405);
+ await page.getByRole('button',{name:'业务任务',exact:true}).click();
+ const tasks=page.getByRole('region',{name:'业务任务记录'});
+ await tasks.getByText('暂无匹配业务任务').waitFor();
+ const taskResponse=await fetch('http://127.0.0.1:3000/api/kernel-tasks');
+ assert.equal(taskResponse.status,200);assert.equal((await taskResponse.json()).total,0);
+ assert.equal((await fetch('http://127.0.0.1:3000/api/kernel-tasks',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
+ assert.equal((await fetch('http://127.0.0.1:3000/api/kernel-tasks',{method:'POST'})).status,405);
  await page.getByRole('button',{name:'运行记录',exact:true}).click();
  const runs=page.getByRole('region',{name:'实验运行记录'});
  await runs.getByText('ci.completed',{exact:true}).waitFor();
@@ -167,6 +174,17 @@ try{
   await intelligence.getByText('Refreshed fixture stable',{exact:true}).first().waitFor();
   await intelligence.getByText('Refreshed fixture ChatGPT update',{exact:true}).waitFor();
 
+  runFixtureRefresh(process.execPath,['--experimental-strip-types','scripts/kernel-task-fixture.ts'],{stdio:'inherit',timeout:20000});
+  await page.getByRole('button',{name:'业务任务',exact:true}).click();
+  const taskPanel=page.getByRole('region',{name:'业务任务记录'});
+  await taskPanel.getByText('AI 情报刷新',{exact:true}).waitFor();
+  await taskPanel.getByText('已完成',{exact:true}).last().waitFor();
+  const persisted=await (await fetch('http://127.0.0.1:3000/api/kernel-tasks')).json();
+  assert.equal(persisted.records[0].state,'succeeded');assert.equal('expectedSha256' in persisted.records[0],false);
+  assert.equal('sha256' in persisted.records[0],false);
+  await taskPanel.getByRole('button',{name:'需核查',exact:true}).click();
+  await taskPanel.getByText('暂无匹配业务任务').waitFor();
+  await page.getByRole('button',{name:'安装与管理',exact:true}).click();
   await intel.getByRole('button',{name:'停用',exact:true}).click();
   await intel.getByText('已停用',{exact:true}).waitFor();
   await intel.getByRole('button',{name:'卸载',exact:true}).click();
