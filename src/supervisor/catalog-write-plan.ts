@@ -82,3 +82,14 @@ export function assertCatalogWriteCurrent(records: readonly CatalogWriteRecord[]
  if(plan.token!==token)throw Error('stale catalog write plan');
  return plan;
 }
+
+/** Existing registries still resolve their own graph. Even a valid mixed edge
+ * must fail closed until effective state and joint lifecycle are implemented. */
+export function assertIndependentCatalog(records:readonly CatalogWriteRecord[]){
+ const manifests=ordered(records),sources=new Map(records.map(r=>[r.manifest.id,r.source]));
+ for(const m of manifests){
+  for(const dependency of [...(m.parent?[m.parent]:[]),...m.dependencies.map(d=>d.id)]){
+   if(sources.get(m.id)!==sources.get(dependency))throw Error('cross-registry dependencies require coordinated lifecycle');
+  }
+ }
+}

@@ -1,5 +1,13 @@
 # 窗口 D · 插件引擎交接
 
+## D-02b：权威注册表写入预检
+- D-02a head febf3c9 的 PR CI 48591778399 四个 job 全通过；本轮开始时 main aad37dc，PR #26 尚在途，继续同一独立分支（提交前再次核实）。
+- 从 managed-tools 提取原有收据校验及读取至 managed-registry.ts；保持 schema 1、ID、审批与 digest 校验。静态写入口在共同锁内读取 managed peer（拒绝遗留锁、无效收据），随后取得静态锁并恢复事务后投影真实安装 ID/stateVersion；managed 写入口在共同锁及 managed 锁内读取静态权威 revision。
+- 所有八个写入/运行入口检查完整图及独立注册表限制，安装/卸载额外调用 D-01 planCatalogWrite；静态仍校验原卸载 token、数据决定与二次确认，managed 仍校验原审批/未决收据。联合卸载范围必须与旧单表范围一致。尚不接受跨表边；旧重复 ID/无效 peer 需人工修复，禁止自动删数据。
+- 静态生产构造器识别 LIFEOS_PLUGIN_HOME，读取对应 LIFEOS_MANAGED_HOME；自定义静态存储默认隔离，嵌入调用必须明确传 managedRoot。ManagedTools 注入实例仍需 coordinationRoot。共同锁域依赖同版本合作进程和统一配置。
+- 新增 3 个核心测试，验证真实收据、旧 token、损坏/遗留 peer 锁、旧重复 ID 阻断及跨表边限制。CI 待核实；无公共 SDK/API/CLI 签名、依赖、迁移或其他窗口业务变更；内部构造器新增可选参数。
+- 下一步：验证跨进程故障、恢复与锁作用域，设计有效状态、停止调度与事务协议后再支持混合父子依赖。
+
 ## D-02a：注册表外层协调锁
 - 基线 main 748cffe（集成窗口已合并 PR #22）；D-01 head 04cce65 的 push CI 48590771998 四个 job 均成功。D-02a 独立分支 feat/kernel-catalog-coordination，保留 D-01 已合并成果，未继续修改已关闭的 PR。
 - 新增 catalog-write-lock.ts：以 LIFEOS_PLUGIN_HOME 解析的静态存储根为共同锁域，mkdir 原子获取 .catalog-write.lock，竞争立即失败，普通退出 rmdir；既有锁、异常文件及符号根安全拒绝。进程崩溃保留锁，不自动猜测持有者。
@@ -19,6 +27,6 @@
 
 ## 下一轮
 1. 核实 D-02a 新 PR 最新 head 的 core、application、oci-experiment、独立 live probe；通过后交集成窗口。
-2. 在共同锁域接入权威注册表 revision 与 D-01 图预检；验证旧注册表冲突及静态恢复路径、跨进程竞争。
+2. 权威 revision 与图预检已接入；继续验证静态恢复路径、跨进程竞争、锁作用域。
 3. 混合父子启停、调度准入、活动运行确认、可恢复事务。逐步开放动态依赖声明，禁止提前扩大 managed profile。
 4. 资源归属、数据库隔离、升级/回滚、权限与任务调度。

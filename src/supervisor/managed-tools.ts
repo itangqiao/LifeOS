@@ -1,20 +1,17 @@
-import { createHash,randomUUID } from 'node:crypto';
-import { mkdir,lstat,realpath,readFile,writeFile,rename,rm,readdir } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir,lstat,realpath,readFile,writeFile,rename,rm } from 'node:fs/promises';
 import { resolve,join } from 'node:path';
-import { parseManifest,type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
-import { planOfflineRuntime,type RuntimeApproval } from './runtime-policy.ts';
+import { type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
+import { type RuntimeApproval } from './runtime-policy.ts';
 import { localApprovals,type ApprovalRecord,type RuntimeApprovals } from './runtime-approvals.ts';
 import { FilesystemSupervisor } from './filesystem.ts';
 import { withCatalogWriteLock } from './catalog-write-lock.ts';
+import { admitManagedTool,validateManagedReceipt,managedReceiptKey,readManagedRecords,managedCatalogRecords,type ManagedTool } from './managed-registry.ts';
+import { assertIndependentCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
+export type { ManagedTool } from './managed-registry.ts';
 import { RunReceipts } from './run-receipts.ts';
 import { preflightManagedImage,runManagedOffline,type OfflineResult } from './oci-adapter.ts';
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
-const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-const key=(id:string)=>{
- if(typeof id!=='string'||id.length>96||id!==id.trim()||!/^managed\.[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(id))throw Error('managed plugin ID required');
- return createHash('sha256').update(id).digest('hex');
-};
-export type ManagedTool={schema:1;installationId:string;manifest:PluginManifest;approval:RuntimeApproval;approvalId:string;enabled:boolean;updatedAt:string;stateVersion:string};
 type Dependencies={
  approvals:Pick<RuntimeApprovals,'withApproved'|'withRevokedOrMissing'>;
  preflight:(image:string)=>Promise<string>;
@@ -24,18 +21,6 @@ type Dependencies={
  // Explicit for isolated test/embedding stores; local factory always configures it.
  coordinationRoot?:string;
 };
-function admitted(manifest:unknown,approval:unknown){
- const m=parseManifest(manifest),p=planOfflineRuntime(m,approval);key(m.id);
- if(m.kind!=='tool'||m.parent||m.dependencies.length)throw Error('managed profile currently supports independent offline tools only');
- return {manifest:m,approval:{pluginId:p.pluginId,version:p.version,image:p.image,profile:'offline-tool-v1'} as RuntimeApproval};
-}
-function validate(v:unknown):ManagedTool{
- const r=v as ManagedTool;
- if(!r||r.schema!==1||typeof r.installationId!=='string'||!uuid.test(r.installationId)||typeof r.approvalId!=='string'||!uuid.test(r.approvalId)||
- typeof r.stateVersion!=='string'||!uuid.test(r.stateVersion)||typeof r.enabled!=='boolean'||typeof r.updatedAt!=='string'||!Number.isFinite(Date.parse(r.updatedAt)))throw Error('invalid managed installation');
- const normalized=admitted(r.manifest,r.approval);
- return {...r,...normalized};
-}
 export class ManagedTools{
  private location:string;
  private deps:Dependencies;
@@ -51,24 +36,30 @@ export class ManagedTools{
   const root=this.deps.coordinationRoot;
   return root===undefined?this.locked(fn):withCatalogWriteLock(root,()=>this.locked(fn));
  }
+ private async catalog(root:string):Promise<CatalogWriteRecord[]>{
+  const own=managedCatalogRecords(await readManagedRecords(root));
+  const peer=this.deps.coordinationRoot===undefined?[]:await new FilesystemSupervisor(this.deps.coordinationRoot).catalogWriteRecords();
+  const all=[...peer,...own];assertIndependentCatalog(all);return all;
+ }
  private async read(root:string,id:string){
-  const p=join(root,key(id)+'.json');let s;try{s=await lstat(p);}catch(e){if(missing(e))return null;throw e;}
+  const p=join(root,managedReceiptKey(id)+'.json');let s;try{s=await lstat(p);}catch(e){if(missing(e))return null;throw e;}
   if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>65536)throw Error('unsafe managed receipt');
-  const r=validate(JSON.parse(await readFile(p,'utf8')));if(r.manifest.id!==id)throw Error('managed owner mismatch');return r;
+  const r=validateManagedReceipt(JSON.parse(await readFile(p,'utf8')));if(r.manifest.id!==id)throw Error('managed owner mismatch');return r;
  }
  private async required(root:string,id:string){
   const r=await this.read(root,id);if(!r)throw Error('managed tool not installed');return r;
  }
  private async write(root:string,r:ManagedTool){
   const tmp=join(root,'.tmp-'+randomUUID());
-  try{await writeFile(tmp,JSON.stringify(r),{flag:'wx',mode:0o600});await rename(tmp,join(root,key(r.manifest.id)+'.json'));}finally{await rm(tmp,{force:true});}
+  try{await writeFile(tmp,JSON.stringify(r),{flag:'wx',mode:0o600});await rename(tmp,join(root,managedReceiptKey(r.manifest.id)+'.json'));}finally{await rm(tmp,{force:true});}
  }
  private match(r:ManagedTool,a:ApprovalRecord){if(r.approvalId!==a.approvalId)throw Error('managed installation approval changed; reinstall required');}
  async install(manifest:unknown,approval:unknown){
-  const input=admitted(manifest,approval);
+  const input=admitManagedTool(manifest,approval);
   return this.mutate(async root=>{
    if(await this.read(root,input.manifest.id))throw Error('managed tool already installed');
    await this.deps.assertNoStaticCollision?.(input.manifest.id);
+   planCatalogWrite(await this.catalog(root),{action:'install',source:'managed',manifest:input.manifest});
    return this.deps.approvals.withApproved(input.manifest,input.approval,async a=>{
     await this.deps.assertNoUnresolved(input.manifest.id);
     await this.deps.preflight(input.approval.image);
@@ -77,22 +68,11 @@ export class ManagedTools{
    });
   });
  }
- private async readAll(root:string){
-   const out:ManagedTool[]=[];
-   for(const name of (await readdir(root)).sort()){
-    if(name==='.lock'||/^\.tmp-[a-f0-9-]{36}$/.test(name))continue;
-    if(!/^[a-f0-9]{64}\.json$/.test(name))throw Error('unexpected managed receipt');
-    const p=join(root,name),s=await lstat(p);
-    if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>65536)throw Error('unsafe managed receipt');
-    const r=validate(JSON.parse(await readFile(p,'utf8')));
-    if(key(r.manifest.id)+'.json'!==name)throw Error('managed owner mismatch');out.push(r);
-   }return out;
- }
- async list(){return this.locked(root=>this.readAll(root));}
+ async list(){return this.locked(root=>readManagedRecords(root));}
  async snapshot(){
   let s;try{s=await lstat(this.location);}catch(e){if(missing(e))return {records:[] as ManagedTool[],locked:false};throw e;}
   if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe managed tool root');
-  const root=await realpath(this.location),records=await this.readAll(root);
+  const root=await realpath(this.location),records=await readManagedRecords(root);
   let locked=false;try{const l=await lstat(join(root,'.lock'));if(!l.isDirectory()||l.isSymbolicLink())throw Error('unsafe managed lock');locked=true;}catch(e){if(!missing(e))throw e;}
   return {records,locked};
  }
@@ -100,6 +80,7 @@ export class ManagedTools{
   return this.mutate(async root=>{
    const r=await this.required(root,id);if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
    if(typeof enabled!=='boolean')throw Error('invalid managed state');
+   await this.catalog(root);
    const save=async()=>{
     if(r.enabled===enabled)return r;
     const next={...r,enabled,stateVersion:randomUUID(),updatedAt:new Date().toISOString()};await this.write(root,next);return next;
@@ -111,6 +92,7 @@ export class ManagedTools{
  async run(id:string){
   return this.mutate(async root=>{
    const r=await this.required(root,id);if(!r.enabled)throw Error('managed tool disabled');
+   await this.catalog(root);
    await this.deps.assertNoUnresolved(id);
    // The real adapter rechecks the exact approval under its own lock and the daemon baseline.
    return this.deps.run(r.manifest,r.approval,r.approvalId);
@@ -120,9 +102,11 @@ export class ManagedTools{
   return this.mutate(async root=>{
    const r=await this.required(root,id);if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
    if(r.enabled)throw Error('disable managed tool before uninstall');
+   const plan=planCatalogWrite(await this.catalog(root),{action:'uninstall',id});
+   if(plan.affected.length!==1||plan.affected[0]!==id)throw Error('cross-registry uninstall requires coordinated transaction');
    return this.deps.approvals.withRevokedOrMissing(id,async()=>{
     await this.deps.assertNoUnresolved(id);
-    await rm(join(root,key(id)+'.json'));
+    await rm(join(root,managedReceiptKey(id)+'.json'));
     return {id,removed:true,sharedImageRetained:true,auditRetained:true};
    });
   });
