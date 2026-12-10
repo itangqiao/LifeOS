@@ -1,5 +1,13 @@
 # 窗口 D · 插件引擎交接
 
+## D-04a：静态父级与 managed 离线子插件
+- 本轮开始 main bcd2694，PR #35 head 53aa63c 的 CI 48595556953：core、真实 OCI 成功，独立 live probe 失败（外部探测），application 尚在执行。提交前复核分支归属。
+- 仅开放 managed tool 叶节点的单向 static parent；managed 普通 dependencies、managed 父节点、静态依赖 managed 继续拒绝。安装在共同锁内验证完整候选图与支持范围；旧审批仍绑定精确 Manifest，旧包/独立工具不变。
+- 实际启用/运行沿用 D-03b 权威图资格检查。静态父级/祖先停用在 catalog + static 锁下读取运行收据；任何版本的受影响 managed 子节点未决收据阻断停用，持锁活动执行也阻断。静态停用只更新父级，保留后代 desiredEnabled；恢复后逐次重新检查准入，不自动启动任务。
+- 静态卸载预检显示受影响 managed 子节点为显式 blocker；plan 在共同锁域计算，混合级联删除仍禁止，须先独立停用、撤销审批、卸载动态子节点。旧 keep/purge 和二次确认仍保留。读取 plan 可能因活动写锁 fail-fast。
+- 新增可选内部 runtimeRoot（生产通过 LIFEOS_RUNTIME_HOME；自定义配对存储需要显式配置才能停用混合父级）。同版本、同配置的合作进程仍是安全前提。无公共 SDK/CLI/HTTP 请求签名、依赖、迁移变化；内部支持范围和错误语义扩展。
+- 新增实际注册表/审批/收据集成测试，扩展图支持范围测试；真实 OCI 混合父子场景下一轮接入。最新 head CI 待核实。集成窗口负责合并；全局文档及其他业务不改。
+
 ## D-03d：真实 OCI 停用验收与只读观察
 - 基线 main bcd2694（集成窗口已合并 PR #32），其 head 04a6dc4 的 CI 48595003270 四个 job 全通过。新独立分支 feat/kernel-drain-oci-verification。
 - 扩展 drain-status：返回 managedLocked、runtimeLocked、receiptObservation（unavailable/busy/unresolved/clear）、该 ID 未决收据的 runId/version/state、advisory。无锁观察不触发 Docker、不取得写锁，读取期间注册 revision 变化则拒绝；clear 只表示观察到收据清空，不能推断容器已停止或允许 finalize。
@@ -59,5 +67,5 @@
 ## 下一轮
 1. 核实 D-02a 新 PR 最新 head 的 core、application、oci-experiment、独立 live probe；通过后交集成窗口。
 2. 持久停用与收据观察已接入，真实 OCI 停用/恢复测试已扩展，按最新 CI 验收。
-3. 混合父子启停、调度准入、活动运行确认、可恢复事务。逐步开放动态依赖声明，禁止提前扩大 managed profile。
+3. 静态父级→managed 离线叶节点已开放首个切片；待真实 OCI 混合关系验收与联合事务。其他 mixed edge 与动态运行 profile 暂保持关闭。
 4. 资源归属、数据库隔离、升级/回滚、权限与任务调度。

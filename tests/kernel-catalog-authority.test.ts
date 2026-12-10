@@ -7,7 +7,7 @@ import { createHash,randomUUID } from 'node:crypto';
 import { FilesystemSupervisor } from '../src/supervisor/filesystem.ts';
 import { ManagedTools } from '../src/supervisor/managed-tools.ts';
 import { managedReceiptKey } from '../src/supervisor/managed-registry.ts';
-import { assertIndependentCatalog } from '../src/supervisor/catalog-write-plan.ts';
+import { assertSupportedCatalog } from '../src/supervisor/catalog-write-plan.ts';
 import type { PluginManifest } from '../packages/plugin-sdk/src/index.ts';
 
 const group=(id:string):PluginManifest=>({apiVersion:1,id,name:id,version:'1.0.0',kind:'composite',dependencies:[],entrypoints:{},capabilities:[],resources:[]});
@@ -61,7 +61,11 @@ test('legacy cross-registry duplicate prevents both writes without deleting reco
   assert.equal((await s.status()).token,state.token);
  }finally{await rm(home,{recursive:true,force:true});}
 });
-test('valid mixed graph remains explicitly unsupported before cross-registry execution',()=>{
+test('only static-parent managed leaves are supported',()=>{
  const p=group('demo.group'),child={...tool,parent:p.id};
- assert.throws(()=>assertIndependentCatalog([{manifest:p,source:'static',revision:'a',desiredEnabled:true},{manifest:child,source:'managed',revision:'b',desiredEnabled:false}]),/cross-registry dependencies/);
+ const a={manifest:p,source:'static' as const,revision:'a',desiredEnabled:true},b={manifest:child,source:'managed' as const,revision:'b',desiredEnabled:false};
+ assert.doesNotThrow(()=>assertSupportedCatalog([a,b]));
+ assert.throws(()=>assertSupportedCatalog([{...a,manifest:{...p,dependencies:[{id:tool.id,version:tool.version}]}},{...b,manifest:tool}]),/cross-registry dependencies/);
+ assert.throws(()=>assertSupportedCatalog([a,{...b,manifest:{...child,dependencies:[{id:p.id,version:p.version}]}}]),/managed profile/);
+ assert.throws(()=>assertSupportedCatalog([a,b,{...b,manifest:{...tool,id:'managed.second',parent:child.id}}]),/managed profile/);
 });

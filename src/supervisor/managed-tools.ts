@@ -7,7 +7,7 @@ import { localApprovals,type ApprovalRecord,type RuntimeApprovals } from './runt
 import { FilesystemSupervisor } from './filesystem.ts';
 import { withCatalogWriteLock } from './catalog-write-lock.ts';
 import { admitManagedTool,validateManagedReceipt,managedReceiptKey,readManagedRecords,managedCatalogRecords,type ManagedTool } from './managed-registry.ts';
-import { assertIndependentCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
+import { assertSupportedCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
 import { planCatalogActivation } from './catalog-activation.ts';
 import { assertManagedCatalogAdmission } from './catalog-admission.ts';
 import { assertNoDrainRequest,hasDrainRequest,requestDrainMarker,clearDrainMarker } from './managed-drain.ts';
@@ -43,7 +43,7 @@ export class ManagedTools{
  private async catalog(root:string):Promise<CatalogWriteRecord[]>{
   const own=managedCatalogRecords(await readManagedRecords(root));
   const peer=this.deps.coordinationRoot===undefined?[]:await new FilesystemSupervisor(this.deps.coordinationRoot).catalogWriteRecords();
-  const all=[...peer,...own];assertIndependentCatalog(all);return all;
+  const all=[...peer,...own];assertSupportedCatalog(all);return all;
  }
  private async read(root:string,id:string){
   const p=join(root,managedReceiptKey(id)+'.json');let s;try{s=await lstat(p);}catch(e){if(missing(e))return null;throw e;}
@@ -114,7 +114,10 @@ export class ManagedTools{
   return this.mutate(async root=>{
    if(await this.read(root,input.manifest.id))throw Error('managed tool already installed');
    await this.deps.assertNoStaticCollision?.(input.manifest.id);
-   planCatalogWrite(await this.catalog(root),{action:'install',source:'managed',manifest:input.manifest});
+   const catalog=await this.catalog(root);
+   planCatalogWrite(catalog,{action:'install',source:'managed',manifest:input.manifest});
+   // Prospective graph must satisfy the currently supported mixed profile.
+   assertSupportedCatalog([...catalog,{manifest:input.manifest,source:'managed',revision:'prospective',desiredEnabled:false}]);
    return this.deps.approvals.withApproved(input.manifest,input.approval,async a=>{
     await this.deps.assertNoUnresolved(input.manifest.id);
     await this.deps.preflight(input.approval.image);

@@ -14,7 +14,7 @@ export const managedReceiptKey=(id:string)=>{
 export type ManagedTool={schema:1;installationId:string;manifest:PluginManifest;approval:RuntimeApproval;approvalId:string;enabled:boolean;updatedAt:string;stateVersion:string};
 export function admitManagedTool(manifest:unknown,approval:unknown){
  const m=parseManifest(manifest),p=planOfflineRuntime(m,approval);managedReceiptKey(m.id);
- if(m.kind!=='tool'||m.parent||m.dependencies.length)throw Error('managed profile currently supports independent offline tools only');
+ if(m.kind!=='tool'||m.dependencies.length)throw Error('managed profile currently supports independent offline tools or static parent only');
  return {manifest:m,approval:{pluginId:p.pluginId,version:p.version,image:p.image,profile:'offline-tool-v1'} as RuntimeApproval};
 }
 export function validateManagedReceipt(v:unknown):ManagedTool{
