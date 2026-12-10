@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+const require=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'));
+const {chromium}=require('playwright');
+const browser=await chromium.launch({headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:900}});
+ await page.goto('http://127.0.0.1:3000/plugins');
+ await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
+ await page.locator('input[type=file]').setInputFiles(process.argv[2]);
+ await page.getByRole('button',{name:'检查安装包',exact:true}).click();
+ await page.getByRole('button',{name:'确认安装文件',exact:true}).click();
+ const row=page.getByRole('row').filter({hasText:'ci.web'});
+ await row.getByText('已停用',{exact:true}).waitFor();
+ await row.getByRole('button',{name:'启用',exact:true}).click();
+ await row.getByText('已启用',{exact:true}).waitFor();
+ await row.getByRole('button',{name:'打开预览',exact:true}).click();
+ const source=page.locator('.plugin-source');await source.waitFor();
+ assert.match(await source.innerText(),/<script>document.body.setAttribute/);
+ assert.equal(await page.locator('body').getAttribute('data-executed'),null);
+ assert.equal(await source.locator('script').count(),0);
+ await row.getByRole('button',{name:'停用',exact:true}).click();
+ await row.getByText('已停用',{exact:true}).waitFor();await source.waitFor({state:'detached'});
+ await row.getByRole('button',{name:'卸载',exact:true}).click();
+ await page.getByRole('button',{name:'下一步',exact:true}).click();
+ assert.equal(await page.getByRole('radio',{name:'保留业务数据（默认）'}).isChecked(),true);
+ await page.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();
+ await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
+ console.log('Chromium plugin interaction smoke passed');
+}finally{await browser.close();}

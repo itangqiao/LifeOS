@@ -53,6 +53,10 @@ jobs:
           if-no-files-found: error
       - run: pnpm typecheck
       - run: pnpm build
+      - name: Install pinned browser test tool
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lifeos-browser" --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/lifeos-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Local application smoke test
         shell: bash
         run: |
@@ -76,8 +80,10 @@ jobs:
           curl -fsS http://127.0.0.1:3000/api/modules > /tmp/lifeos-modules.json
           node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==1)process.exit(1)"
           node --experimental-strip-types scripts/plugin-create.ts ci.web "Web smoke"
+          printf '\n<script>document.body.setAttribute("data-executed","yes")</script>\n' >> plugins/ci.web/dist/index.html
           node --experimental-strip-types scripts/plugin-package.ts pack plugins/ci.web /tmp/ci-web.lifeos-plugin
           node scripts/plugin-web-smoke.mjs /tmp/ci-web.lifeos-plugin
+          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node scripts/plugin-browser-smoke.mjs /tmp/ci-web.lifeos-plugin
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
       - name: Print server log on failure
         if: failure()
