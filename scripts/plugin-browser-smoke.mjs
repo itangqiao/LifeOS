@@ -128,6 +128,8 @@ try{
   await page.getByRole('button',{name:'独立页面',exact:true}).click();
   const intelligence=page.frameLocator('iframe[title="插件独立页面"]');
   await intelligence.getByRole('heading',{name:'AI 产品情报',exact:true}).waitFor();
+  await intelligence.getByRole('heading',{name:'ChatGPT 产品更新',exact:true}).waitFor();
+  await intelligence.getByText('Fixture ChatGPT update',{exact:true}).waitFor();
   await intelligence.getByRole('heading',{name:'OpenAI Codex',exact:true}).waitFor();
   await intelligence.getByRole('heading',{name:'Google Gemini CLI',exact:true}).waitFor();
   assert.equal(await intelligence.locator('script').count(),0);
@@ -139,6 +141,7 @@ try{
   await intel.getByRole('button',{name:'打开预览',exact:true}).click();
   await page.getByRole('button',{name:'独立页面',exact:true}).click();
   await intelligence.getByText('Refreshed fixture stable',{exact:true}).first().waitFor();
+  await intelligence.getByText('Refreshed fixture ChatGPT update',{exact:true}).waitFor();
 
   await intel.getByRole('button',{name:'停用',exact:true}).click();
   await intel.getByText('已停用',{exact:true}).waitFor();
