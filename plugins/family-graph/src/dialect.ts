@@ -1,10 +1,12 @@
 import type { Relation } from './model.ts';
-export type Region = 'luzhou' | 'hejiang';
+export type Region = 'luzhou' | 'hejiang' | 'hejiang-history';
 export const SOURCES = {
   luzhou: {region:'泸州（地方媒体）',title:'大泸州网，2016-02-09，亲戚称呼整理',url:'https://read01.com/M7d6d.html'},
   hejiang: {region:'合江（方言介绍转载）',title:'泸州市合江县方言介绍，2021-12-17，亲属称呼部分',url:'https://www.sohu.com/a/509164472_121119017'}
+,
+  'hejiang-history': {region:'合江（民国历史记载）',title:'《民国合江县志》方言篇',url:'https://www.shidianguji.com/book/7502600436436697128/chapter/1lhqcotk488au'}
 } as const;
-export type DialectEntry = {path:string; term:string; region:Region; usage:'general'|'reference'; note?:string};
+export type DialectEntry = {path:string; term:string; region:Region; usage:'general'|'reference'|'historical'; note?:string};
 // A small, reviewed seed lexicon. Exact paths disambiguate homonyms; sources are
 // regional descriptions, not evidence that any particular family uses a term.
 export const DIALECT: readonly DialectEntry[] = [
@@ -21,10 +23,27 @@ export const DIALECT: readonly DialectEntry[] = [
   {path:'妈妈的爸爸',term:'家公',region:'hejiang',usage:'general'},
   {path:'妈妈的妈妈',term:'家家',region:'hejiang',usage:'general'},
   {path:'老婆',term:'堂客',region:'hejiang',usage:'reference',note:'口语称呼，具体家庭待确认'}
+,
+  {path:'妈妈',term:'老妈',region:'hejiang',usage:'general'},
+  {path:'妈妈',term:'娘',region:'hejiang',usage:'general'},
+  {path:'爸爸',term:'大大',region:'hejiang',usage:'general'},
+  {path:'老公的爸爸',term:'老人公',region:'hejiang',usage:'reference'},
+  {path:'老婆的爸爸',term:'老丈人',region:'hejiang',usage:'reference'},
+  {path:'老公',term:'门前人',region:'hejiang',usage:'reference'},
+  {path:'老婆',term:'屋头的',region:'hejiang',usage:'reference'},
+  {path:'儿子的儿子',term:'孙孙',region:'luzhou',usage:'general'},
+  {path:'儿子的女儿',term:'孙孙',region:'luzhou',usage:'general'},
+  {path:'爸爸的爸爸的爸爸',term:'祖祖',region:'luzhou',usage:'general'},
+  {path:'爸爸',term:'大',region:'hejiang-history',usage:'historical'},
+  {path:'妈妈',term:'母母',region:'hejiang-history',usage:'historical'},
+  {path:'妈妈的妈妈',term:'家婆',region:'hejiang-history',usage:'historical'},
+  {path:'妈妈的爸爸',term:'家公',region:'hejiang-history',usage:'historical'},
+  {path:'爸爸的爸爸的爸爸',term:'祖祖',region:'hejiang-history',usage:'historical'},
+  {path:'爸爸的爸爸的爸爸的爸爸',term:'天天',region:'hejiang-history',usage:'historical'}
 ];
 export function dialectCandidates(relation: Relation, region?:Region): DialectEntry[] {
   // A truncated/ambiguous graph may have multiple roles. Keep the seed dictionary
   // conservative: only a single explicit path and a resolved standard relation.
   if(relation.status!=='resolved'||relation.path.length!==1) return [];
-  return DIALECT.filter(x=>x.path===relation.path[0]&&(!region||x.region===region));
+  return DIALECT.filter(x=>x.path===relation.path[0]&&x.usage!=='historical'&&(!region||x.region===region));
 }

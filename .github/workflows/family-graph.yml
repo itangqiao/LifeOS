@@ -40,6 +40,11 @@ jobs:
           node --experimental-strip-types plugins/family-graph/query.mjs "$temp/edited.json" father ego > "$temp/edited-pair.json"
           node -e "const p=require('$temp/edited-pair.json');if(p.forward.person.localTitle!=='幺儿')process.exit(1)"
           if node --experimental-strip-types plugins/family-graph/edit.mjs export "$temp/archive.json" "$temp/edited.json"; then exit 1; fi
+          node --experimental-strip-types plugins/family-graph/backup.mjs create "$temp/edited.json" "$temp/backup.json"
+          node --experimental-strip-types plugins/family-graph/backup.mjs verify "$temp/backup.json"
+          node --experimental-strip-types plugins/family-graph/backup.mjs restore "$temp/backup.json" "$temp/restored.json"
+          cmp "$temp/edited.json" "$temp/restored.json"
+          if node --experimental-strip-types plugins/family-graph/backup.mjs restore "$temp/backup.json" "$temp/restored.json"; then exit 1; fi
           node --experimental-strip-types plugins/family-graph/generate.mjs "$temp/archive.json" "$temp/family.lifeos-plugin"
           node --experimental-strip-types plugins/family-graph/integration-smoke.mjs "$temp/family.lifeos-plugin"
           node --experimental-strip-types scripts/plugin-package.ts inspect "$temp/family.lifeos-plugin"

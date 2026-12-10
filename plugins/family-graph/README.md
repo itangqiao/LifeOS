@@ -61,3 +61,15 @@ node --experimental-strip-types plugins/family-graph/query.mjs .lifeos/family-ne
 ```
 
 支持 add-person、update-person（完整替换成员字段，ID 固定）、remove-person、add-link、remove-link、set-title、remove-title、set-focus；批次 1–80 项按顺序验证。先明确删除关联边和称谓、切换中心再删除成员；不级联猜测或删除关联。任何失败均不写输出。私有文件只允许新建，0600 权限，同目录临时文件完整写入后独占发布；禁止覆盖旧档案，输入拒绝最终符号链接和超限文件。请在可信私有目录操作；不提供目录级权限管理、加密备份、跨进程编辑锁、断电持久化或正式数据库。导出的 JSON 含全部个人关系，严禁公开。生成包及查询均兼容档案格式；正式动态前端待窗口 D 的安全运行与数据契约。
+
+## 第六轮：备份恢复与双向查询面板
+
+备份封装包含版本、创建时间、规范档案 base64 与 SHA-256，用于发现意外损坏。**仍为明文，校验值不是签名或加密**，持有文件的操作者可重算摘要。恢复完整校验后独占创建新档案，不覆盖当前版本。备份与恢复限可信私有目录，备份上限 256 KiB；不承诺断电持久化。
+```sh
+node --experimental-strip-types plugins/family-graph/backup.mjs create .lifeos/family-base.json .lifeos/family-backup.json
+node --experimental-strip-types plugins/family-graph/backup.mjs verify .lifeos/family-backup.json
+node --experimental-strip-types plugins/family-graph/backup.mjs restore .lifeos/family-backup.json .lifeos/family-restored.json
+```
+图谱快照新增原生 details 双向查询：预计算当前中心与各成员之间的双向路径、标准及家庭称谓，其他任意两人仍使用本地 CLI。禁止脚本与外部请求，暂无动态选择器及编辑。生成的插件包也使用独占原子发布。
+
+词典扩至 29 条（23 条现代资料候选、6 条历史记录），增补合江方言常用姻亲称谓以及《民国合江县志》方言篇。历史词条仅供查阅，不参与现代自动匹配；现当代实际使用仍需家庭确认。仍未覆盖泸州全部区县。

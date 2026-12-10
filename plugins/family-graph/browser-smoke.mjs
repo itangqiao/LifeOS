@@ -26,6 +26,9 @@ try {
     assert.equal(await page.getByRole('heading',{name:'明确关系记录'}).count(),1);
     await page.getByText('示例外祖父 · 2 位已记录生亲子女 · 年份可排序',{exact:true}).click();
     await page.getByRole('cell',{name:'1 / 2',exact:true}).waitFor();
+    await page.getByText('示例父亲 · 双向称谓',{exact:true}).click();
+    await page.getByText('当前视角 → 成员：',{exact:false}).first().waitFor();
+    await page.getByText('成员 → 当前视角：',{exact:false}).first().waitFor();
     assert.equal(await page.locator('script').count(),0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'page must not overflow horizontally');
     assert.deepEqual(remote,[]);
