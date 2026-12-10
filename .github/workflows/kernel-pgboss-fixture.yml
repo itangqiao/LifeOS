@@ -1,0 +1,38 @@
+name: Kernel pg-boss isolated fixture
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/kernel-pgboss-fixture.mjs'
+      - 'src/supervisor/kernel-intelligence-task.ts'
+      - '.github/workflows/kernel-pgboss-fixture.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  queue-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lifeos_fixture
+          POSTGRES_PASSWORD: fixture_only
+          POSTGRES_DB: lifeos_queue_fixture
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U lifeos_fixture -d lifeos_queue_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact candidate in isolated runner prefix
+        run: npm install --prefix "$RUNNER_TEMP/lifeos-pgboss" --no-save --no-package-lock --ignore-scripts pg-boss@12.41.0
+      - name: Exercise PostgreSQL queue and existing fixture task
+        run: node --experimental-strip-types scripts/kernel-pgboss-fixture.mjs --ci-isolated-fixture
