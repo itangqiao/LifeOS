@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-05e / D-07b：事务物理根绑定与数据库归属复核
+- 基线 #35 8131af6；Foundation 48607930444 确定性三 job 成功，外部 probe 失败；PostgreSQL 48607928512 成功。main 46832a7。按集成 I-13 安全审查 7594918887 调整两任务优先级，先修复恢复根漂移，数据库迁移生命周期顺延。
+- 卸载日志 schema 2 包含四根绑定 SHA256（配置规范路径、真实路径、设备号、inode、角色顺序）；预览 token 同时绑定根身份；start/恢复及每步前后验证，恢复不得创建缺失 peer 根；拒绝重叠、别名、路径替换、遗留 schema 1 执行（仍可观察）；旧记录需人工核查。内部步骤拒绝无绑定日志。合作 owner-controlled 存储边界，不承诺对抗恶意宿主并发替换或跨设备备份迁移。
+- 扩展实际 SIGKILL 测试的错误 managed 根恢复拒绝、三种 peer 根漂移、符号链接、嵌套、inode 替换与遗留日志回归。错误恢复不修改注册记录；正确根恢复后业务文件保留。旧未绑定日志不得自动升级或清理。
+- PostgreSQL 内部只读 catalog audit 计划：核实数据库/session/current role、schema owner 与双方 marker、NOLOGIN 最小角色属性、无 memberships、DB/外部 schema 权限、schema/表/序列 ACL、对象归属及无例程。严格布尔证据校验，失败拒绝；真实隔离容器新增 owner/GRANT/角色成员/外部 schema 漂移及修复后原数据回归。只读审查原型，尚未接入生产连接、broker、现存数据重装或迁移。未扩展支持资源类型。
+- 本轮无公共 SDK、共享依赖或 DB migration 变更；最新 CI 待核实，保持 Draft，由集成窗口审查合并。下一轮数据库受信连接/事务锁、迁移及保留重装。
+
 ## D-06a / D-07a：Web 卸载状态与 PostgreSQL 资源命名空间
 - 基线 #35 head c4bc3a0，Foundation CI 48606722480 core/application/OCI 全成功，独立 live probe 失败；main d039911（#21 已合并）。沿用独立 Draft，集成窗口负责合并。
 - GET /api/plugin-removal-status 复用现有本机只读策略及 CLI 状态观测；输出检查点/锁/步骤/目标，显式省略 planHash、原始日志、根路径及内部错误。Cache-Control no-store；无 POST。插件中心新增「卸载事务」Tab，5 秒刷新、故障/过期快照反馈、真实 checkpoint 进度及本机恢复指引；浏览器 smoke 增加 idle、跨站拒绝和无 POST 验证。

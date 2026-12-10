@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { normalizeRemovalRoots,captureRemovalRootBinding,assertRemovalRootBinding,boundRemovalToken,type RemovalRoots } from './catalog-removal-roots.ts';
 import { FilesystemSupervisor } from './filesystem.ts';
 import { ManagedTools } from './managed-tools.ts';
 import { RuntimeApprovals } from './runtime-approvals.ts';
@@ -9,7 +9,7 @@ import { prepareRemovalJournal,reconcileRemovalJournal,type RemovalJournal } fro
 import { withCatalogRemovalJournal,CATALOG_WRITE_LOCK_NAME,type RemovalScope } from './catalog-write-lock.ts';
 import { observeRemovalJournal,type RemovalJournalStore } from './catalog-removal-store.ts';
 
-type Roots={static:string;managed:string;runtime:string;approval:string};
+type Roots=RemovalRoots;
 // Internal test seam, invoked only at fully released registry/receipt locks.
 type StepObserver=(phase:'removed'|'checkpointed',id:string)=>Promise<void>;
 /** Local keep-data executor. CLI invokes the same checked operations; no HTTP entry. Caller supplies
@@ -22,8 +22,7 @@ export class CatalogRemovalCoordinator{
  private observeStep:StepObserver|undefined;
  constructor(roots:Roots,observeStep?:StepObserver){
   this.observeStep=observeStep;
-  this.roots={static:resolve(roots.static),managed:resolve(roots.managed),runtime:resolve(roots.runtime),approval:resolve(roots.approval)};
-  if(new Set(Object.values(this.roots)).size!==4)throw Error('distinct removal registry roots required');
+  this.roots=normalizeRemovalRoots(roots);
   this.statics=new FilesystemSupervisor(this.roots.static,this.roots.managed,this.roots.runtime);
   const receipts=new RunReceipts(this.roots.runtime);
   this.managed=new ManagedTools(this.roots.managed,{coordinationRoot:this.roots.static,approvals:new RuntimeApprovals(this.roots.approval),
@@ -39,19 +38,22 @@ export class CatalogRemovalCoordinator{
  async preview(target:string){
   return withCatalogRemovalJournal(this.roots.static,async store=>{
    if(await store.current())throw Error('existing removal journal requires recovery');
+   const binding=await captureRemovalRootBinding(this.roots,true);
    const records=await this.catalog(),graph=planCatalogWrite(records,{action:'uninstall',id:target});
-   const plan=prepareRemovalJournal(records,target);
-   return {target,token:graph.token,affected:graph.affected,resources:plan.resources,data:'keep' as const};
+   const plan=prepareRemovalJournal(records,target,binding);
+   return {target,token:boundRemovalToken(graph.token,binding),affected:graph.affected,resources:plan.resources,data:'keep' as const};
   });
  }
  async start(target:string,token:string,confirmTarget:string){
   if(confirmTarget!==target)throw Error('confirm exact removal target');
   return withCatalogRemovalJournal(this.roots.static,async(store,scope)=>{
    if(await store.current())throw Error('existing removal journal requires recovery');
+   const binding=await captureRemovalRootBinding(this.roots);
    const records=await this.catalog(),graph=planCatalogWrite(records,{action:'uninstall',id:target});
-   if(graph.token!==token)throw Error('stale joint removal plan');
-   const {journal}=prepareRemovalJournal(records,target);
+   if(boundRemovalToken(graph.token,binding)!==token)throw Error('stale joint removal plan');
+   const {journal}=prepareRemovalJournal(records,target,binding);
    await this.preflight(scope,journal);
+   await assertRemovalRootBinding(this.roots,journal.rootBinding);
    await store.begin(journal);
    return this.execute(store,scope,journal);
   });
@@ -71,6 +73,7 @@ export class CatalogRemovalCoordinator{
  private async execute(store:RemovalJournalStore,scope:RemovalScope,initial:RemovalJournal){
   let journal=initial;
   for(;;){
+   await assertRemovalRootBinding(this.roots,journal.rootBinding);
    const observed=reconcileRemovalJournal(journal,await this.catalog());
    if(observed.journal.completed!==journal.completed)journal=await store.checkpoint(observed.journal,journal.completed);
    if(observed.complete){
@@ -80,9 +83,11 @@ export class CatalogRemovalCoordinator{
    const next=observed.next!;
    // Recheck all remaining targets before each irreversible registry step.
    await this.preflight(scope,journal);
+   await assertRemovalRootBinding(this.roots,journal.rootBinding);
    if(next.source==='static')await this.statics.removeJournalStep(scope,journal.planHash,next.id);
    else await this.managed.removeJournalStep(scope,journal.planHash,next.id);
    await this.observeStep?.('removed',next.id);
+   await assertRemovalRootBinding(this.roots,journal.rootBinding);
    const after=reconcileRemovalJournal(journal,await this.catalog());
    if(after.journal.completed!==journal.completed+1)throw Error('removal step not durably observed');
    journal=await store.checkpoint(after.journal,journal.completed);

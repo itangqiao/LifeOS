@@ -4,18 +4,18 @@ import { assertSupportedCatalog,planCatalogWrite,validatedCatalogOrder,type Cata
 import { planOwnedResources } from './catalog-ownership.ts';
 
 export type RemovalStep={id:string;source:'static'|'managed';revision:string;manifestHash:string};
-export type RemovalJournal={schema:1;operationId:string;target:string;data:'keep';steps:RemovalStep[];completed:number;planHash:string};
+export type RemovalJournal={schema:1|2;rootBinding?:string;operationId:string;target:string;data:'keep';steps:RemovalStep[];completed:number;planHash:string};
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hex=/^[a-f0-9]{64}$/;
 const idPattern=/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 const manifestHash=(m:PluginManifest)=>hash(parseManifest(m));
-function identity(j:RemovalJournal){return {schema:j.schema,operationId:j.operationId,target:j.target,data:j.data,steps:j.steps};}
+function identity(j:RemovalJournal){return {schema:j.schema,operationId:j.operationId,target:j.target,data:j.data,steps:j.steps,...(j.schema===2?{rootBinding:j.rootBinding}:{})};}
 export function validateRemovalJournal(raw:unknown):RemovalJournal{
  const j=raw as RemovalJournal;
- if(!j||j.schema!==1||typeof j.operationId!=='string'||!uuid.test(j.operationId)||j.data!=='keep'||typeof j.target!=='string'||!idPattern.test(j.target)||
+ if(!j||![1,2].includes(j.schema)||typeof j.operationId!=='string'||!uuid.test(j.operationId)||j.data!=='keep'||typeof j.target!=='string'||!idPattern.test(j.target)||
   !Array.isArray(j.steps)||!j.steps.length||j.steps.length>200||!Number.isInteger(j.completed)||j.completed<0||j.completed>j.steps.length||
-  typeof j.planHash!=='string'||!hex.test(j.planHash)||Object.keys(j).length!==7)throw Error('invalid removal journal');
+  typeof j.planHash!=='string'||!hex.test(j.planHash)||(j.schema===1?(Object.keys(j).length!==7||j.rootBinding!==undefined):(Object.keys(j).length!==8||typeof j.rootBinding!=='string'||!hex.test(j.rootBinding))))throw Error('invalid removal journal');
  const seen=new Set<string>();
  for(const s of j.steps){
   if(!s||Object.keys(s).length!==4||typeof s.id!=='string'||s.id.length>96||!idPattern.test(s.id)||seen.has(s.id)||
@@ -30,7 +30,7 @@ export function validateRemovalJournal(raw:unknown):RemovalJournal{
  * ownership, receipts and explicit operator decision under authoritative locks.
  * All targets must have been explicitly disabled before preparing this plan.
  * This module does not execute registry writes or authorize removal. */
-export function prepareRemovalJournal(records:readonly CatalogWriteRecord[],target:string){
+export function prepareRemovalJournal(records:readonly CatalogWriteRecord[],target:string,rootBinding?:string){
  assertSupportedCatalog(records);
  const graph=planCatalogWrite(records,{action:'uninstall',id:target});
  const byId=new Map(records.map(r=>[r.manifest.id,r]));
@@ -39,7 +39,7 @@ export function prepareRemovalJournal(records:readonly CatalogWriteRecord[],targ
   if(r.desiredEnabled)throw Error('disable plugin before joint removal: '+id);
   return {id,source:r.source,revision:r.revision,manifestHash:manifestHash(r.manifest)};
  });
- const base={schema:1 as const,operationId:randomUUID(),target,data:'keep' as const,steps};
+ const base={schema:rootBinding===undefined?1 as const:2 as const,operationId:randomUUID(),target,data:'keep' as const,steps,...(rootBinding===undefined?{}:{rootBinding})};
  const journal=validateRemovalJournal({...base,completed:0,planHash:hash(base)});
  return {journal,resources:planOwnedResources(records,graph.affected,'keep'),sharedImages:'retain' as const,audit:'retain' as const};
 }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdtemp,rm,readFile,writeFile,rmdir,lstat} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile,rmdir,lstat,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -79,6 +79,9 @@ for(const phase of ['removed','checkpointed'] as const){
    for(const lock of [join(f.roots.static,'.lock'),join(f.roots.managed,'.lock'),join(f.roots.runtime,'.lock'),join(f.roots.approval,'.lock'),join(f.roots.static,'.catalog-removal','.lock')])await assert.rejects(lstat(lock),{code:'ENOENT'});
    await rmdir(join(f.roots.static,CATALOG_WRITE_LOCK_NAME));
    await assert.rejects(f.s.install(pack({...p,id:'demo.other'})),/removal journal/);
+   const wrong=join(home,'wrong-managed');await mkdir(wrong);
+   assert.throws(()=>invoke({...f.env,LIFEOS_MANAGED_HOME:wrong},'resume',stale.planHash,'--confirm-local-resume'),/root binding mismatch/);
+   assert.equal((await f.s.list()).length,1);
    assert.throws(()=>invoke(f.env,'resume',stale.planHash),/Usage/);
    const result=invoke(f.env,'resume',stale.planHash,'--confirm-local-resume');
    assert.deepEqual(result.removed,[c.id,p.id]);assert.equal(await readFile(f.note,'utf8'),'retain');
