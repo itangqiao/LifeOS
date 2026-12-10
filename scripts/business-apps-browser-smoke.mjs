@@ -12,6 +12,8 @@ try{
  const other=await browser.newPage({viewport:{width:1280,height:900}});
  await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
  await home.goto(base);await other.goto(base+'/plugins');
+ const guide=home.getByRole('region',{name:'业务插件安装引导'});await guide.getByText('未安装',{exact:true}).first().waitFor();assert.equal(await guide.getByText('未安装',{exact:true}).count(),3);
+ const managerGuide=manager.getByRole('region',{name:'业务插件安装引导'});await managerGuide.getByText('生成安装包',{exact:true}).first().click();await managerGuide.getByText('复制生成命令',{exact:true}).first().waitFor();
  const nav=p=>p.getByRole('navigation',{name:'已启用应用'});
  const row=(p,a)=>p.getByRole('row').filter({hasText:a.id});
  for(const a of apps){
@@ -26,7 +28,7 @@ try{
   await nav(other).getByRole('link',{name:a.name,exact:true}).waitFor();
   await nav(home).getByRole('link',{name:a.name,exact:true}).waitFor();
  }
- assert.equal(await nav(home).getByRole('link').count(),3);
+ assert.equal(await nav(home).getByRole('link').count(),3);await guide.getByText('已启用',{exact:true}).first().waitFor();assert.equal(await guide.getByText('已启用',{exact:true}).count(),3);
  for(const size of [{width:1280,height:900},{width:390,height:844}]){
   const page=await browser.newPage({viewport:size});
   for(const a of apps){
@@ -38,6 +40,8 @@ try{
    const frame=page.frameLocator('iframe[title="'+a.name+' 应用页面"]');
    await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
    assert.equal(await frame.locator('script').count(),0);
+   const external=page.getByRole('link',{name:'新标签查看'});assert.equal(await external.getAttribute('href'),origin+'/view/'+a.id);assert.equal(await external.getAttribute('rel'),'noopener noreferrer');
+   const refreshResponse=page.waitForResponse(r=>r.url()===origin+'/view/'+a.id&&r.status()===200);await page.getByRole('button',{name:'刷新页面',exact:true}).click();await refreshResponse;await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
   await page.close();
@@ -63,6 +67,6 @@ try{
   await row(manager,a).waitFor({state:'detached'});await row(other,a).waitFor({state:'detached'});
   assert.equal((await fetch(origin+'/view/'+a.id)).status,404);
  }
- await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();
+ await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('button',{name:'概览',exact:true}).click();await guide.getByText('未安装',{exact:true}).first().waitFor();assert.equal(await guide.getByText('未安装',{exact:true}).count(),3);
  console.log('Three real business packages: install/enable, desktop/mobile workspace, cross-tab management, read-only planning, disable/uninstall passed.');
 }finally{await browser.close();}
