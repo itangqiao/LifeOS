@@ -40,7 +40,7 @@ export const DIALECT: readonly DialectEntry[] = [
   {path:'妈妈的爸爸',term:'家公',region:'hejiang-history',usage:'historical'},
   {path:'爸爸的爸爸的爸爸',term:'祖祖',region:'hejiang-history',usage:'historical'},
   {path:'爸爸的爸爸的爸爸的爸爸',term:'天天',region:'hejiang-history',usage:'historical'},
-  {path:'老婆的爸爸',term:'老丈人',region:'luzhou',usage:'reference',note:'面称随配偶，背称候选'},
+  {path:'老婆的爸爸',term:'老丈人',region:'luzhou',usage:'reference',note:'地方资料记载面称爸爸；此条为背称候选'},
   {path:'老婆的妈妈',term:'老丈母',region:'luzhou',usage:'reference'},
   {path:'老公的爸爸',term:'公公',region:'luzhou',usage:'reference'},
   {path:'老公的妈妈',term:'婆婆',region:'luzhou',usage:'reference'},
