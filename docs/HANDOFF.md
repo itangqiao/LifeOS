@@ -1,42 +1,38 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-11，第二十八轮（并行集成 I-01）。Git、PR、CI 实际结果优先于本快照。
+更新：2026-12-11，第二十九轮（I-02）。Git、PR、CI 实际结果优先于本快照。
 
 ## 快速恢复
-1. 读 AGENTS.md、本文件、ROADMAP、PRODUCT，再核实 main、所有在途 PR 最新 head/base/draft/CI 及各分支 docs/workstreams/。本地开发使用独立 worktree，远程使用独立分支。
-2. A/B/C/D 分别负责 AI 情报、网络诊断、亲属图谱、插件引擎；仅集成窗口维护全局 ROADMAP、HANDOFF、CHANGELOG 和版本档案。禁止覆盖其他窗口成果、强推或擅自合并。
-3. 仅当窗口完成模块验收、PR 非 Draft、最新 head 的 core/application/oci-experiment 均通过且依赖满足，才由集成窗口按依赖合并；联网探测单独记录。每次合并后重新核实剩余 PR 与主线。
+读 AGENTS、ROADMAP、PRODUCT、本文件；核实 main、在途 PR 最新 head/base/draft/CI 与各分支 docs/workstreams/。A/B/C/D 分别负责 AI 情报、网络诊断、亲属图谱、插件引擎；使用独立分支/worktree。集成窗口独占全局文档，逐个合并完成模块验收、非 Draft 且最新 head 确定性 CI 通过、依赖满足的 PR。外部联网单列，合并后重新核实主线。禁止覆盖其他窗口或强推。
 
-## 主线与验收
-- main 基线 8e7df50ce7c927dd27acfd0722ecf399d1648a60，PR #20 已合并；head 543af8d 的 CI 48587153412 四个 job 全部成功（core/application/oci-experiment/intelligence-live-probe）。PR #19 已合并，原有联网探测证据见 dev.27。
-- 用户确认的七项排除持续有效：Gemini 产品功能、Gemini CLI 版本、Google AI Studio、OpenAI API、Google AI API 更新，数字资产中心，独立个人服务器与服务管理。保留已有代码/数据与部署、网络、安全。
-- 版本档案：[v0.1.0-dev.28](releases/v0.1.0-dev.28.md)（集成检查点，非正式发布）。
+## 主线
+- main 检查点 aad37dcdcfef245a9c9cc8f0e2d8327dbacd708d：#22 合并 748cffe，#24 合并 aad37dc。#22 的 head 04cce65，CI 48591100122 四 job 成功，核心 144/144，新增六项测试；集成审查确认仅内部图预检、无未决 review thread，转 Ready 后按固定 head 合并。#24 文档 CI 48591182040 成功，确定性 job 完成；合并后主线 push CI 48591674313 查询时 pending，待核实。
+- #20 已合并，CI 48587153412 全通过。七项业务排除继续有效（见 PRODUCT）；保留已有兼容实现、数据和必要部署、安全能力。
+- 版本档案 dev.28 已入主线；本轮 [dev.29](releases/v0.1.0-dev.29.md) 为开发检查点，非正式发布。
 
-## 各窗口快照（待验收，未进入 main）
-| 窗口 | 分支/head（检查时） | PR/验收 |
+## 窗口快照
+| 窗口 | 当前 head / PR | 实际进度与阻塞 |
 |---|---|---|
-| A | feat/chatgpt-release-notes / 9c695ac | 官方 ChatGPT 更新日志采集、报告、fixture、CI 调整；检查时未见 PR 或对应 pull_request CI，未见独立交接。 |
-| B | feat/network-local-diagnostics / 00150fd | Draft #21；48590697192 core/OCI/live 成功，application 进行中；插件专属浏览器及用户本机实际探测未完成。 |
-| C | feat/family-graph-snapshot / 4be006f | Draft #23；未见对应 pull_request CI；关系库真实安装、Graphviz 中文、浏览器验收待执行。 |
-| D | feat/kernel-graph-preflight / 04cce65 | Draft #22；未见对应 pull_request CI；仅内部纯图预检，未接入执行入口，无公共 SDK 变更。 |
+| A | b6414c5 / Draft #25 | 官方 ChatGPT 更新日志 14 日标题、刷新与 fixture；旧 CI 48588484539 application TS2339，已修复；最新 CI 48591603564 运行中；已补交接。 |
+| B | 00150fd / Draft #21 | CI 48590697192 四 job 全通过；本机网卡/DNS/双栈 TLS/loopback 代理，专项浏览器与用户本机真实环境待验证。 |
+| C | a6170cc / Draft #23 | 新增泸州/合江 13 条候选称谓、3 项测试及专用真实依赖 workflow；旧 head CI 通过，最新 48591516037、48591516013 运行中；真实库、Graphviz 中文、浏览器待验。 |
+| D | 04cce65 / #22 已合并 | 内部跨注册表图预检、版本绑定，未接生产写入口；下一轮统一锁域、权威 revision 与事务。 |
 
-各窗口交接分别在对应分支的 docs/workstreams/network-diagnostics.md、family-graph.md、kernel.md；A 后续补交接。main 目前尚无 workstreams 目录，不从在途分支复制未完成工作。
+交接：各分支 docs/workstreams/intelligence.md、network-diagnostics.md、family-graph.md；main 已有 kernel.md。以最新分支为准。
 
 ## 冲突与依赖
-- 四个分支均从上述基线出发，当前 diff 文件路径无交集；A 涉及共享 CI 和情报 fixture，后续与其他验收改动重新比较。B/C/D 仅新增独立文件；当前无共享锁文件或数据库迁移变更。
-- C 使用固定 relationship.js@1.2.9 和系统 Graphviz，真实安装、许可证、可复现依赖与生成包验收待确认；任何新增运行依赖须先协调。
-- 当前静态插件 A/B/C 可沿用 Manifest v1、Supervisor；D 内部预检可独立合并。优先 D（验收满足时），A/B/C 静态交付可独立排序，动态联网、数据持久化及跨注册表写操作等待公共契约。
-- B/C 实际插件 ID 与规划目录映射待协调；不将占位视为已实现。锁序建议、资源归属、授权与数据保留策略由 D 设计、集成窗口审核。
-- 25 条分支（含 main）初次盘点；20 个历史 PR 已合并，旧 foundation 分支有历史修复提交未直接进入 main，后续 PR #2 已包含修复方向；不删除旧分支或重放旧变更。
+- 最新 A/B/C diff 路径无交集；A 修改 Foundation workflow 和共享 browser smoke，C 新增独立 family-graph.yml，B 当前无共享文件变更。无根锁文件、数据库迁移或 SDK 变更。合并后均需重新核查最新 main/CI。
+- C 固定 relationship.js@1.2.9、系统 Graphviz，需完成真实依赖与中文图谱验收；地方称谓为待确认候选。A 兼容采集源仍参与刷新门槛，后续协调独立来源失败策略。
+- B/C 实际 ID 与规划目录映射待协调。静态插件可独立交付；动态联网、编辑、持久化和资源归属依赖 D 公共契约。保持历史分支及独立成果。
 
-## 下一轮有序 TodoList
-- [ ] 复核 A 提交 PR 和独立交接、B/C/D Draft 状态、每个最新 head CI；修复/验收由各窗口完成。
-- [ ] 满足门槛后按依赖逐个合并，核对主线和剩余 PR；更新 CHANGELOG、ROADMAP 和下一版本档案。
-- [ ] D：共享锁域、权威 revision、跨注册表事务与故障注入；公共接口提协调说明。
-- [ ] A：保留范围内官方产品/会员/模型/Codex 来源、历史差异与日报通知。
-- [ ] B：路由/DNS/代理证据、NextTrace/MTR、Globalping、运营商/回程、趋势与通知。
-- [ ] C：真实称谓和图谱验证、带出处的泸州称谓、交互与私有数据生命周期。
-- [ ] 保留 Kernel 安全、数据库、任务中心、认证、SDK/CLI、移动端、Docker Compose/1Panel、自托管、完整测试。
+## 下一轮 TodoList
+- [ ] 核实 main CI 48591674313 与本轮文档 PR CI，合并本轮全局文档。
+- [ ] A #25 最终 CI/真实联网及共享 CI 增量核查，保持兼容源与七项排除边界。
+- [ ] B #21 补专项 Chromium、真实本机诊断另行记录，完成模块验收后退出 Draft。
+- [ ] C #23 核实最新 Foundation + Family graph integration，补真实中文图谱与浏览器验收。
+- [ ] D 以最新 main 启动独立下一切片，设计统一锁域、权威状态与并发/故障注入测试。
+- [ ] 按依赖逐个合并，复验主线；协调插件 ID、授权任务、数据保留及迁移。
+- [ ] 继续保留业务任务、Kernel 安全、数据库、任务中心、认证、SDK/CLI、移动端、Docker Compose/1Panel、自托管及持续测试。
 
 ## 长期决策
-插件 DLC、父子依赖、真实资源卸载；业务数据默认保留并二次确认清除，共享资源保留。1Panel 风格、真实进度、Next.js/TS、node:test + Playwright；公开仓库禁个人数据、密钥、运行日志。每轮记录真实验收、已知问题及兼容性。未访问用户本机；本轮仅远端集成文档，无业务代码和依赖/数据变更。
+插件 DLC、父子依赖、实际资源卸载；业务数据默认保留，二次确认清除，保留共享资源。1Panel 风格、真实进度、Next.js/TS、node:test + Playwright。公开仓库禁止个人数据、密钥、运行日志。未访问用户本机；本轮远端审查、合并与文档，未执行本地测试。
