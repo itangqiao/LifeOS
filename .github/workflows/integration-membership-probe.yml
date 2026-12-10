@@ -1,0 +1,34 @@
+name: Integration membership acceptance
+on:
+  push:
+    branches: ['integration/membership-probe-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  membership-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '6c6a8e874ac3facb0db6c57db7c50998f7f1e0a4'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run exact A-02 CLI on isolated public-source snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          git rev-parse HEAD
+          node --experimental-strip-types plugins/ai-intelligence/membership-cli.ts "$temp/membership.json" > "$temp/summary.json"
+          node --input-type=module - "$temp/membership.json" <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { readMembershipSnapshot } from './plugins/ai-intelligence/src/membership.ts';
+          const s=readMembershipSnapshot(JSON.parse(readFileSync(process.argv[2],'utf8')));
+          for(const x of s.sources) console.log(JSON.stringify({id:x.id,status:x.status,...(x.status==='ok'?{count:x.evidence.length,truncated:x.truncated}:{error:x.error})}));
+          if(s.sources.some(x=>x.status!=='ok')) process.exitCode=1;
+          NODE
