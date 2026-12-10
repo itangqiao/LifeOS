@@ -50,3 +50,11 @@ test('execution approval IDs are preserved across state changes and old receipts
  const q=await readRunSnapshot(dir);assert.equal(q.records.find(r=>r.runId===linked.runId)?.approvalId,approvalId);
  assert.equal(q.records.find(r=>r.runId===legacy.runId)?.approvalId,undefined);
 }));
+
+test('summary exposes recovery source but keeps container identity private',()=>fixture(async dir=>{
+ const s=new RunReceipts(dir),r=record();
+ await s.locked(async root=>{const j=s.journal(root,'daemon');await j.begin(r);await j.finish(r.runId,'cleaned',undefined,{source:'recovery',containerId:'b'.repeat(64)});});
+ const summary=(await readRunSnapshot(dir)).records[0];
+ assert.equal(summary.cleanupSource,'recovery');assert.equal(summary.exitCode,undefined);
+ assert.equal('cleanupEvidence' in summary,false);assert.equal(JSON.stringify(summary).includes('b'.repeat(64)),false);
+}));
