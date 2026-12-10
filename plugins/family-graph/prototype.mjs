@@ -31,11 +31,15 @@ const server=createServer(async(req,res)=>{
   if(data.op==='view'){
    const result=workbench.view(data.options);
    const plain=execFileSync('dot',['-Tplain'],{input:layoutDot(result.graph),encoding:'utf8',timeout:3000,maxBuffer:256*1024,stdio:['pipe','pipe','ignore']});
-   json(res,200,{revision:result.revision,members:workbench.members(),graph:parseLayout(result.graph,plain),route:result.graph.route,matched:result.graph.matched,total:result.graph.total});
+   json(res,200,{revision:result.revision,members:workbench.members(),records:workbench.records(),history:result.history,graph:parseLayout(result.graph,plain),route:result.graph.route,matched:result.graph.matched,total:result.graph.total});
   }else if(data.op==='pair'){json(res,200,workbench.pair(data.from,data.to));}
   else if(data.op==='preview'){const p=workbench.preview(data.revision,data.patch);json(res,200,{beforeRevision:p.beforeRevision,afterRevision:p.afterRevision,changed:p.changed,counts:p.counts});}
   else if(data.op==='apply'){json(res,200,workbench.applyInMemory(data.revision,data.patch));}
+  else if(data.op==='undo'){json(res,200,workbench.undo(data.revision));}
+  else if(data.op==='redo'){json(res,200,workbench.redo(data.revision));}
   else json(res,400,{error:'unknown action'});
- }catch{if(!res.headersSent)json(res,400,{error:'操作校验失败，请刷新后核对数据'});else res.end();}
+ }catch(error){if(!res.headersSent){const conflict=error instanceof Error&&error.message==='stale family revision';json(res,conflict?409:400,{error:conflict?'数据版本已变化，请刷新后重新预检':'操作校验失败：请核对成员、关系和必填字段'});}else res.end();}
 });
+server.requestTimeout=10000;
+server.headersTimeout=10000;
 server.listen(0,'127.0.0.1',()=>console.log('FAMILY_PROTOTYPE_URL=http://127.0.0.1:'+server.address().port));
