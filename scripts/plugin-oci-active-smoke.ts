@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { RunReceipts } from '../src/supervisor/run-receipts.ts';
 import { localManagedTools } from '../src/supervisor/managed-tools.ts';
 import { localApprovals } from '../src/supervisor/runtime-approvals.ts';
-import { stopLocalRun,recoverLocalRun } from '../src/supervisor/oci-adapter.ts';
+import { stopLocalRun,recoverLocalRun,observeLocalServiceRun } from '../src/supervisor/oci-adapter.ts';
 const image=process.argv[2],home=process.env.LIFEOS_RUNTIME_HOME,approvalHome=process.env.LIFEOS_APPROVAL_HOME,managedHome=process.env.LIFEOS_MANAGED_HOME;
 if(process.env.GITHUB_ACTIONS!=='true'||!image||!home||!approvalHome||!managedHome)throw Error('isolated CI fixture only');
 const staticHome=process.env.LIFEOS_PLUGIN_HOME;
@@ -16,17 +16,17 @@ if(!staticHome)throw Error('isolated static store required');
 const catalogLock=join(staticHome,CATALOG_WRITE_LOCK_NAME);
 const docker=process.env.LIFEOS_DOCKER_BIN??'/usr/bin/docker',store=new RunReceipts(home);
 const call=(...args:string[])=>execFileSync(docker,args,{encoding:'utf8',timeout:10000}).trim();
-for(const scenario of ['stop','crash','managed-stop','managed-crash']){
- const crash=scenario.endsWith('crash'),managed=scenario.startsWith('managed-');
- const pluginId=managed?(crash?'managed.ci-crash':'managed.ci-stop'):crash?'ci.active-crash':'ci.active-stop';
+for(const scenario of ['stop','crash','managed-stop','managed-crash','managed-service']){
+ const crash=scenario.endsWith('crash'),managed=scenario.startsWith('managed-'),service=scenario==='managed-service';
+ const pluginId=service?'managed.ci-service':managed?(crash?'managed.ci-crash':'managed.ci-stop'):crash?'ci.active-crash':'ci.active-stop';
  const parentId='ci.oci-parent';
  const staticStore:FilesystemSupervisor=new FilesystemSupervisor(staticHome);
  if(managed){
   await staticStore.install(Buffer.from(JSON.stringify({format:1,manifest:{apiVersion:1,id:parentId,name:'OCI parent fixture',version:'0.1.0',kind:'composite',dependencies:[],entrypoints:{},capabilities:[],resources:[]},files:[]})));
   await staticStore.setEnabled(parentId,true,(await staticStore.status()).token);
  }
- const manifest={...(managed?{parent:parentId}:{}),apiVersion:1,id:pluginId,name:'Active OCI fixture',version:'0.1.0',kind:'tool',dependencies:[],entrypoints:{service:'dist/worker'},capabilities:[],resources:[]};
- const approval={pluginId,version:manifest.version,image,profile:'offline-tool-v1'};
+ const manifest={...(managed?{parent:parentId}:{}),apiVersion:1,id:pluginId,name:'Active OCI fixture',version:'0.1.0',kind:service?'service':'tool',dependencies:[],entrypoints:{service:'dist/worker'},capabilities:[],resources:[]};
+ const approval={pluginId,version:manifest.version,image,profile:service?'offline-service-v1':'offline-tool-v1'};
  await localApprovals().approve(manifest,approval);
  const tools=localManagedTools();
  let registered=managed?await tools.install(manifest,approval):undefined;
@@ -48,6 +48,7 @@ for(const scenario of ['stop','crash','managed-stop','managed-crash']){
   assert.match(container,/^[a-f0-9]{64}$/);
   assert.ok(runId);
   assert.equal(call('inspect','--format','{{.State.Running}}',container),'true');
+  if(service){const live=await observeLocalServiceRun(runId);assert.equal(live.running,true);assert.equal(live.installationId,registered!.installationId);assert.equal(live.stateVersion,registered!.stateVersion);assert.equal('containerId' in live?live.containerId:undefined,container);}
   if(registered){
    await assert.rejects(staticStore.setEnabled(parentId,false,(await staticStore.status()).token),/catalog write coordination/);
    // Real operator CLI request while the worker holds all lifecycle locks.
@@ -57,6 +58,7 @@ for(const scenario of ['stop','crash','managed-stop','managed-crash']){
    assert.equal(status.requested,true);assert.equal(status.managedLocked,true);assert.equal(status.runtimeLocked,true);
    assert.equal(status.receiptObservation,'busy');
    assert.ok(status.unresolvedRuns.some(r=>r.runId===runId&&r.state==='pending'));
+   if(service)assert.equal((await observeLocalServiceRun(runId)).running,false);
    await assert.rejects(tools.finishDrain(pluginId,registered.stateVersion),/catalog write coordination/);
   }
   if(crash){
@@ -92,6 +94,7 @@ for(const scenario of ['stop','crash','managed-stop','managed-crash']){
    assert.equal(receipt.state,'cleaned');assert.ok(Number.isInteger(receipt.exitCode));
   }
   assert.equal(call('ps','-aq','--filter','label=lifeos.run='+runId),'');
+  if(service){assert.equal((await observeLocalServiceRun(runId)).running,false);assert.equal((await store.readCurrent(runId)).serviceBinding?.installationId,registered!.installationId);console.log('OCI bound offline service liveness, drain and cleanup passed');}
   if(registered){
    const status=await localManagedTools().drainStatus(pluginId);
    assert.equal(status.requested,true);assert.equal(status.receiptObservation,'clear');

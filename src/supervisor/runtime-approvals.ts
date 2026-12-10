@@ -13,7 +13,7 @@ function parseRecord(raw:unknown):ApprovalRecord{
  const r=raw as ApprovalRecord,a=r?.approval;
  if(!r||r.schema!==1||typeof r.approvalId!=='string'||!/^[a-f0-9-]{36}$/.test(r.approvalId)||!a||
  !validId(a.pluginId)||typeof a.version!=='string'||!/^\d+\.\d+\.\d+$/.test(a.version)||
- a.profile!=='offline-tool-v1'||typeof a.image!=='string'||a.image.length>512||!/^[a-z0-9][a-z0-9._/-]+@sha256:[a-f0-9]{64}$/.test(a.image)||
+ (a.profile!=='offline-tool-v1'&&a.profile!=='offline-service-v1')||typeof a.image!=='string'||a.image.length>512||!/^[a-z0-9][a-z0-9._/-]+@sha256:[a-f0-9]{64}$/.test(a.image)||
  Object.keys(a).length!==4||typeof r.manifestHash!=='string'||!/^[a-f0-9]{64}$/.test(r.manifestHash)||
  !['approved','revoked'].includes(r.state)||typeof r.updatedAt!=='string'||!Number.isFinite(Date.parse(r.updatedAt)))throw Error('invalid approval record');
  return r;
@@ -41,7 +41,7 @@ export class RuntimeApprovals{
   try{await writeFile(temp,JSON.stringify(r),{flag:'wx',mode:0o600});await rename(temp,join(root,key(r.approval.pluginId)+'.json'));}finally{await rm(temp,{force:true});}
  }
  async approve(manifest:unknown,input:unknown){
-  const p=planOfflineRuntime(manifest,input),approval:RuntimeApproval={pluginId:p.pluginId,version:p.version,image:p.image,profile:'offline-tool-v1'};
+  const p=planOfflineRuntime(manifest,input),approval:RuntimeApproval={pluginId:p.pluginId,version:p.version,image:p.image,profile:p.profile};
   return this.locked(async root=>{
    const old=await this.read(root,p.pluginId);
    if(old?.state==='approved')throw Error('existing approval must be revoked before replacement');
@@ -90,7 +90,7 @@ export class RuntimeApprovals{
   const p=planOfflineRuntime(manifest,input);
   return this.locked(async root=>{
    const record=await this.read(root,p.pluginId);
-   if(!record||record.state!=='approved'||record.approval.version!==p.version||record.approval.image!==p.image||record.manifestHash!==hash(manifest))throw Error('matching active operator approval required');
+   if(!record||record.state!=='approved'||record.approval.version!==p.version||record.approval.image!==p.image||record.approval.profile!==p.profile||record.manifestHash!==hash(manifest))throw Error('matching active operator approval required');
    return fn(record);
   });
  }

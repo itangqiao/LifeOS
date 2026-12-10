@@ -22,7 +22,13 @@ async function withOuterLock<T>(staticRoot:string,fn:(root:string)=>Promise<T>):
   throw e;
  }
  try{return await fn(root);}
- finally{await rmdir(lock);}
+ finally{
+  // Cleanup failure must not overwrite an acknowledged database commit or
+  // an original failure. A remaining lock continues to block normal writes.
+  try{await rmdir(lock);}catch{
+   try{console.warn('catalog coordination lock cleanup failed; inspect before recovery');}catch{/* diagnostic only */}
+  }
+ }
 }
 
 /** Ordinary lifecycle writes fail closed while any removal journal artifact

@@ -3,7 +3,8 @@ import { resolve,join } from 'node:path';
 import { createHash,randomUUID } from 'node:crypto';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export type CleanupEvidence={source:'execution'|'recovery';containerId:string;observedAt:string;previousState:'pending'|'uncertain'|'cleaned'};
-export type RunReceipt={schema:1;runId:string;pluginId:string;version:string;image:string;name:string;daemon:string;createdAt:string;state:'pending'|'cleaned'|'uncertain';approvalId?:string;exitCode?:number;cleanupEvidence?:CleanupEvidence};
+export type ServiceRunBinding={installationId:string;stateVersion:string;manifestHash:string;imageId:string};
+export type RunReceipt={schema:1;runId:string;pluginId:string;version:string;image:string;name:string;daemon:string;createdAt:string;state:'pending'|'cleaned'|'uncertain';approvalId?:string;serviceBinding?:ServiceRunBinding;exitCode?:number;cleanupEvidence?:CleanupEvidence};
 export type RunJournal={begin:(r:Omit<RunReceipt,'schema'|'daemon'|'createdAt'|'state'>)=>Promise<void>;finish:(id:string,state:'cleaned'|'uncertain',exitCode?:number,evidence?:Omit<CleanupEvidence,'observedAt'|'previousState'>)=>Promise<void>};
 function validate(v:unknown):RunReceipt{
  const r=v as RunReceipt;
@@ -13,6 +14,10 @@ function validate(v:unknown):RunReceipt{
  typeof r.daemon!=='string'||!r.daemon||r.daemon.length>256||typeof r.createdAt!=='string'||!Number.isFinite(Date.parse(r.createdAt))||
  (r.approvalId!==undefined&&(typeof r.approvalId!=='string'||r.approvalId.length!==36||!uuid.test(r.approvalId)))||
  !['pending','cleaned','uncertain'].includes(r.state)||(r.exitCode!==undefined&&(!Number.isInteger(r.exitCode)||r.exitCode<0||r.exitCode>255)))throw Error('invalid run receipt');
+ const b=r.serviceBinding;
+ if(b!==undefined&&(!b||typeof b!=='object'||Object.keys(b).length!==4||!r.pluginId.startsWith('managed.')||!r.approvalId||
+ typeof b.installationId!=='string'||!uuid.test(b.installationId)||typeof b.stateVersion!=='string'||!uuid.test(b.stateVersion)||
+ typeof b.manifestHash!=='string'||! /^[a-f0-9]{64}$/.test(b.manifestHash)||typeof b.imageId!=='string'||! /^sha256:[a-f0-9]{64}$/.test(b.imageId)))throw Error('invalid service run binding');
  const e=r.cleanupEvidence;
  if(e!==undefined&&(!e||r.state!=='cleaned'||!['execution','recovery'].includes(e.source)||typeof e.containerId!=='string'||! /^[a-f0-9]{64}$/.test(e.containerId)||typeof e.observedAt!=='string'||!Number.isFinite(Date.parse(e.observedAt))||!['pending','uncertain','cleaned'].includes(e.previousState)))throw Error('invalid cleanup evidence');
  return r;

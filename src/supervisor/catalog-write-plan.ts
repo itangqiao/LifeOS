@@ -91,7 +91,7 @@ export function assertSupportedCatalog(records:readonly CatalogWriteRecord[]){
  for(const m of manifests){
   const source=sources.get(m.id);
   if(source==='managed'){
-   if(m.kind!=='tool'||m.dependencies.length||(m.parent&&sources.get(m.parent)!=='static'))throw Error('managed profile requires independent offline tool or static parent');
+   if(!['tool','service'].includes(m.kind)||m.capabilities.length||m.resources.some(r=>r.kind!=='process'||r.retention!=='runtime')||m.resources.length>1||m.dependencies.length||(m.parent&&sources.get(m.parent)!=='static'))throw Error('managed profile requires independent offline tool/service or static parent');
   }else{
    for(const dependency of [...(m.parent?[m.parent]:[]),...m.dependencies.map(d=>d.id)]){
     if(sources.get(dependency)!=='static')throw Error('cross-registry dependencies require coordinated lifecycle');

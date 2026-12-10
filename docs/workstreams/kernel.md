@@ -1,5 +1,25 @@
 # 窗口 D · 插件引擎交接
 
+## D-09a/b：P0 最小隔离服务运行与真实容器状态证据
+- #71 2d255ec 基线；Foundation 48621008023 四 job、PostgreSQL 48621008008、Family 48621008006 成功，三业务 48621007990 查询时运行。main c891293 已合并家谱本机编辑 #68，#72 独立工作台锁修复、#73 文档在途。本轮沿 D 独立 Draft。
+- 新增 offline-service-v1（仅 managed service，独立或静态父级叶节点），复用现有审批、注册、catalog lock、drain、uninstall、OCI daemon baseline 和受限执行；必须精确 profile 审批，保留 offline-tool-v1 兼容。固定镜像 digest、无网络/挂载/端口/UI/能力/业务资源；本机显式 run，最长 60 秒，停止/退出与原收据清理一致。无自动重启或长期常驻。
+- 服务运行收据增加严格 ServiceRunBinding（installationId/stateVersion、Manifest SHA256、实际 image ID），容器 label 绑定实例/版本；观察前后复核真实 managed registration、approval、drain、receipt、daemon、container ID/name/image/labels/运行状态。CLI service-status <runId> 只读实际容器 liveness，advisory，不发出授权 token，不等同服务健康或 DB readiness。旧 offline profile 保持数据库拒绝边界。
+- 三项确定性测试：profile/能力拒绝、真实注册/审批/instance 参数、收据持久校验；既有真实 OCI active smoke 增加 managed-service 场景（实际 memcached、运行观察、drain 阻断、stop/cleanup/卸载）。最新 CI 待实测。无 SDK/依赖/HTTP/其他窗口业务变更。
+- P0：最新 CI、集成复审；正式服务持久运行与受控通信/权威 lease、真实认证及 DB driver/授权绑定。P1：动态业务端口与任务调度/停止、家谱宿主、升级回滚。P2：视觉与开发体验。当前首个 bounded service 已实现，仍须实际 CI，禁止将 liveness 观察当生产授权。建议继续 P0。
+
+## D-08e / D-07g：P0 真实注册表准入边界与数据库审查扩展
+- #71 072d077 基线，Foundation 48620355947 core/OCI/live probe 成功、application 尚执行；真实 PostgreSQL 48620355978 成功；Family/三业务尚执行。main c3d73ff。沿用独立 Draft；集成窗口统一合并。
+- kernel-offline-resource-authority.ts 将现有静态和 managed 真实注册表接入 PersistentResourceAuthority 同一 catalog lock，核对完整图、真实 installationId/revision，严格现有 managed receipt/profile parser。离线 tool 即使启用或获批也没有 DB service/liveness 证明，runtimeReady=false、admission=blocked、保守 drain 门；禁止授予任何 database access。无新运行 profile/公开入口。真实隔离 registry 测试覆盖批准/安装/启停、旧实例、遗留锁、伪造 DB manifest、撤销/卸载。此为真实注册表拒绝边界，正向服务授权仍待独立 runtime profile/lease，禁止用虚构 readiness 代替。
+- database-namespace.ts 追加 columnAcl/defaultAcl/relationBehavior/foreignRelationAcl 四项检查，拒绝列级授权、异常默认权限、RLS/非内置触发器/规则/继承/分区/生成列、跨资源表/序列/列权限（含未获 schema USAGE 的潜伏授权）。所有既有 audit 调用自动使用 16 项检查，扩展真实 PG 漂移与 Broker 读前拒绝测试，修复权限后核对数据保留。系统 schema/内置例程、管理员信任和非合作 DDL 仍是生产基线约束；不宣称完整数据库安全。
+- 无共享依赖、生产驱动或 SDK/HTTP 改动；最新 CI 待核实。P0：真实 service profile/权威运行 lease、受信驱动/认证、grant 到真实主体与 DB binding、完整审查及本轮验收；P1：家谱宿主、动态页面、调度/停止、升级回滚；P2：界面增强可延后。下一轮优先最小受控动态服务运行契约与真实 liveness 验收，避免继续堆叠仅拒绝的接口。
+
+## D-08c/d：P0 持久资源授权及跨进程事务协调
+- 基线 main c3d73ff；#56 cac9c1c 已合并 2b9c7e4，Foundation 48618429893 四 job/369 核心、PostgreSQL 48618429964、Family 48618430016、三业务 48618429971 全成功。新独立分支 feat/kernel-resource-grants，集成窗口统一合并。
+- kernel-resource-grants.ts：内核私有 .resource-grants 目录，每个批准 UUID 单记录、原子 rename、严格字段/文件/目录及 owner/mode 校验；保留 revoked 历史、最多 1000 条，重复批准须撤销，错误/遗留工件 fail closed。显式确认资源 identity、当前 revision、实例、操作及有效期；重启读取权威 grant。未提供 HTTP/CLI 审批入口。
+- PersistentResourceAuthority 持有现有 catalog 外层锁直至 callback/PG COMMIT 返回；approve/revoke、合作式普通生命周期写入均共享锁，busy 即拒绝；待处理卸载 journal 继续阻断。宿主 evidence provider 必须在锁域读取真实状态，不得重入锁，当前仅内部注入契约；现有 offline profile 不支持 DB，不新增生产动态注册或认证。锁外紧急 drain 允许已经准入的写入结束，停用终结仍受锁约束。
+- catalog-write-lock 清理异常仅输出通用诊断，保留成功/原始错误结果，遗留锁继续阻断。新增 3 项确定性测试：持久记录/restart/授权拒绝、共锁/损坏路径、清理异常。真实 PG fixture 在实际 UPDATE 后/COMMIT 前由独立子进程尝试 revoke 与生命周期锁，均拒绝；提交后撤销成功且重读拒绝，数据保留。fixture 仍用虚构宿主 evidence，不代表真实安装/运行 authority；新 CI 待核实。
+- P0：本轮 CI/集成复审；实际安装/运行证据 provider、完整权限与生产连接、真正授权/停用端到端。P1：家谱宿主适配（协调 #60/#68）、动态服务/前端、任务调度/停止、升级回滚。P2：管理界面/历史及开发体验。无用户数据库、SDK/应用依赖/其他业务文件变化；建议继续 P0，P2 可暂缓。
+
 ## D-07f / D-08b：P0 事务结果保护与真实 PostgreSQL CAS
 - 基线 #56 6ce3fa0，Foundation 48610560606 四 job、PostgreSQL 48610560608、Family 48610560593 全成功；main a9e9d84。集成 I-19/评论 7595682417 提出 close 异常覆盖结果，按 P0 优先修复，持久 grant 顺延。后续每轮 TodoList 按 P0 安全/交付阻塞、P1 主要功能、P2 可延期增强，明确是否值得继续。
 - database-transaction.ts：区分已确认提交、原始失败与 DatabaseCommitUncertainError；rollback/close/诊断 sink 异常不覆盖原结果，清理事件只含 stage/outcome，不记录原始驱动错误；连接关闭失败需运维检查，不自动重试。新增确定性三结果回归；真实 PG fixture 注入已提交后的 close failure、丢失 COMMIT 确认并重新读取证据。
