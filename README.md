@@ -40,3 +40,6 @@ PR #9 已合并：`pnpm dev` / `pnpm start` 统一启动两个服务；单独调
 [AI 产品情报](plugins/ai-intelligence/README.md) 提供 Codex/Gemini CLI 官方版本快照，可生成独立安装包；PR #18 已通过确定性生命周期 CI；真实联网采集需单独核查。
 
 第二十六轮开发分支支持 `pnpm ai:intelligence:refresh --confirm-local-refresh` 原地更新已启用情报插件，四请求全部成功才提交；待新 CI。
+
+## 已启用应用入口（开发分支）
+工作台默认展示真实安装且有效启用的静态应用。启用后从侧栏或插件管理的「打开应用」进入 /apps/<id>；停用或卸载后入口消失。独立页面仍使用 127.0.0.1:3001 的受限 iframe，源码检查保留在开发者预览。旧规划登记保留为独立规划目录。当前变更待 CI 验收，动态执行与生产权限仍关闭。

@@ -84,6 +84,16 @@ try{
  await writeFile(note,'retained through reinstall');
  await row.getByRole('button',{name:'启用',exact:true}).click();
  await row.getByText('已启用',{exact:true}).waitFor();
+ // Actual workspace navigation: management state, home, direct route and disable in another tab.
+ const appNav=page.getByRole('navigation',{name:'已启用应用'});
+ await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor();
+ const workspace=await browser.newPage({viewport:{width:390,height:844}});
+ await workspace.goto('http://127.0.0.1:3000/');
+ await workspace.getByRole('region',{name:'我的应用'}).getByRole('link',{name:/Web smoke/}).click();
+ const appFrame=workspace.locator('iframe[title="Web smoke 应用页面"]');
+ await appFrame.waitFor();assert.equal(await appFrame.getAttribute('sandbox'),'');
+ await workspace.frameLocator('iframe[title="Web smoke 应用页面"]').getByRole('heading',{name:'LifeOS 插件示例'}).waitFor();
+ await row.getByRole('link',{name:'打开应用',exact:true}).waitFor();
  await row.getByRole('button',{name:'打开预览',exact:true}).click();
  const source=page.locator('.plugin-source');await source.waitFor();
  assert.match(await source.innerText(),/<script>document.body.setAttribute/);
@@ -108,7 +118,10 @@ try{
  assert.equal(received,0,'CSP-blocked resource must never reach the destination server');
  assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,200);
  await row.getByRole('button',{name:'停用',exact:true}).click();
- await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
+ await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});
+ await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor({state:'detached'});
+ await appFrame.waitFor({state:'detached',timeout:12000});await workspace.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();await workspace.close();
+ console.log('Actual enabled app navigation, mobile workspace and cross-tab disable passed');assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
  await row.getByRole('button',{name:'卸载',exact:true}).click();
  await page.getByRole('button',{name:'下一步',exact:true}).click();
  assert.equal(await page.getByRole('radio',{name:'保留业务数据（默认）'}).isChecked(),true);
