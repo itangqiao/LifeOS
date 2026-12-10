@@ -1,0 +1,28 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,randomUUID} from 'node:crypto';
+import {parseManifest,type PluginManifest} from '../packages/plugin-sdk/src/index.ts';
+import {buildCatalog} from '../src/supervisor/unified-catalog.ts';
+import {catalogImpact} from '../src/supervisor/catalog-impact.ts';
+import type {ManagedTool} from '../src/supervisor/managed-registry.ts';
+import type {ApprovalRecord} from '../src/supervisor/runtime-approvals.ts';
+const parent:PluginManifest={apiVersion:1,id:'demo.parent',name:'Parent',version:'1.0.0',kind:'composite',dependencies:[],entrypoints:{},capabilities:[],resources:[]};
+const manifest:PluginManifest={...parent,id:'managed.child',name:'Child',parent:parent.id,kind:'tool',entrypoints:{service:'dist/run'}};
+const approval={pluginId:manifest.id,version:manifest.version,image:'docker.io/library/hello-world@sha256:'+'a'.repeat(64),profile:'offline-tool-v1' as const};
+const tool:ManagedTool={schema:1,installationId:randomUUID(),manifest,approval,approvalId:randomUUID(),enabled:true,updatedAt:new Date().toISOString(),stateVersion:randomUUID()};
+const a:ApprovalRecord={schema:1,approval,approvalId:tool.approvalId,state:'approved',updatedAt:tool.updatedAt,manifestHash:createHash('sha256').update(JSON.stringify(parseManifest(manifest))).digest('hex')};
+const staticState=(on:boolean)=>({plugins:[parent],statuses:[{manifest:parent,desiredEnabled:on,effective:on,blockedBy:[]}],token:'fixture'});
+const locks={managedLocked:false,approvalLocked:false},obs={drainingIds:[] as string[],receipts:[],runtimeLocked:false};
+test('catalog shows parent blocked child intent, drain and uncertain admission distinctly',()=>{
+ const get=(s:ReturnType<typeof buildCatalog>)=>s.entries.find(e=>e.id===manifest.id)!;
+ assert.equal(get(buildCatalog(staticState(true),[tool],[a],locks,obs)).eligibility,'eligible');
+ const off=buildCatalog(staticState(false),[tool],[a],locks,obs);
+ assert.equal(get(off).desiredEnabled,true);assert.equal(get(off).eligibility,'blocked');assert.deepEqual(get(off).blockedBy,[parent.id]);
+ assert.deepEqual(catalogImpact(off,parent.id).mixedRemovalBlockers,[manifest.id]);
+ const draining=get(buildCatalog(staticState(true),[tool],[a],locks,{...obs,drainingIds:[manifest.id]}));
+ assert.equal(draining.draining,true);assert.equal(draining.eligibility,'blocked');
+ assert.equal(get(buildCatalog(staticState(true),[tool],[a],locks,{...obs,runtimeLocked:true})).eligibility,'unknown');
+ assert.equal(get(buildCatalog(staticState(true),[tool],[a],locks)).eligibility,'unknown');
+ const changed=get(buildCatalog(staticState(true),[tool],[{...a,manifestHash:'0'.repeat(64)}],locks,obs));
+ assert.equal(changed.approval,'changed');assert.equal(changed.eligibility,'blocked');
+});

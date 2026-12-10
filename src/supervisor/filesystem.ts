@@ -4,10 +4,12 @@ import { join, dirname, resolve } from 'node:path';
 import { parseManifest, validateManifestSet, type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { decodePackage, safePayloadPath, LIMITS } from '../../packages/plugin-sdk/src/package.ts';
 import { recoverTransactions, transact } from './transactions.ts';
-import { withCatalogWriteLock } from './catalog-write-lock.ts';
-import { assertIndependentCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
+import { withCatalogWriteLock,requireRemovalScope,type RemovalScope } from './catalog-write-lock.ts';
+import { assertJournalRemovalStep } from './catalog-removal-executor-policy.ts';
+import { assertSupportedCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
 import { readManagedCatalogPeer } from './managed-registry.ts';
 import { planCatalogActivation } from './catalog-activation.ts';
+import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
 
 type Receipt={manifest:PluginManifest; installation:string; desiredEnabled:boolean; stateVersion:string};
 export type PluginStatus={manifest:PluginManifest; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
@@ -50,11 +52,13 @@ function signature(m:PluginManifest){return JSON.stringify({id:m.id,version:m.ve
 export class FilesystemSupervisor{
   private location:string;
   private managedRoot:string|undefined;
-  constructor(root:string,managedRoot?:string){
+  private runtimeRoot:string|undefined;
+  constructor(root:string,managedRoot?:string,runtimeRoot?:string){
     this.location=resolve(root);
     // Custom stores used by tests/embedders remain isolated unless explicitly paired.
     const configured=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
     this.managedRoot=managedRoot??(this.location===configured?resolve(process.env.LIFEOS_MANAGED_HOME??'.lifeos/managed-tools'):undefined);
+    this.runtimeRoot=runtimeRoot??(this.location===configured?resolve(process.env.LIFEOS_RUNTIME_HOME??'.lifeos/runtime-runs'):undefined);
   }
   private async run<T>(fn:(root:string)=>Promise<T>):Promise<T>{
     await mkdir(this.location,{recursive:true,mode:0o700});
@@ -75,7 +79,7 @@ export class FilesystemSupervisor{
       const peer=this.managedRoot===undefined?[]:await readManagedCatalogPeer(this.managedRoot);
       return this.run(async root=>{
         const all=[...this.project(await this.receipts(root)),...peer];
-        assertIndependentCatalog(all);
+        assertSupportedCatalog(all);
         return fn(root,all);
       });
     });
@@ -109,7 +113,21 @@ export class FilesystemSupervisor{
       const r=records.find(r=>r.manifest.id===id),s=current.statuses.find(s=>s.manifest.id===id);
       if(!r||!s)throw Error('plugin not installed');
       if(enabled&&s.blockedBy.length)throw Error('inactive dependencies: '+s.blockedBy.join(', '));
-      planCatalogActivation(all,{id,enabled,revision:r.installation+':'+r.stateVersion});
+      const activation=planCatalogActivation(all,{id,enabled,revision:r.installation+':'+r.stateVersion});
+      if(!enabled){
+        const affected=new Set(activation.reconcileOnDisable);
+        const managed=all.filter(x=>x.source==='managed'&&affected.has(x.manifest.id));
+        if(managed.length){
+          // The outer lock excludes cooperating managed runs. Historical orphan
+          // receipts must also be clear before committing parent disable.
+          if(!this.runtimeRoot)throw Error('runtime receipt root required for mixed parent disable');
+          const store=new RunReceipts(this.runtimeRoot);
+          await store.locked(async receiptRoot=>{
+            const receipts=await store.list(receiptRoot);
+            for(const child of managed)assertNoUnresolvedRuns(receipts,child.manifest.id);
+          });
+        }
+      }
       if(r.desiredEnabled===enabled)return current;
       const dir=join(root,'installed',key(id)),target=join(dir,'receipt.json'),temp=join(dir,'receipt-'+randomUUID()+'.tmp');
       const next={...r,desiredEnabled:enabled,stateVersion:randomUUID()};
@@ -208,7 +226,46 @@ export class FilesystemSupervisor{
       return {id:m.id,installed:true,execution:false,restoredData:hasData};
     });
   }
-  private async makePlan(root:string,id:string):Promise<UninstallPlan>{
+  /** Physical business ownership check. Retained data is never traversed or
+   * deleted by the joint keep-data transaction. Missing declared directories
+   * or mismatched ownership require repair before removal. */
+  private async checkRetainedBusiness(root:string,m:PluginManifest){
+    const p=join(root,'business',key(m.id)),declared=business(m);
+    const present=await exists(p);
+    if(!present&&declared.length)throw Error('declared business data directory missing: '+m.id);
+    if(!present)return;
+    await directory(p);
+    if((await json(join(p,'owner.json')) as {signature?:string}).signature!==signature(m))throw Error('business data ownership mismatch: '+m.id);
+    for(const r of declared)await directory(join(p,r.key));
+  }
+  async preflightJournalRemoval(scope:RemovalScope,ids:readonly string[]){
+    await requireRemovalScope(this.location,scope);
+    return this.run(async root=>{
+      const records=await this.receipts(root);
+      for(const id of ids){
+        const r=records.find(x=>x.manifest.id===id);
+        if(!r||r.desiredEnabled)throw Error('disabled static target required: '+id);
+        await this.checkRetainedBusiness(root,r.manifest);
+      }
+    });
+  }
+  /** Internal one-step adapter, only while the matching journal owns the
+   * catalog lock. Reuses the existing static transaction and keep-data rules. */
+  async removeJournalStep(scope:RemovalScope,planHash:string,id:string):Promise<{id:string;retained:string[]}>{
+    const store=await requireRemovalScope(this.location,scope);
+    const peer=this.managedRoot===undefined?[]:await readManagedCatalogPeer(this.managedRoot);
+    return this.run(async root=>{
+      const records=await this.receipts(root),all=[...this.project(records),...peer];
+      assertJournalRemovalStep(await store.current(),planHash,all,id,'static');
+      const plan=await this.makePlan(root,id,all);
+      if(plan.blockers.length||plan.affected.length!==1||plan.affected[0]!==id)throw Error('journal static step must remove one unblocked leaf');
+      const record=records.find(r=>r.manifest.id===id)!;
+      await this.checkRetainedBusiness(root,record.manifest);
+      await transact(root,'uninstall',[{area:'installed',key:key(id)}]);
+      return {id,retained:plan.businessData};
+    });
+  }
+  private async makePlan(root:string,id:string,all:readonly CatalogWriteRecord[]):Promise<UninstallPlan>{
     const records=await this.receipts(root),ordered=validateManifestSet(records.map(r=>r.manifest));
     if(!ordered.some(m=>m.id===id))throw Error('plugin not installed');
     const targets=new Set([id]);
@@ -216,6 +273,9 @@ export class FilesystemSupervisor{
     for(const m of ordered)if(m.parent&&targets.has(m.parent))targets.add(m.id);
     const affected=ordered.filter(m=>targets.has(m.id)).reverse().map(m=>m.id);
     const blockers=ordered.filter(m=>!targets.has(m.id)&&m.dependencies.some(d=>targets.has(d.id))).map(m=>m.id);
+    // Mixed children are explicit blockers until coordinated removal exists.
+    for(const child of all.filter(x=>x.source==='managed'&&x.manifest.parent&&targets.has(x.manifest.parent)))blockers.push(child.manifest.id);
+    blockers.sort();
     const businessData:string[]=[];
     for(const target of affected){
       const p=join(root,'business',key(target));if(await exists(p)){await directory(p);const m=ordered.find(m=>m.id===target)!;if((await json(join(p,'owner.json')) as {signature?:string}).signature!==signature(m))throw Error('business data ownership mismatch');businessData.push(target);}
@@ -223,10 +283,10 @@ export class FilesystemSupervisor{
     const token=createHash('sha256').update(JSON.stringify({id,affected,blockers,businessData,records})).digest('hex');
     return {id,affected,blockers,businessData,token};
   }
-  plan(id:string){return this.run(root=>this.makePlan(root,id));}
+  plan(id:string){return this.mutate((root,all)=>this.makePlan(root,id,all));}
   uninstall(id:string,decision:Decision){
     return this.mutate(async (root,all)=>{
-      const plan=await this.makePlan(root,id);
+      const plan=await this.makePlan(root,id,all);
       if(decision?.token!==plan.token)throw Error('stale uninstall plan; generate a new plan');
       if(plan.blockers.length)throw Error('dependent plugins block uninstall: '+plan.blockers.join(', '));
       if(!['keep','purge'].includes(decision.data))throw Error('explicit data decision required');

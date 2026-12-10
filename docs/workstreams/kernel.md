@@ -1,5 +1,74 @@
 # 窗口 D · 插件引擎交接
 
+## D-05e / D-07b：事务物理根绑定与数据库归属复核
+- 基线 #35 8131af6；Foundation 48607930444 确定性三 job 成功，外部 probe 失败；PostgreSQL 48607928512 成功。main 46832a7。按集成 I-13 安全审查 7594918887 调整两任务优先级，先修复恢复根漂移，数据库迁移生命周期顺延。
+- 卸载日志 schema 2 包含四根绑定 SHA256（配置规范路径、真实路径、设备号、inode、角色顺序）；预览 token 同时绑定根身份；start/恢复及每步前后验证，恢复不得创建缺失 peer 根；拒绝重叠、别名、路径替换、遗留 schema 1 执行（仍可观察）；旧记录需人工核查。内部步骤拒绝无绑定日志。合作 owner-controlled 存储边界，不承诺对抗恶意宿主并发替换或跨设备备份迁移。
+- 扩展实际 SIGKILL 测试的错误 managed 根恢复拒绝、三种 peer 根漂移、符号链接、嵌套、inode 替换与遗留日志回归。错误恢复不修改注册记录；正确根恢复后业务文件保留。旧未绑定日志不得自动升级或清理。
+- PostgreSQL 内部只读 catalog audit 计划：核实数据库/session/current role、schema owner 与双方 marker、NOLOGIN 最小角色属性、无 memberships、DB/外部 schema 权限、schema/表/序列 ACL、对象归属及无例程。严格布尔证据校验，失败拒绝；真实隔离容器新增 owner/GRANT/角色成员/外部 schema 漂移及修复后原数据回归。只读审查原型，尚未接入生产连接、broker、现存数据重装或迁移。未扩展支持资源类型。
+- 本轮无公共 SDK、共享依赖或 DB migration 变更；最新 CI 待核实，保持 Draft，由集成窗口审查合并。下一轮数据库受信连接/事务锁、迁移及保留重装。
+
+## D-06a / D-07a：Web 卸载状态与 PostgreSQL 资源命名空间
+- 基线 #35 head c4bc3a0，Foundation CI 48606722480 core/application/OCI 全成功，独立 live probe 失败；main d039911（#21 已合并）。沿用独立 Draft，集成窗口负责合并。
+- GET /api/plugin-removal-status 复用现有本机只读策略及 CLI 状态观测；输出检查点/锁/步骤/目标，显式省略 planHash、原始日志、根路径及内部错误。Cache-Control no-store；无 POST。插件中心新增「卸载事务」Tab，5 秒刷新、故障/过期快照反馈、真实 checkpoint 进度及本机恢复指引；浏览器 smoke 增加 idle、跨站拒绝和无 POST 验证。
+- database-namespace.ts 复用 SDK resourceIdentity 与完整图校验，要求 database/business + data.own 声明；生成稳定 SHA256 命名的 PostgreSQL schema/NOLOGIN 受限角色、归属 marker、当前 revision/manifest 摘要。事务式 CREATE-only SQL；管理员拥有 schema，插件角色仅 USAGE 及由管理员创建表/序列的限定默认权限。已有角色/命名空间冲突拒绝，禁止自动认领、DROP 或 purge。
+- 新增独立 Kernel PostgreSQL isolation workflow：官方 PostgreSQL 17 隔离容器，无网络/端口，真实 psql 验证同 key 跨 owner 不共享、双向拒绝、NOLOGIN/无管理权限、禁止 CREATE/SET ROLE/DROP、重复创建拒绝且原数据保留。两项纯函数测试覆盖稳定命名及声明拒绝。专项 CI 尚待实际完成。
+- 数据库阶段仅内部 provisioning plan 与真实专项 fixture。遵循架构 PostgreSQL + Drizzle，生产 hardened database baseline、管理员身份、broker 授权、现存对象归属复核与兼容迁移仍待实现；未接入实际安装/卸载，旧静态/managed profile 继续拒绝 database。未增加第三方依赖、生产 DB 连接、SDK/HTTP 写接口、共享 lockfile 或数据迁移。单独文档记录，最新完整 CI 待核实。
+
+## D-05d：真实进程故障注入与本机联合卸载 CLI
+- 基线 #35 head 3906ad2，Foundation CI 48605750456 core/OCI/application 全通过；独立 live probe 失败。main 2343845；检查其他 #21/#45/#46/#48/#49/#50/#51，当前无本轮路径交集。保留独立 Draft 与集成窗口合并职责。
+- 新增 scripts/plugin-catalog-removal.ts 本机 CLI（直接 node 调用，暂不改共享 package.json），status/preview/start/resume；start 需完整图 token、--keep-data 和 --confirm-target 精确 ID；resume 需日志 planHash 与 --confirm-local-resume。只保留业务数据；HTTP 无写入口。调用同一 coordinator/生产四根配置。
+- status 只读观察，无外层/日志锁获取、无 mkdir/恢复；显示 operationId/target/planHash、checkpointed/total、步骤、外层与日志锁是否存在。checkpointed 是持久确认数，实际删除可能领先一步；锁存在不区分活动或遗留。异常工件提示 inspection-required，坏日志拒绝。并发快照可能过时，需刷新。
+- 内核内部 observer 仅在实际 step 返回且 registry/approval/receipt 锁释放后及 checkpoint 完成后触发；生产 CLI 不传入。新增 2 项真实独立子进程 SIGKILL 测试，在 managed child 删除后、checkpoint 前/后中断；确认外层锁、持久日志、普通写门和真实状态，再在隔离 fixture 验证唯一进程退出且无内层锁后移除外层锁，通过 CLI resume 恢复父级。另 1 项 CLI 确认/keep-only 测试。
+- 生产恢复必须先停旧版本/确认全部写入者退出、核实运行收据及实际容器、检查内层锁/静态事务与日志工件，再由操作者按实际证据解除遗留锁；CLI 不提供自动删锁或 purge。未承诺断电耐久或任意故障点自动恢复。最新 CI 待核实；无 SDK/HTTP/数据库/依赖变更。
+
+### 本机命令（先停用全部目标、撤销 managed 审批、确认无未决运行）
+- `node --experimental-strip-types scripts/plugin-catalog-removal.ts preview <id>`
+- `node --experimental-strip-types scripts/plugin-catalog-removal.ts start <id> <token> --keep-data --confirm-target <id>`
+- `node --experimental-strip-types scripts/plugin-catalog-removal.ts status`
+- `node --experimental-strip-types scripts/plugin-catalog-removal.ts resume <planHash> --confirm-local-resume`
+
+## D-05c：内部联合卸载执行器与物理归属
+- 基线 #35 head 68bdad7，CI 48604995366 core/OCI/application 全成功，独立 live probe 失败；另行 family workflow 48604996137 本轮开始在执行。继续原 Draft，提交前核实。
+- 新增 CatalogRemovalCoordinator，内部 preview/start/resume：完整图 token、目标显式确认、全部目标 disabled、保留业务数据。发布 journal 前检查全部静态业务归属与 managed 撤销审批/未决收据；执行时逐步复核全部剩余目标、使用原 registry 适配器删除单个叶节点、观察实际结果后 CAS 写 checkpoint；异常保留 journal 以阻断正常写入。无公开 CLI/HTTP 入口，未开放 purge。
+- outer lock 回调引入仅活动期有效且绑定真实根目录的 RemovalScope，注册表内部 step adapter 重新读取 matching journal/完整图并确认精确 next/source/revision；静态复用原事务的 installed-only rename，managed 保留审批、镜像及收据。禁止任意路径或跳过步骤；遗留外层锁仍需人工确认进程退出后解除。journal store 拒绝额外遗留工件，保留原 fail-closed。
+- 静态物理资源校验复用原 owner signature，要求已声明业务目录及子目录存在且真实目录；不遍历或删除业务内容，保留数据允许原版本重装。所有资源保持 keep；数据库及共享引用清理未开放。
+- 新增 2 项真实配对 registry 集成测试：旧 token、确认、活动审批、历史收据、篡改 owner/缺目录、实际联合卸载与保留重装；真实 child 删除后未 checkpoint 的恢复、过期 scope 与写门。模拟中断位置而非 SIGKILL，下一轮补真实进程故障注入与受控 CLI。最新 CI 待核实；无公共接口、依赖或数据库变更。
+
+## D-05b：两项并行任务 — CI 修复与事务写门
+- 基线 feat/kernel-removal-journal 42b72ab，push CI 48600914091 core/真实 OCI 成功；typecheck/build 通过，application 在 Chromium columnheader 可见性断言超时；live probe 失败。调整表头为 DOM 附着检查、期望状态为独立 span，并继续验证真实动态工具资格；保留其余浏览器流程。#35 尚在旧 head a7b802c，尝试安全整合，禁止 force push。
+- 共同 catalog 外层锁新增 canonical .catalog-removal 目录门。普通 static/managed 安装、启停、执行、刷新、卸载及 plan 在持锁后先检查目录，任何日志（含完成待清理）、遗留锁、异常文件均 fail-closed，释放自身 outer lock；空目录允许正常操作。检查不创建、不修改、不自动清理事务状态。符号路径拒绝。
+- 新增内部 withCatalogRemovalJournal 入口与同一锁域，提供专属日志 store 回调；当前仅日志发布/恢复 checkpoint 原型，未连接生产 CLI/HTTP 或实际卸载执行器。正常写入不能在回调中重入；恢复执行须后续通过受限内部适配器。紧急 requestDrain/stop/recover 与审批撤销保留原独立通道，观察型读取仍保留；直接嵌入未配对的 ManagedTools 仍不加入共同锁域。
+- 新增 2 项真实配对注册表/日志门测试，覆盖重启、旧/完成日志、损坏文件、遗留锁、符号目录、失败释放外层锁与原数据保留。最新 CI 待核实。无 SDK/HTTP/CLI/依赖或数据库格式变更。联合卸载仍关闭。
+
+## D-05a：联合卸载事务原型与资源归属
+- 本轮 PR #35 head a7b802c，CI 48598283419：真实 OCI 已成功；core 旧 fixture 使用占位 manifestHash 导致 matched 断言失败；application OCI fixture 两处 TS7022；独立 live probe 失败。修正测试真实摘要、私有摘要不外泄断言与显式类型标注，继续原 Draft（提交前复核）。
+- 新增 catalog-ownership.ts：复用 SDK resourceIdentity，按卸载范围区分 runtime 清理、business 保留及显式 purge 要求。逻辑声明不映射物理文件/SQL，镜像与审计独立保留。
+- 新增 catalog-removal-journal.ts：仅 keep-data，完整图与逆拓扑范围、全部目标 disabled、精确 revision 和 manifest 摘要、操作 ID 与计划摘要；恢复观测验证当前图、剩余范围、已移除前缀，最多允许一个已执行但未写 checkpoint 的步骤，其他歧义拒绝人工核查。
+- 新增 catalog-removal-store.ts：独立本地文件 checkpoint、原子 rename、单活动日志、CAS 逐步更新、显式完成清理；拒绝坏日志、符号路径与陈旧锁。不保证断电耐久，不自动清理遗留锁。当前仅原型，未接入生产写门或执行器，日志记录不构成授权；需要下一轮统一 gate、权威审批/收据/所有权、静态批量事务适配及逐步故障注入。
+- 新增 3 项核心测试覆盖所有权、范围/身份变化、重启与 CAS；最新 CI 待核实。无公共 SDK/HTTP/CLI/数据库/依赖变化。保持联合卸载禁止，独立交接，集成窗口负责合并。
+
+## D-04b：混合关系 OCI 验收、目录投影与管理界面
+- 本轮基线 PR #35 head daabf07，CI 48596070936：core 唯一失败为测试 fixture 重复声明 parent/普通依赖，先触发 SDK 正常拒绝；修正 fixture 为合法普通依赖以实际命中 profile 拒绝。application、OCI、live probe 已通过。
+- 真实 OCI managed stop/crash 两场景均安装静态父级并启用；验证活动锁阻断父级停用、清理后父级停用保留子级期望、卸载父级明确阻塞，子级 finalize/revoke/uninstall 后再移除父级。保留原停用请求与真实运行清理验收。
+- 统一目录只读投影新增 eligibility、blockedBy、draining、runtimeLocked；审批核查 ID/规范 Manifest 摘要、版本、镜像与 profile，未决收据/停用请求阻断；锁占用/缺少观察时资格 unknown。全程快照、非运行授权，无新写入口。混合卸载 blocker 单列。
+- 统一目录 UI 显示期望开关、资格、父级、停用中与阻断原因；关系详情提示先独立卸载 managed 子节点。新增投影测试、扩展 Chromium 验收断言。现有字段保留，HTTP GET 增量字段，旧客户端可继续读取；无 SDK/数据库/依赖变化。
+- 检查其他在途 #21/#39/#40 文件列表，本轮内核、目录组件与测试无路径交集。最新 CI 待核实；仍仅支持静态父级→managed tool，实际执行须原有锁与审批复核；联合事务后续开发。
+
+## D-04a：静态父级与 managed 离线子插件
+- 本轮开始 main bcd2694，PR #35 head 53aa63c 的 CI 48595556953：core、真实 OCI 成功，独立 live probe 失败（外部探测），application 尚在执行。提交前复核分支归属。
+- 仅开放 managed tool 叶节点的单向 static parent；managed 普通 dependencies、managed 父节点、静态依赖 managed 继续拒绝。安装在共同锁内验证完整候选图与支持范围；旧审批仍绑定精确 Manifest，旧包/独立工具不变。
+- 实际启用/运行沿用 D-03b 权威图资格检查。静态父级/祖先停用在 catalog + static 锁下读取运行收据；任何版本的受影响 managed 子节点未决收据阻断停用，持锁活动执行也阻断。静态停用只更新父级，保留后代 desiredEnabled；恢复后逐次重新检查准入，不自动启动任务。
+- 静态卸载预检显示受影响 managed 子节点为显式 blocker；plan 在共同锁域计算，混合级联删除仍禁止，须先独立停用、撤销审批、卸载动态子节点。旧 keep/purge 和二次确认仍保留。读取 plan 可能因活动写锁 fail-fast。
+- 新增可选内部 runtimeRoot（生产通过 LIFEOS_RUNTIME_HOME；自定义配对存储需要显式配置才能停用混合父级）。同版本、同配置的合作进程仍是安全前提。无公共 SDK/CLI/HTTP 请求签名、依赖、迁移变化；内部支持范围和错误语义扩展。
+- 新增实际注册表/审批/收据集成测试，扩展图支持范围测试；真实 OCI 混合父子场景下一轮接入。最新 head CI 待核实。集成窗口负责合并；全局文档及其他业务不改。
+
+## D-03d：真实 OCI 停用验收与只读观察
+- 基线 main bcd2694（集成窗口已合并 PR #32），其 head 04a6dc4 的 CI 48595003270 四个 job 全通过。新独立分支 feat/kernel-drain-oci-verification。
+- 扩展 drain-status：返回 managedLocked、runtimeLocked、receiptObservation（unavailable/busy/unresolved/clear）、该 ID 未决收据的 runId/version/state、advisory。无锁观察不触发 Docker、不取得写锁，读取期间注册 revision 变化则拒绝；clear 只表示观察到收据清空，不能推断容器已停止或允许 finalize。
+- 扩展真实 OCI active smoke：在原 non-managed stop/crash 与 managed crash 基础上加入 managed stop；活动容器期间通过真实 CLI request-drain，核对持锁和 pending 观察，finalize 拒绝；正常 stop 与 SIGKILL/recover 分别验证持久标记、实际容器消失、收据清理、阻断新 run、finish-drain 完成及卸载。隔离 fixture 确认唯一进程退出并恢复后才解除遗留协调锁；不自动删除生产锁。
+- 扩展核心 drain 测试，验证持有 managed 锁时仍可观察、busy/unresolved/clear/unavailable 与未决 ID；旧命令与 token 保持。CLI drain-status 增加只读字段，内部依赖新增可选 observeRuns。无 SDK、HTTP API、数据库、依赖或其他业务变更。
+- 最新 head CI 待核实。当前生产仍需人工调用既有 stop/recover；保留独立 managed 限制，混合父子边及联合事务继续禁止。下一轮优先推进跨注册表单向安全父子关系设计、授权和调度隔离。
+
 ## D-03c：持久停用请求与收据清理确认
 - 本轮开始 main 877aeb5，PR #32 head 4e7c59c 的 CI 48594235832 四个 job 全成功。继续独立分支，提交前重新核实归属。
 - 新增 managed-drain.ts：以插件 ID、installationId、stateVersion 的 SHA256 绑定 .drain-<hash> 目录，原子 mkdir、幂等、异常标记 fail-closed。读取器识别安全标记目录。停用请求可在现有运行锁占用期间通过原子收据读取登记；无锁读取只用于请求/观察，不作为清理确认。
@@ -51,6 +120,6 @@
 
 ## 下一轮
 1. 核实 D-02a 新 PR 最新 head 的 core、application、oci-experiment、独立 live probe；通过后交集成窗口。
-2. 权威 revision、资格规划、准入及持久停用请求/收据确认已接入；下一步真实 OCI 停用与恢复验收。
-3. 混合父子启停、调度准入、活动运行确认、可恢复事务。逐步开放动态依赖声明，禁止提前扩大 managed profile。
+2. 持久停用与收据观察已接入，真实 OCI 停用/恢复测试已扩展，按最新 CI 验收。
+3. 静态父级→managed 离线叶节点已开放首个切片；待真实 OCI 混合关系验收与联合事务。其他 mixed edge 与动态运行 profile 暂保持关闭。
 4. 资源归属、数据库隔离、升级/回滚、权限与任务调度。
