@@ -1,3 +1,4 @@
+import { execFileSync as runFixtureRefresh } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -130,6 +131,15 @@ try{
   await intelligence.getByRole('heading',{name:'OpenAI Codex',exact:true}).waitFor();
   await intelligence.getByRole('heading',{name:'Google Gemini CLI',exact:true}).waitFor();
   assert.equal(await intelligence.locator('script').count(),0);
+  runFixtureRefresh(process.execPath,['--experimental-strip-types','scripts/ai-intelligence-refresh-fixture.ts'],{stdio:'inherit',timeout:20000});
+  const refreshed=await fetch('http://127.0.0.1:3001/view/ai.intelligence');
+  assert.equal(refreshed.status,200);assert.match(await refreshed.text(),/Refreshed fixture stable/);
+  await page.reload();
+  await intel.getByText('已启用',{exact:true}).waitFor();
+  await intel.getByRole('button',{name:'打开预览',exact:true}).click();
+  await page.getByRole('button',{name:'独立页面',exact:true}).click();
+  await intelligence.getByText('Refreshed fixture stable',{exact:true}).first().waitFor();
+
   await intel.getByRole('button',{name:'停用',exact:true}).click();
   await intel.getByText('已停用',{exact:true}).waitFor();
   await intel.getByRole('button',{name:'卸载',exact:true}).click();

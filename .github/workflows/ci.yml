@@ -42,6 +42,34 @@ jobs:
           node --experimental-strip-types scripts/plugin-supervisor.ts uninstall ci.smoke "$token" --keep-data
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
           rm -rf "$LIFEOS_PLUGIN_HOME" plugins/ci.smoke /tmp/ci.lifeos-plugin /tmp/ci-plugin-plan.json
+  intelligence-live-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Live official release collection (external availability probe)
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          if node --experimental-strip-types scripts/ai-intelligence.ts "$temp/live.lifeos-plugin" > "$temp/status.json"; then
+            cat "$temp/status.json"
+            node --experimental-strip-types scripts/plugin-package.ts inspect "$temp/live.lifeos-plugin"
+            if node -e "const s=require(process.argv[1]);if(s.sources.length!==2||s.sources.some(x=>x.latest!=='ok'||x.recent!=='ok'))process.exit(1)" "$temp/status.json"; then
+              echo "Live AI intelligence: all four official requests succeeded." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Live AI intelligence: partial source failure; deterministic CI is separate." >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          else
+            echo "Live AI intelligence: collector failed; deterministic CI is separate." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
   oci-experiment:
     runs-on: ubuntu-24.04
     timeout-minutes: 8

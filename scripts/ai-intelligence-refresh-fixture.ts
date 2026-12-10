@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { FilesystemSupervisor } from '../src/supervisor/filesystem.ts';
+import { refreshIntelligence } from '../plugins/ai-intelligence/src/refresh.ts';
+import { fixtureReport } from '../tests/fixtures/ai-release-fixture.ts';
+if(process.env.GITHUB_ACTIONS!=='true'||!process.env.LIFEOS_PLUGIN_HOME)throw Error('isolated CI fixture only');
+const manifest=JSON.parse(await readFile(new URL('../plugins/ai-intelligence/manifest.json',import.meta.url),'utf8'));
+const manager=new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME);
+const before=await manager.status(),r=fixtureReport();
+r.checkedAt='2026-12-10T13:00:00.000Z';
+for(const s of r.sources)if(s.latest.ok)s.latest.value.title='Refreshed fixture stable';
+assert.equal((await refreshIntelligence(manager,manifest,async()=>r)).changed,true);
+assert.deepEqual(await manager.status(),before);
+console.log('AI intelligence fixture refresh preserved plugin activation');
