@@ -32,3 +32,11 @@ export function parseDecision(bytes:Buffer){
     throw new RequestError(400,'卸载参数或二次确认无效');
   return {id:r.id,token:r.token,data:r.data,...(r.data==='purge'?{confirmPurge:r.id}:{})} as {id:string;token:string;data:'keep'|'purge';confirmPurge?:string};
 }
+
+export function parseActivation(bytes:Buffer){
+  let value:unknown;try{value=JSON.parse(bytes.toString('utf8'));}catch{throw new RequestError(400,'JSON 无效');}
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new RequestError(400,'启停参数无效');
+  const r=value as Record<string,unknown>;
+  if(Object.keys(r).length!==3||typeof r.id!=='string'||r.id.length>96||! /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(r.id)||typeof r.enabled!=='boolean'||typeof r.token!=='string'||! /^[a-f0-9]{64}$/.test(r.token))throw new RequestError(400,'启停参数无效');
+  return {id:r.id,enabled:r.enabled,token:r.token};
+}
