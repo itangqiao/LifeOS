@@ -1,7 +1,7 @@
 # LifeOS — 开发指南
 
 - 独立项目，Next.js App Router + TypeScript；优先复用成熟组件和工具，检查许可证及安全边界。
-- 业务功能默认为独立插件；保护 Kernel/SDK 的兼容性，按需阅读 [架构](docs/ARCHITECTURE.md) 与 [插件规范](docs/PLUGIN_SPEC.md)。
+- 业务功能默认为独立插件；业务范围与明确排除项以 [产品设计](docs/PRODUCT.md) 和 [路线图](ROADMAP.md) 为准，未经用户确认不得重新加入已排除任务。保护 Kernel/SDK 的兼容性，按需阅读 [架构](docs/ARCHITECTURE.md) 与 [插件规范](docs/PLUGIN_SPEC.md)。
 - 插件必须声明父子关系、依赖和资源归属；支持安装、启停、升级及物理卸载。卸载专属业务数据须二次明确确认，默认保留；禁止误删共享数据。
 - UI 优先参考 1Panel，统一布局、表格、Tab、任务进度及操作反馈；参阅 [UI 指南](docs/UI_GUIDELINES.md)。
 - 公开仓库严禁提交密钥、个人数据、真实诊断日志和运行时文件。
