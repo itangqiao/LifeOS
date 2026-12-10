@@ -1,5 +1,19 @@
 # 窗口 D · 插件引擎交接
 
+## D-09d：P0 真实常驻服务受控通信与作用域准入
+- 基线 #76 28d9f91；Foundation 48623088956 四 job、三业务 48623088880 成功，Family 48623088868 查询时执行。main 472571c，集成 I-23 要求实际任务闭环。独立 D 分支。
+- 首个固定宿主通信适配器 resident-service-probe.ts：仅精确 digest 的 docker.io/library/memcached 镜像，使用容器内 BusyBox nc 的 loopback 11211，固定只读 version/quit 协议，非 root、双重时限、输入输出上限及严格响应。无开放端口、挂载、通用 exec/URL/SQL 或用户输入拼接；此是技术验收服务适配器，不代表业务插件能力。
+- probeLocalResidentService 仅接受 runId/current stateVersion。持有 catalog→approval→receipt 锁，真实完整图、当前 installation/revision/manifest/approval/image/daemon/唯一 pending resident receipt；复用创建时全部隔离检查、容器实际 running 与 StartedAt/RestartCount 前后复核，drain 前后拒绝。只执行固定 probe，作用域到返回结束，不发放 bearer token 或可脱离锁复用的 lease。旧 lock-free stopLocalRun 拒绝 resident，必须 stop-service（receipt 锁）；紧急 drain 仍可阻止新请求，宿主/daemon 管理员仍受信任。
+- CLI: node --experimental-strip-types scripts/plugin-runtime-experiment.ts probe-service <runId> <stateVersion> --confirm-local-probe。增加两个核心协议测试；扩展真实 OCI resident fixture，实际读 memcached version、CLI/实例绑定、旧 revision/drain/cleanup 拒绝。最新 CI 待实测。无共享依赖、SDK/HTTP 或生产 DB 变化。
+- P0：最新验收；首个实际业务任务（网络诊断/AI 情报）受控 dispatch/身份授权闭环、生产驱动及数据库 resource authority。P1：任务记录、服务页面、家谱宿主、升级/回滚；P2：UI 与自动重启可延后。避免继续扩大无实际业务收益的 probe 类型；后续优先一个真实业务闭环。
+
+## D-09c：P0 常驻离线服务与进程监管
+- 基线 #71 314f17e；Foundation 48621954661 四 job、PG 48621938051、三业务 48621954788 全通过。提交期间 #71 已合并，main 7e3c5d0；九个目标文件与旧基线逐项核对一致，独立新分支 feat/kernel-resident-service，集成窗口统一合并。
+- 新增本机 `plugin-managed.ts start-service <id> <stateVersion> --confirm-local-start`，只允许已批准、启用、无 drain 的 offline-service-v1；复用原 OCI create/inspect 策略，显式 restart=no，脱离 CLI 的 Docker 托管进程；启动前持久 resident pending receipt，启动后核验绑定容器真实 running，再释放外层/managed/approval/receipt 锁。未决收据阻断重复运行、停用/父级停用、审批撤销（本机 localApprovals 配置 runtime 根）、卸载；不阻塞无关模块正常写入。旧限时 run 保留。
+- `plugin-runtime-experiment.ts stop-service <runId> --confirm-local-stop` 在 receipt 锁内核对 daemon/容器身份、实际停止和移除，肯定移除证据后清理收据；缺失或失败保留 uncertain；已 cleaned 幂等。服务清理追加实例/版本/image ID 验证。无自动重启或周期性巡检、网络、DB、UI、应用健康/授权 lease，service-status 仍只是 advisory（drain 时显示不可用，即便进程尚运行）。
+- 新增三项核心测试及真实 OCI 子进程启动后退出、容器继续运行、无关写入、重复启动/停用/撤销阻断、drain 与 CLI stop/cleanup/uninstall fixture。最新 CI 待实测。无共享 SDK/依赖/HTTP 变更。实际生产应统一配置四根，禁止混用旧版；宿主故障需显式恢复。
+- P0：本轮 CI/复审，受控通信与真实运行授权、生产连接与认证。P1：动态业务页面、调度/停止、家谱 Broker、升级回滚。P2：UI 增强可暂缓。继续按钮仅在仍有 P0 必须任务时提供。
+
 ## D-09a/b：P0 最小隔离服务运行与真实容器状态证据
 - #71 2d255ec 基线；Foundation 48621008023 四 job、PostgreSQL 48621008008、Family 48621008006 成功，三业务 48621007990 查询时运行。main c891293 已合并家谱本机编辑 #68，#72 独立工作台锁修复、#73 文档在途。本轮沿 D 独立 Draft。
 - 新增 offline-service-v1（仅 managed service，独立或静态父级叶节点），复用现有审批、注册、catalog lock、drain、uninstall、OCI daemon baseline 和受限执行；必须精确 profile 审批，保留 offline-tool-v1 兼容。固定镜像 digest、无网络/挂载/端口/UI/能力/业务资源；本机显式 run，最长 60 秒，停止/退出与原收据清理一致。无自动重启或长期常驻。
