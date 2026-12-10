@@ -1,4 +1,4 @@
-# 网络诊断中心（B-05）
+# 网络诊断中心（B-06）
 
 独立可安装静态报告插件，ID `network.diagnostics`，复用 SDK v1 与现有文件 Supervisor。规划占位 network / network.local / network.trace / network.probe 不变；当前实际插件为独立根节点，无公共 API 变更、无第三方依赖。后续父子插件映射需与集成窗口协调，避免双重登记。
 
@@ -31,10 +31,18 @@ node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/e
 
 仅保留结构化 TTL、IP、发送数、丢包率与 RTT（无回应时 RTT 留空）。NextTrace 以 path_end 判定目标回应；MTR 仅在目标 IP 自身有回复时确认。进程退出 0 不代表目标可达；中间跳不回应可能是 ICMP 限速。禁止用单跳丢包直接判断链路故障或宣称回程路径。两工具支持的协议、输出和实际测量环境仍需验证；超时或非零退出的部分输出暂不保留。参考 https://nxtrace.github.io/NTrace-core/docs/mtr-json.html 和 https://github.com/traviscross/mtr/blob/master/man/mtr.8.in 。
 
+## Globalping 全球探针（可选）
+
+`--globalping=ping|traceroute|mtr` 明确授权调用 Globalping 官方 HTTPS API，一次只创建一个测量，固定 IPv4 公共目标 1.1.1.1。默认 HK、SG、JP 各一个探针；`--globalping-from=HK,SG+AS13335,JP` 或 `--globalping-from=HK,SG+Cloudflare,JP` 指定国家/地区代码及可选 ASN 或网络名（示例选择器，实际探针可用性未确认）。最多 3 个探针，Ping/MTR 请求 3 个包，Traceroute 使用服务默认值。服务选择的实际探针位置/网络/ASN 单独呈现。未指定 --globalping 时不调用外部 API。
+
+无账户、令牌、自动重试或重定向；单次 POST 后每 2 秒轮询，最多 15 次 GET、单请求最多 8 秒、整体请求截止 60 秒、单响应 512 KiB。HTTP 429、无探针、超时、离线、失败和无效响应分别记录；已取得的最后一次结构化快照保留。仅保存测量 ID、选项、探针元数据及结构化统计，不保存 rawOutput、探针 DNS 或原始响应。Globalping 公开 API 的测量结果可能被第三方查询；只提交固定公共目标与明确指定的探针选择，不发送本机网络报告。服务可能观察 API 调用来源 IP。
+
+测量结果是远程探针到目标的证据；不能当作本机的回程。参考 https://globalping.io/docs/api.globalping.io 与 https://github.com/jsdelivr/globalping-go/blob/master/measurement_models.go 。当前采用契约模拟测试，真实 API 兼容性、地区和运营商探针可用性待独立实测。
+
 ## 验证
 
 ```sh
-node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts
+node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts
 node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagnostics/manifest.json
 ```
 
@@ -42,4 +50,4 @@ node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagn
 
 ## 后续
 
-系统代理、长期趋势；NextTrace/MTR 真实工具验收、更多授权目标与 TCP 模式；Globalping（远程探针与配额/超时）；ASN、运营商和回程证据分离；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
+系统代理、长期趋势；NextTrace/MTR 真实工具验收、更多授权目标与 TCP 模式；Globalping 真实 API 验收、更多受控目标与复用探针；ASN、运营商和回程证据分离；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
