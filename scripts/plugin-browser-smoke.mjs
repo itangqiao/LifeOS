@@ -19,6 +19,15 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
 
  await page.goto('http://127.0.0.1:3000/plugins');
+ await page.getByRole('button',{name:'运行记录',exact:true}).click();
+ const runs=page.getByRole('region',{name:'实验运行记录'});
+ await runs.getByText('ci.completed',{exact:true}).waitFor();
+ await runs.getByText('ci.uncertain',{exact:true}).waitFor();
+ await runs.getByRole('button',{name:'需核查',exact:true}).click();
+ await runs.getByText('ci.completed',{exact:true}).waitFor({state:'detached'});
+ await runs.getByRole('textbox',{name:'搜索运行记录'}).fill('missing');
+ await runs.getByText('暂无匹配运行记录').waitFor();
+ await page.getByRole('button',{name:'安装与管理',exact:true}).click();
  await page.getByText('页面服务就绪',{exact:true}).waitFor();
  await page.getByRole('button',{name:'检测服务',exact:true}).click();
  await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();

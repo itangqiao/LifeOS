@@ -66,6 +66,7 @@ jobs:
           run_id=$(node -p "require('/tmp/lifeos-run-receipts.json')[0].runId")
           node --experimental-strip-types scripts/plugin-runtime-experiment.ts recover "$run_id" --confirm-local-recovery
           test -z "$(docker ps -aq --filter label=lifeos.plugin=ci.offline)"
+          node --experimental-strip-types scripts/plugin-oci-orphan-smoke.ts "$digest"
   application:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -94,6 +95,8 @@ jobs:
           set -euo pipefail
           export LIFEOS_DATA_DIR="$(mktemp -d)"
           export LIFEOS_PLUGIN_HOME="$LIFEOS_DATA_DIR/plugin-store"
+          export LIFEOS_RUNTIME_HOME="$LIFEOS_DATA_DIR/runtime-runs"
+          node --experimental-strip-types scripts/runtime-query-fixture.ts
           node scripts/lifeos.mjs start > /tmp/lifeos-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
