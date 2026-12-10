@@ -1,4 +1,4 @@
-import { resolve,relative,isAbsolute,dirname } from 'node:path';
+import { resolve,relative,isAbsolute,dirname,basename } from 'node:path';
 import { mkdir,realpath } from 'node:fs/promises';
 import { collectFullIntelligence } from './src/full-collection.ts';
 import { appendProductAttempt,readProductHistory } from './src/product-history.ts';
@@ -19,9 +19,8 @@ async function main(){
  if(mode==='collect'){const report=await collectFullIntelligence();await appendProductAttempt(root,report);day=observationDay(report.checkedAt);}
  const history=await readProductHistory(root);
  await mkdir(dirname(target),{recursive:true,mode:0o700});
- if(!outside(await realpath(root),joinPath(await realpath(dirname(target)),target))||args[1]&&!outside(await realpath(args[1]),joinPath(await realpath(dirname(target)),target)))throw Error('report must be outside archive');
+ if(!outside(await realpath(root),resolve(await realpath(dirname(target)),basename(target)))||args[1]&&!outside(await realpath(args[1]),resolve(await realpath(dirname(target)),basename(target))))throw Error('report must be outside archive');
  const digest=buildDailyDigest(day!,history,membership),path=await writeMembershipReport(target,renderDailyDigest(digest));
  console.log(JSON.stringify({path,day:digest.day,productAttempts:digest.productAttempts,membershipAttempts:digest.membershipAttempts,candidateCount:digest.candidates.length,candidateIds:digest.candidates.map(c=>c.id),sources:digest.sources,truncated:digest.truncated},null,2));
 }
-function joinPath(parent:string,target:string){return resolve(parent,target.split('/').at(-1)!);}
 main().catch(e=>{console.error(e instanceof Error?e.message:String(e));process.exitCode=1;});

@@ -50,14 +50,17 @@ export function buildDailyDigest(day:string,products:readonly ProductAttempt[],m
   previous=rememberSources(report,previous);
  }
  const members=[...membership].sort((a,b)=>a.checkedAt.localeCompare(b.checkedAt));
+ const counts=new Map<string,number>();for(const m of members)counts.set(m.checkedAt,(counts.get(m.checkedAt)??0)+1);
+ const reliable:MembershipSnapshot[]=[];
  for(let i=0;i<members.length;i++){
   const m=members[i],d=observationDay(m.checkedAt);if(d>day)break;
   // Same-time attempts cannot be ordered into a reliable baseline; retain them as observations only.
-  if((i>0&&members[i-1].checkedAt===m.checkedAt)||(i+1<members.length&&members[i+1].checkedAt===m.checkedAt)){
+  if(counts.get(m.checkedAt)!>1){
    if(d===day){membershipAttempts++;truncated=true;for(const s of m.sources)status.set('会员 · '+s.id,{source:'会员 · '+s.id,state:'not-collected'});}
    continue;
   }
-  const view=membershipHistoryView(members.slice(0,i+1));
+  reliable.push(m);
+  const view=membershipHistoryView(reliable);
   if(d===day)membershipAttempts++;
   for(const s of view.sources){
    const source='会员 · '+s.current.id,state=s.change.state;

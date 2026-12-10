@@ -63,3 +63,10 @@ test('digest safely escapes upstream event text and rejects invalid days',()=>{
  const html=renderDailyDigest(d);assert.match(html,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>/);
  assert.throws(()=>buildDailyDigest('2026-02-30',[]),/invalid digest calendar day/);
 });
+
+test('ambiguous same-time membership snapshots cannot become later baselines',()=>{
+ const a=member(t1,'$20'),b=member(t2,'$25'),c=member(t2,'$30'),d=member(t3,'$20');
+ const digest=buildDailyDigest('2026-12-11',[],[a,b,c,d]);
+ assert.equal(digest.membershipAttempts,3);assert.equal(digest.truncated,true);assert.equal(digest.candidates.length,0);
+ assert.ok(digest.sources.every(s=>s.state==='unchanged'));
+});
