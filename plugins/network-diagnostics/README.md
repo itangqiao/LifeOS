@@ -1,4 +1,4 @@
-# 网络诊断中心（B-06）
+# 网络诊断中心（B-07）
 
 独立可安装静态报告插件，ID `network.diagnostics`，复用 SDK v1 与现有文件 Supervisor。规划占位 network / network.local / network.trace / network.probe 不变；当前实际插件为独立根节点，无公共 API 变更、无第三方依赖。后续父子插件映射需与集成窗口协调，避免双重登记。
 
@@ -27,7 +27,7 @@ node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/e
 
 ## ICMP 路由探测（可选）
 
-`--trace=nexttrace|mtr|both` 显式启动有限 ICMP 路由探测；`--trace-family=4|6` 默认 4，固定 Cloudflare DNS 目标 1.1.1.1 或 2606:4700:4700::1111。仅运行可信本机已安装工具，不自动安装或 sudo；每跳 3 次、最多 20 跳、单工具 35 秒进程超时、256 KiB 输出上限；两个工具依序执行。临时工作目录与 HOME/XDG_CONFIG_HOME 独立，执行后清理；固定 PATH 与环境，不读取代理凭据。NextTrace 使用 MTR JSON v1 最终报告（-r --json）并关闭 GeoIP/PTR；MTR 使用 JSON 报告及 --no-dns。旧版本、不支持 JSON 或权限不足均记录失败/未确认；目前尚无真实二进制成功验收。
+`--trace=nexttrace|mtr|both` 显式启动有限 ICMP 路由探测；`--trace-family=4|6` 默认 4，默认 Cloudflare DNS 目标 1.1.1.1 或 2606:4700:4700::1111；可显式 --trace-target=<IP> 选择匹配地址族的公共 IP，操作者须有授权。仅运行可信本机已安装工具，不自动安装或 sudo；每跳 3 次、最多 20 跳、单工具 35 秒进程超时、256 KiB 输出上限；两个工具依序执行。临时工作目录与 HOME/XDG_CONFIG_HOME 独立，执行后清理；固定 PATH 与环境，不读取代理凭据。NextTrace 使用 MTR JSON v1 最终报告（-r --json）并关闭 GeoIP/PTR；MTR 使用 JSON 报告及 --no-dns。旧版本、不支持 JSON 或权限不足均记录失败/未确认；目前尚无真实二进制成功验收。
 
 仅保留结构化 TTL、IP、发送数、丢包率与 RTT（无回应时 RTT 留空）。NextTrace 以 path_end 判定目标回应；MTR 仅在目标 IP 自身有回复时确认。进程退出 0 不代表目标可达；中间跳不回应可能是 ICMP 限速。禁止用单跳丢包直接判断链路故障或宣称回程路径。两工具支持的协议、输出和实际测量环境仍需验证；超时或非零退出的部分输出暂不保留。参考 https://nxtrace.github.io/NTrace-core/docs/mtr-json.html 和 https://github.com/traviscross/mtr/blob/master/man/mtr.8.in 。
 
@@ -39,10 +39,18 @@ node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/e
 
 测量结果是远程探针到目标的证据；不能当作本机的回程。参考 https://globalping.io/docs/api.globalping.io 与 https://github.com/jsdelivr/globalping-go/blob/master/measurement_models.go 。当前采用契约模拟测试，真实 API 兼容性、地区和运营商探针可用性待独立实测。
 
+## ASN 与骨干网（可选）
+
+`--asn-lookup` 必须同时启用本地 trace，明确同意向 RIPEstat network-info API 查询本次本地逐跳公共 IP 候选（其中可能包含自己的公网地址）。不查询网卡、DNS 或出口字段；保守排除 IPv4 私网/CGNAT/文档等、IPv6 非全局候选/文档/特殊地址。过滤仅是保守候选判断，并不证明全球可路由。每份报告最多 20 个去重 IP、3 并发、每请求 5 秒、128 KiB；429 后停止后续批次。不发送完整报告、无凭据、重定向或自动重试。未指定时不进行 RIPEstat 外部查询；Globalping 自带 ASN 可直接标注。
+
+本地 RIPEstat 前缀与起源 ASN 校验覆盖关系并保留多起源；Globalping 提供的 ASN 与本地 BGP 起源证据分开。使用基于 PeeringDB 的小型静态标签表（AS4134/4809/23764、4837/9929/10099、9808/58453/58807）；未知 ASN 保留数字，不猜测商业线路等级或网络地理位置。起源 ASN 并非完整转发 AS 路径；CN2 GIA/GT、9929 商业产品和回程需独立验证。参考 https://stat.ripe.net/docs/data-api/api-endpoints/network-info.html 与 https://www.peeringdb.com/asn/4809 等公开 ASN 条目。
+
+自定义目标仅本地 NextTrace/MTR，固定公共 IP 字面值、拒绝域名/私网/特殊地址、不接受任意命令；Globalping 仍固定公共目标，避免误公开私人目标。真实 RIPEstat/API 与工具实测待完成。
+
 ## 验证
 
 ```sh
-node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts
+node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts tests/plugin-network-asn.test.ts
 node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagnostics/manifest.json
 ```
 
@@ -50,4 +58,4 @@ node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagn
 
 ## 后续
 
-系统代理、长期趋势；NextTrace/MTR 真实工具验收、更多授权目标与 TCP 模式；Globalping 真实 API 验收、更多受控目标与复用探针；ASN、运营商和回程证据分离；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。
+系统代理、长期趋势；NextTrace/MTR 真实工具验收、更多授权目标与 TCP 模式；Globalping 真实 API 验收、更多受控目标与复用探针；扩展 ASN 标签、目标侧回程证据；私有历史、定时与通知。遵守 docs/PRODUCT.md 七项排除范围。

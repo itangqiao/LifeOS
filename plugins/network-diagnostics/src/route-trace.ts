@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { isIP } from 'node:net';
 import type { Result } from './diagnostics.ts';
 import { TRACE_TOOLS,type TraceTool } from './trace-tools.ts';
+import { validateTraceTarget } from './public-ip.ts';
 
 export const TRACE_TARGETS={4:'1.1.1.1',6:'2606:4700:4700::1111'} as const;
 export type TraceFamily=4|6;
@@ -43,16 +44,16 @@ function hop(row:Obj,next:boolean):Hop{
  const metric=(key:string)=>sent&&loss!==100&&address!==null?bounded(row[key],0,120000):null;
  return {ttl,ip:address,sent,loss,averageMs:metric(next?'avg_ms':'Avg'),bestMs:metric(next?'best_ms':'Best'),worstMs:metric(next?'wrst_ms':'Wrst'),stdevMs:metric(next?'stdev_ms':'StDev')};
 }
-export function traceArgs(tool:TraceTool,family:TraceFamily):string[]{
+export function traceArgs(tool:TraceTool,family:TraceFamily,address:string=TRACE_TARGETS[family]):string[]{
  if(!TRACE_TOOLS.includes(tool)||(family!==4&&family!==6))throw fail('INVALID_TRACE_OPTIONS');
- const target=TRACE_TARGETS[family],flag=family===4?'-4':'-6';
+ const target=validateTraceTarget(address,family),flag=family===4?'-4':'-6';
  return tool==='nexttrace'?[flag,'-r','--json','-q',String(COUNT),'--max-attempts',String(COUNT),'--max-hops',String(MAX_HOPS),'--parallel-requests','4','--timeout','1500','--no-rdns','--data-provider','disable-geoip','--no-color',target]:
  [flag,'--report','--json','--no-dns','--report-cycles',String(COUNT),'--max-ttl',String(MAX_HOPS),'--interval','1','--gracetime','2','--order','LSABWV',target];
 }
-export function parseRouteTrace(tool:TraceTool,family:TraceFamily,raw:string):RouteTrace{
- traceArgs(tool,family);
+export function parseRouteTrace(tool:TraceTool,family:TraceFamily,raw:string,address:string=TRACE_TARGETS[family]):RouteTrace{
+ traceArgs(tool,family,address);
  if(Buffer.byteLength(raw)>MAX_BYTES)throw fail('OUTPUT_LIMIT');
- const target=TRACE_TARGETS[family],root=object(JSON.parse(raw));
+ const target=address,root=object(JSON.parse(raw));
  let rows:unknown,destination:RouteTrace['destination']='unconfirmed';
  if(tool==='nexttrace'){
   if(root.schema_version!==1||root.protocol!=='icmp'||!sameIp(ip(root.resolved_ip),target))throw fail('INVALID_TRACE_SCHEMA');
@@ -74,26 +75,27 @@ export function parseRouteTrace(tool:TraceTool,family:TraceFamily,raw:string):Ro
  if(tool==='mtr'&&hops.some(h=>sameIp(h.ip,target)&&h.sent>0&&h.loss!==null&&h.loss<100))destination='replied';
  return {destination,hops};
 }
-export async function runTrace(tool:TraceTool,family:TraceFamily):Promise<Result<RouteTrace>>{
- const args=traceArgs(tool,family),start=performance.now();
+export async function runTrace(tool:TraceTool,family:TraceFamily,address:string=TRACE_TARGETS[family]):Promise<Result<RouteTrace>>{
+ const args=traceArgs(tool,family,address),start=performance.now();
  if(!['linux','darwin'].includes(platform()))return {status:'unavailable',reason:'PLATFORM_UNSUPPORTED',elapsedMs:0};
  let dir:string|undefined;
  try{
   dir=await mkdtemp(join(tmpdir(),'lifeos-network-trace-'));
   const {stdout}=await run(tool,args,{encoding:'utf8',cwd:dir,timeout:35000,killSignal:'SIGKILL',maxBuffer:MAX_BYTES,
    env:{PATH:'/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin',HOME:dir,XDG_CONFIG_HOME:dir,LC_ALL:'C',NODE_ENV:'production'}});
-  return {status:'ok',value:parseRouteTrace(tool,family,stdout),elapsedMs:Math.round(performance.now()-start)};
+  return {status:'ok',value:parseRouteTrace(tool,family,stdout,address),elapsedMs:Math.round(performance.now()-start)};
  }catch(error){
   const e=error as {code?:unknown;killed?:boolean;signal?:unknown}|null;
   const reason=e?.killed?'TRACE_TERMINATED':typeof e?.code==='number'?'TRACE_EXIT_'+e.code:typeof e?.code==='string'&&/^[A-Z][A-Z0-9_]{0,49}$/.test(e.code)?e.code:'TRACE_FAILED';
   return {status:e?.code==='ENOENT'?'unavailable':'failed',reason,elapsedMs:Math.round(performance.now()-start)};
  }finally{if(dir)await rm(dir,{recursive:true,force:true});}
 }
-export async function collectTraces(mode:TraceMode,family:TraceFamily,measure=runTrace):Promise<TraceEvidence[]>{
+export async function collectTraces(mode:TraceMode,family:TraceFamily,measure=runTrace,address:string=TRACE_TARGETS[family]):Promise<TraceEvidence[]>{
  if(mode!=='both'&&!TRACE_TOOLS.includes(mode))throw fail('INVALID_TRACE_OPTIONS');
  if(family!==4&&family!==6)throw fail('INVALID_TRACE_OPTIONS');
+ validateTraceTarget(address,family);
  const tools=mode==='both'?TRACE_TOOLS:[mode];
  const rows:TraceEvidence[]=[];
- for(const tool of tools)rows.push({tool,family,target:TRACE_TARGETS[family],result:await measure(tool,family)});
+ for(const tool of tools)rows.push({tool,family,target:address,result:await measure(tool,family,address)});
  return rows;
 }
