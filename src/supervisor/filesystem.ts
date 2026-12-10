@@ -54,8 +54,10 @@ export class FilesystemSupervisor{
   private location:string;
   private managedRoot:string|undefined;
   private runtimeRoot:string|undefined;
-  constructor(root:string,managedRoot?:string,runtimeRoot?:string,private readonly staticLockWaitMs=0){
+  private readonly staticLockWaitMs:number;
+  constructor(root:string,managedRoot?:string,runtimeRoot?:string,staticLockWaitMs=0){
     if(!Number.isInteger(staticLockWaitMs)||staticLockWaitMs<0||staticLockWaitMs>1000)throw Error('invalid static store lock wait');
+    this.staticLockWaitMs=staticLockWaitMs;
     this.location=resolve(root);
     // Custom stores used by tests/embedders remain isolated unless explicitly paired.
     const configured=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
