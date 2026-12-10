@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { startPrototype } from '../prototype/server.ts';
+const require=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'));
+const {chromium}=require('playwright');
+const server=await startPrototype();let browser;
+try{
+ browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:1280,height:900}});
+ const unexpected=[];
+ await page.route('**/*',route=>{if(new URL(route.request().url()).origin===server.origin)return route.continue();unexpected.push(route.request().url());return route.abort();});
+ await page.goto(server.origin);
+ await page.getByRole('heading',{name:'网络诊断工作台',exact:true}).waitFor();
+ await page.getByText('18 次',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'执行诊断'}).isDisabled(),true);
+ await page.getByLabel('HTTP 代理',{exact:true}).check();
+ await page.getByLabel('SOCKS5 代理',{exact:true}).check();
+ await page.getByLabel('每条路径采样次数').selectOption('5');
+ await page.getByLabel('定时监测',{exact:true}).check();
+ await page.getByLabel('间隔（分钟）').fill('15');
+ await page.getByRole('button',{name:'更新预检'}).click();
+ await page.getByText('60 次',{exact:true}).waitFor();await page.getByText('96 次',{exact:true}).waitFor();
+ await page.getByLabel('HTTP 端口').fill('65536');
+ await page.getByRole('button',{name:'更新预检'}).click();
+ await page.getByText('端口须为 1–65535 的整数',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('HTTP 端口').getAttribute('aria-invalid'),'true');
+ await page.getByLabel('HTTP 代理',{exact:true}).uncheck();
+ await page.getByRole('button',{name:'更新预检'}).click();
+ await page.getByText('45 次',{exact:true}).waitFor();
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.locator('body').evaluate(b=>b.scrollWidth<=b.clientWidth+1),true);
+ assert.equal(await page.locator('script').count(),0);assert.deepEqual(unexpected,[]);
+ const bad=await fetch(server.origin,{method:'POST',headers:{Origin:'https://example.invalid','Content-Type':'application/x-www-form-urlencoded'},body:'profile=bad'});
+ assert.equal(bad.status,403);
+ console.log('Offline network prototype interaction and origin isolation passed');
+}finally{try{await browser?.close();}finally{await server.close();}}

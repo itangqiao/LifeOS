@@ -1,6 +1,6 @@
 # 窗口 B — 动态网络诊断预研
 
-2026-12-11 · B-13 · feat/network-dynamic-job-plan
+2026-12-11 · B-14 · feat/network-dynamic-job-plan
 静态前置：PR #21 / bd68deb；恢复分支两组 Push CI 48601036629、48601036684 均成功。B-12A 正常快进原分支成功，PR #21 新的 Foundation / 专项 PR CI 48605690582 / 48605690340 均完成，确定性及专项成功（独立 AI live probe 失败）；#21 Ready，尚未合并。main 观察 2343845；静态增量仅窗口 B 文件。禁止重复合并恢复分支。
 
 ## 实现
@@ -13,6 +13,11 @@
 - B-13B：job-view.ts 由规范请求重新计算只读阶段投影，所有阶段 blocked、progress=null；job-editor.ts 提供纯配置草稿、字段错误、关闭项排除、规范请求往返与理论每日运行上界。新增 4 项测试；未挂载 UI、未注册定时器、未触发探测。当前 head CI 待核实。每日次数仅理论频率上限，不承诺实际运行或可用额度。
 - D #35 当前 head 3906ad2 为混合卸载协调器原型，仍无联网许可；保持动态执行 fail-closed。
 
+## B-14 两项任务
+- B-14A：仅开发预研的独立 loopback 页面（`node --experimental-strip-types plugins/network-diagnostics/prototype/cli.ts --preview-only`），随机本机端口、明确预检按钮、复用 job-editor 及 job-view、字段错误、阶段/预算展示、实际执行按钮禁用。服务只处理本地 GET/同源 POST，限制请求 4 KiB，CSP、no-store、拒绝未知或重复字段，无持久化、脚本、生产 Next 路由、远程请求或诊断执行。新增 2 项单测及独立 Chromium 预研交互用例，复用网络专属 workflow。
+- B-14B：job-receipt.ts 内部纯 fixture 收据投影，绑定请求 digest、声明 run/install/approval ID，校验顺序、时间、计划阶段和终止状态。取消中断保留未完成状态；拒绝伪造字段、跨任务与过早完成。始终 executionAuthority=false、source=untrusted-fixture，不作为真实收据、权限或生产进度。新增 4 项单测。当前 head CI 待核实。
+- B-13 head 1738b08 核实 core/typecheck/build/OCI 与 application smoke 均通过，专项 48606564692 尚在执行。#21 Ready / bd68deb，main 2343845，#48 base 保持静态分支。D #35 c4bc3a0 仍待集成，未授予联网运行契约。
+
 ## 待 Kernel / 集成窗口确认（建议，非已存在接口）
 1. 权威执行许可：绑定插件安装 ID、版本、规范请求 digest、实际运行位置、批准 ID、允许目标/代理/工具及最小资源范围。每次调度及执行前重新核验；由 Kernel 提供可信授权，禁止消费预览结果作为许可。
 2. 调度与真实进度：持久任务登记、最短间隔、单档案互斥、运行 ID、可核实阶段收据与取消。停用首先阻止新任务，等待实际活动任务收据终结后再确认；不能由静态 iframe 触发本机命令。
@@ -21,7 +26,7 @@
 
 ## 验收与 TodoList
 - [x] B-12 纯预检及输入校验，完整 Push CI 通过；无真实执行。
-- [ ] B-13 配置交互模型与投影新增 CI，后续绑定实际授权状态与 UI。
+- [ ] B-13 专项 CI 完整结果；B-14 原型/收据 CI 与浏览器验收。
 - [ ] 静态 #21 完整 PR CI 与集成窗口审查合并。
 - [ ] 预研 PR CI 和纯函数审查；静态合并后由集成窗口协调 base，禁止重复合并。
 - [ ] Kernel 权威联网许可、调度、停止和资源契约；届时新建真实执行适配与动态 UI PR。
