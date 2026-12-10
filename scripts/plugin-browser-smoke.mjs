@@ -2,14 +2,22 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { readFile,writeFile,access } from 'node:fs/promises';
 const require=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'));
 const {chromium}=require('playwright');
-const browser=await chromium.launch({headless:true});
+let received=0;
+const probe=createServer((req,res)=>{if(req.url==='/blocked-plugin-resource.png')received++;res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'});res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=','base64'));});
+probe.listen(3002,'127.0.0.1');await once(probe,'listening');
+let browser;
 try{
+ // Positive control: the actual destination is reachable and its counter works.
+ const control=await fetch('http://127.0.0.1:3002/blocked-plugin-resource.png');
+ assert.equal(control.status,200);await control.arrayBuffer();assert.equal(received,1);received=0;
+ browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:900}});
- let blockedRequests=0;
- page.on('request',r=>{if(r.url().endsWith('/blocked-plugin-resource.png'))blockedRequests++;});
+
  await page.goto('http://127.0.0.1:3000/plugins');
  await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
  async function install(){
@@ -37,7 +45,16 @@ try{
  const frame=page.frameLocator('iframe[title="插件独立页面"]');
  await frame.getByRole('heading',{name:'LifeOS 插件示例'}).waitFor();
  assert.equal(await frame.locator('body').getAttribute('data-executed'),null);
- assert.equal(blockedRequests,0);
+ const image=frame.locator('img[alt="blocked"]');
+ await image.waitFor({state:'attached'});
+ await image.evaluate(el=>new Promise((resolve,reject)=>{
+   if(el.complete){resolve();return;}
+   const timer=setTimeout(()=>reject(Error('image completion timeout')),5000);
+   const done=()=>{clearTimeout(timer);resolve();};
+   el.addEventListener('load',done,{once:true});el.addEventListener('error',done,{once:true});
+ }));
+ assert.equal(await image.evaluate(el=>el.naturalWidth),0);
+ assert.equal(received,0,'CSP-blocked resource must never reach the destination server');
  assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,200);
  await row.getByRole('button',{name:'停用',exact:true}).click();
  await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
@@ -62,4 +79,4 @@ try{
  await assert.rejects(access(note),e=>e.code==='ENOENT');
  assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
  console.log('Chromium plugin interaction, isolated static page, retention, reinstall and purge smoke passed');
-}finally{await browser.close();}
+}finally{try{if(browser)await browser.close();}finally{probe.closeAllConnections();await new Promise(resolve=>probe.close(resolve));}}

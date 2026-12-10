@@ -95,7 +95,7 @@ jobs:
           node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==1)process.exit(1)"
           node --experimental-strip-types scripts/plugin-create.ts ci.web "Web smoke"
           printf '\n<script>document.body.setAttribute("data-executed","yes")</script>\n' >> plugins/ci.web/dist/index.html
-          printf '\n<img src="http://127.0.0.1:3000/blocked-plugin-resource.png" alt="blocked">\n' >> plugins/ci.web/dist/index.html
+          printf '\n<img src="http://127.0.0.1:3002/blocked-plugin-resource.png" alt="blocked">\n' >> plugins/ci.web/dist/index.html
           node -e "const fs=require('node:fs'),p='plugins/ci.web/manifest.json',m=JSON.parse(fs.readFileSync(p));m.resources=[{kind:'file',key:'notes',retention:'business'}];fs.writeFileSync(p,JSON.stringify(m))"
           node --experimental-strip-types scripts/plugin-package.ts pack plugins/ci.web /tmp/ci-web.lifeos-plugin
           node scripts/plugin-web-smoke.mjs /tmp/ci-web.lifeos-plugin
