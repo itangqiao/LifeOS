@@ -4,6 +4,7 @@ import { resolve,join } from 'node:path';
 import { parseManifest,type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { planOfflineRuntime,type RuntimeApproval } from './runtime-policy.ts';
 import { localApprovals,type ApprovalRecord,type RuntimeApprovals } from './runtime-approvals.ts';
+import { FilesystemSupervisor } from './filesystem.ts';
 import { RunReceipts } from './run-receipts.ts';
 import { preflightManagedImage,runManagedOffline,type OfflineResult } from './oci-adapter.ts';
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
@@ -18,6 +19,7 @@ type Dependencies={
  preflight:(image:string)=>Promise<string>;
  run:(manifest:PluginManifest,approval:RuntimeApproval,approvalId:string)=>Promise<OfflineResult>;
  assertNoUnresolved:(id:string)=>Promise<void>;
+ assertNoStaticCollision?:(id:string)=>Promise<void>;
 };
 function admitted(manifest:unknown,approval:unknown){
  const m=parseManifest(manifest),p=planOfflineRuntime(m,approval);key(m.id);
@@ -59,6 +61,7 @@ export class ManagedTools{
   const input=admitted(manifest,approval);
   return this.locked(async root=>{
    if(await this.read(root,input.manifest.id))throw Error('managed tool already installed');
+   await this.deps.assertNoStaticCollision?.(input.manifest.id);
    return this.deps.approvals.withApproved(input.manifest,input.approval,async a=>{
     await this.deps.assertNoUnresolved(input.manifest.id);
     await this.deps.preflight(input.approval.image);
@@ -67,8 +70,7 @@ export class ManagedTools{
    });
   });
  }
- async list(){
-  return this.locked(async root=>{
+ private async readAll(root:string){
    const out:ManagedTool[]=[];
    for(const name of (await readdir(root)).sort()){
     if(name==='.lock'||/^\.tmp-[a-f0-9-]{36}$/.test(name))continue;
@@ -78,7 +80,14 @@ export class ManagedTools{
     const r=validate(JSON.parse(await readFile(p,'utf8')));
     if(key(r.manifest.id)+'.json'!==name)throw Error('managed owner mismatch');out.push(r);
    }return out;
-  });
+ }
+ async list(){return this.locked(root=>this.readAll(root));}
+ async snapshot(){
+  let s;try{s=await lstat(this.location);}catch(e){if(missing(e))return {records:[] as ManagedTool[],locked:false};throw e;}
+  if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe managed tool root');
+  const root=await realpath(this.location),records=await this.readAll(root);
+  let locked=false;try{const l=await lstat(join(root,'.lock'));if(!l.isDirectory()||l.isSymbolicLink())throw Error('unsafe managed lock');locked=true;}catch(e){if(!missing(e))throw e;}
+  return {records,locked};
  }
  async setEnabled(id:string,enabled:boolean,token:string){
   return this.locked(async root=>{
@@ -114,6 +123,7 @@ export class ManagedTools{
 }
 export const localManagedTools=()=>new ManagedTools(process.env.LIFEOS_MANAGED_HOME??resolve('.lifeos/managed-tools'),{
  approvals:localApprovals(),preflight:preflightManagedImage,run:runManagedOffline,
+ assertNoStaticCollision:async id=>{const plugins=await new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store')).list();if(plugins.some(p=>p.id===id))throw Error('existing static plugin ID conflicts with managed installation');},
  assertNoUnresolved:async id=>{
   const store=new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));
   await store.locked(async root=>{
