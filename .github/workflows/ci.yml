@@ -80,7 +80,8 @@ jobs:
           active_digest="docker.io/library/memcached@${active_digest##*@}"
           node --experimental-strip-types scripts/plugin-oci-active-smoke.ts "$active_digest"
           export LIFEOS_MANAGED_HOME="$(mktemp -d)"
-          trap 'rm -rf "$LIFEOS_RUNTIME_HOME" "$LIFEOS_APPROVAL_HOME" "$LIFEOS_MANAGED_HOME"' EXIT
+          export LIFEOS_PLUGIN_HOME="$(mktemp -d)"
+          trap 'rm -rf "$LIFEOS_RUNTIME_HOME" "$LIFEOS_APPROVAL_HOME" "$LIFEOS_MANAGED_HOME" "$LIFEOS_PLUGIN_HOME"' EXIT
           node --experimental-strip-types scripts/plugin-managed-smoke.ts "$digest"
           test -z "$(docker ps -aq --filter label=lifeos.plugin=managed.ci-worker)"
   application:
@@ -113,6 +114,7 @@ jobs:
           export LIFEOS_PLUGIN_HOME="$LIFEOS_DATA_DIR/plugin-store"
           export LIFEOS_RUNTIME_HOME="$LIFEOS_DATA_DIR/runtime-runs"
           export LIFEOS_APPROVAL_HOME="$LIFEOS_DATA_DIR/runtime-approvals"
+          export LIFEOS_MANAGED_HOME="$LIFEOS_DATA_DIR/managed-tools"
           node --experimental-strip-types scripts/runtime-query-fixture.ts
           node scripts/lifeos.mjs start > /tmp/lifeos-server.log 2>&1 &
           pid=$!

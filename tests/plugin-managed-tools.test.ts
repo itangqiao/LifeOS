@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ManagedTools } from '../src/supervisor/managed-tools.ts';
 import { RuntimeApprovals } from '../src/supervisor/runtime-approvals.ts';
+import { readManagedSnapshot } from '../src/supervisor/managed-query.ts';
 import { assertDaemonBaseline } from '../src/supervisor/daemon-policy.ts';
 const manifest={apiVersion:1,id:'managed.worker',name:'Managed worker',version:'0.1.0',kind:'tool',dependencies:[],entrypoints:{service:'dist/worker'},capabilities:[],resources:[]};
 const approval={pluginId:manifest.id,version:manifest.version,image:'ghcr.io/example/worker@sha256:'+'a'.repeat(64),profile:'offline-tool-v1'};
@@ -68,4 +69,21 @@ test('unsupported kind, namespace or dependency is refused before admission',()=
  for(const m of [{...manifest,id:'demo.worker'},{...manifest,kind:'service'},{...manifest,parent:'managed.parent'},{...manifest,dependencies:[{id:'managed.other',version:'0.1.0'}]}]){
   await assert.rejects(tools.install(m,{...approval,pluginId:m.id}));
  }
+}));
+
+test('read-only managed summary shows activation and approval separately without sensitive fields',()=>fixture(async({tools,approvals})=>{
+ assert.deepEqual((await tools.snapshot()).records,[]);
+ await approvals.approve(manifest,approval);let r=await tools.install(manifest,approval);
+ r=await tools.setEnabled(manifest.id,true,r.stateVersion);
+ const q=await readManagedSnapshot(tools,approvals);
+ assert.equal(q.total,1);assert.equal(q.records[0].enabled,true);assert.equal(q.records[0].approval,'matched');
+ assert.deepEqual(Object.keys(q.records[0]).sort(),['approval','enabled','id','name','updatedAt','version']);
+ await approvals.revoke(manifest.id);assert.equal((await readManagedSnapshot(tools,approvals)).records[0].approval,'revoked');
+ await approvals.approve(manifest,approval);assert.equal((await readManagedSnapshot(tools,approvals)).records[0].approval,'changed');
+}));
+test('static ID collision rejects installation before image preflight',()=>fixture(async({approvals,home})=>{
+ await approvals.approve(manifest,approval);
+ const tools=new ManagedTools(home,{approvals,preflight:async()=>assert.fail('must not preflight'),run:async()=>assert.fail('must not run'),assertNoUnresolved:async()=>{},assertNoStaticCollision:async()=>{throw Error('existing static plugin ID conflicts');}});
+ await assert.rejects(tools.install(manifest,approval),/static plugin ID conflicts/);
+ assert.deepEqual(await tools.list(),[]);
 }));
