@@ -13,7 +13,8 @@ test('health requires service marker and same store identity',async()=>{
  const health=await checkStaticHealth(expected,fetcher);assert.equal(health.state,'ready');assert.ok(Date.parse(health.checkedAt));
 });
 test('foreign service or different store is reported as mismatch',async()=>{
- for(const headers of [{},{'x-lifeos-service':HEALTH_MARKER,'x-lifeos-store':'wrong'}]){
+ const cases:HeadersInit[]=[{}, {'x-lifeos-service':HEALTH_MARKER,'x-lifeos-store':'wrong'}];
+ for(const headers of cases){
   const h=await checkStaticHealth(expected,async()=>new Response('ready',{headers}));assert.equal(h.state,'mismatch');
  }
 });
