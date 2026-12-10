@@ -24,7 +24,7 @@ function single(text:string){
 export function inspectApprovedImage(text:string,expected:string){
  const i=single(text);
  if(typeof i.Id!=='string'||!idPattern.test(i.Id)||i.Os!=='linux'||!['amd64','arm64'].includes(i.Architecture)||
-    !Array.isArray(i.RepoDigests)||!i.RepoDigests.includes(expected)||!i.Config||typeof i.Config!=='object')
+    !Array.isArray(i.RepoDigests)||!i.RepoDigests.some((d:unknown)=>typeof d==='string'&&(d===expected||(!d.split('@')[0].includes('/')&&'docker.io/library/'+d===expected)))||!i.Config||typeof i.Config!=='object')
    throw Error('image digest or platform mismatch');
  if(i.Config.Volumes!==null&&i.Config.Volumes!==undefined&&Object.keys(i.Config.Volumes).length)throw Error('image declares persistent volumes');
  if(!Array.isArray(i.Config.Entrypoint)&&!Array.isArray(i.Config.Cmd))throw Error('image has no declared command');
@@ -79,9 +79,12 @@ export async function executeOffline(manifest:unknown,approval:unknown,command:D
      !Array.isArray(h?.SecurityOpt)||!h.SecurityOpt.some((s:string)=>s==='no-new-privileges'||s==='no-new-privileges:true')||
      h?.Binds?.length||Object.keys(h?.PortBindings??{}).length||h?.PublishAllPorts||h?.Devices?.length||h?.DeviceRequests?.length||
      h?.PidMode==='host'||h?.UTSMode==='host'||h?.LogConfig?.Type!=='none'||
+     Object.keys(h?.Tmpfs??{}).length!==1||h.Tmpfs['/tmp']!=='rw,noexec,nosuid,nodev,size=16m'||
      !Array.isArray(info.Mounts)||info.Mounts.some((m:{Type?:string;Destination?:string})=>m.Type!=='tmpfs'||m.Destination!=='/tmp'))
      throw Error('created container does not match offline isolation policy');
    result=await command(['start','-a',created],timeoutMs,LOG_LIMIT);
+   const exited=single(checked(await command(['container','inspect',created],CONTROL_TIMEOUT,CONTROL_LIMIT),'inspect exit state'));
+   if(exited.Id!==created||exited.State?.Status!=='exited'||!Number.isInteger(exited.State?.ExitCode)||exited.State.ExitCode!==result.code)throw Error('container exit status unconfirmed');
  }catch(e){failure=e;}
  try{await removeOwned(command,name,runId);}catch(e){
    throw Error('cleanup unconfirmed for run '+runId+'; inspect local Docker before retrying: '+(e instanceof Error?e.message:'unknown error'));
