@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {parseManifest} from '../packages/plugin-sdk/src/index.ts';
+import {DatabaseArchiveBroker,initializeDatabaseArchive} from '../src/supervisor/database-archive.ts';
+import type {ResourceAuthority,ResourceGrant,ResourcePrincipal} from '../src/supervisor/kernel-resource-access.ts';
+import type {CatalogActivationRecord} from '../src/supervisor/catalog-activation.ts';
 import {generateKeyPairSync,randomUUID,sign} from 'node:crypto';
 import {migrationApprovalPayload,migrationApprovalBytes,migrateWithApproval,type MigrationApproval,type MigrationAuthority} from '../src/supervisor/database-migration-approval.ts';
 import {createRequire} from 'node:module';
@@ -71,3 +76,52 @@ signedApproval={...signedApproval,state:'revoked'};
 await assert.rejects(migrateWithApproval(config,authority,'ci.migrate','records',[v1,v2],'resume'),/active migration approval/);
 assert.deepEqual((await sql('SELECT value,active FROM '+p.schema+'.records')).rows,[{value:'retained',active:null}]);
 console.log('Signed migration plan verified against actual retained PostgreSQL resource; tampered and revoked approvals refused');
+
+const archiveManifest={...manifest('1.0.0'),id:'ci.archive'};
+let instance=randomUUID(),archiveRevision=instance+':'+randomUUID(),enabled=false;
+const archiveCatalog=():CatalogActivationRecord[]=>[{manifest:archiveManifest,source:'managed',revision:archiveRevision,desiredEnabled:enabled,admission:'ready'}];
+const archivePlan=planDatabaseNamespace(archiveCatalog(),archiveManifest.id,'records');
+await sql(archivePlan.provisionSql);
+const initial=Buffer.from('{"fixture":"retained"}');
+await initializeDatabaseArchive(config,archiveCatalog(),archiveManifest.id,'records',initial);
+await assert.rejects(initializeDatabaseArchive(config,archiveCatalog(),archiveManifest.id,'records',initial));
+enabled=true;
+const principal=():ResourcePrincipal=>({subjectId:'fixture-user',pluginId:archiveManifest.id,installationId:instance});
+const currentGrant=():ResourceGrant=>({grantId:randomUUID(),subjectId:'fixture-user',pluginId:archiveManifest.id,installationId:instance,revision:archiveRevision,manifestHash:createHash('sha256').update(JSON.stringify(parseManifest(archiveManifest))).digest('hex'),identity:archivePlan.identity,operations:['read','compare-and-swap'],state:'approved',expiresAt:Date.now()+60000});
+let grant=currentGrant();
+// Deliberately isolated fixture: grant/instance are host-controlled test
+// evidence. Production must implement authoritative exclusion independently.
+const archiveAuthority:ResourceAuthority={withCurrent:async(_principal,_key,run)=>run({catalog:archiveCatalog(),installationId:instance,grant,runtimeReady:true,draining:false})};
+const broker=new DatabaseArchiveBroker(config,archiveAuthority),first=await broker.read(principal(),'records');
+assert.deepEqual(first.archive,initial);
+await assert.rejects(broker.read(principal(),'other'),/owned/);
+const candidate=Buffer.from('{"fixture":"changed"}');
+const writes=await Promise.allSettled([broker.compareAndSwap(principal(),'records',first.version,candidate),broker.compareAndSwap(principal(),'records',first.version,candidate)]);
+assert.equal(writes.filter(w=>w.status==='fulfilled'&&w.value.status==='updated').length,1);
+for(const w of writes)if(w.status==='rejected')assert.match(String(w.reason),/busy/);else assert.ok(['updated','conflict'].includes(w.value.status));
+assert.deepEqual(await broker.compareAndSwap(principal(),'records',first.version,initial),{status:'conflict'});
+const current=await broker.read(principal(),'records');assert.deepEqual(current.archive,candidate);
+grant={...grant,state:'revoked'};await assert.rejects(broker.compareAndSwap(principal(),'records',current.version,initial),/grant/);
+grant=currentGrant();enabled=false;await assert.rejects(broker.read(principal(),'records'),/lifecycle/);enabled=true;
+const previousPrincipal=principal();instance=randomUUID();archiveRevision=instance+':'+randomUUID();grant=currentGrant();
+await assert.rejects(broker.read(previousPrincipal,'records'),/lifecycle/);
+assert.deepEqual(await broker.compareAndSwap(principal(),'records',current.version,initial),{status:'conflict'});
+const reinstalled=await broker.read(principal(),'records');assert.deepEqual(reinstalled.archive,candidate);
+await assert.rejects(sql('SET SESSION AUTHORIZATION '+archivePlan.role+'; SELECT * FROM '+archivePlan.schema+'.lifeos_archive_v1'),/permission denied/);
+// Inject transport failure after actual COMMIT, and a close failure after
+// actual cleanup. Both cases must preserve their distinct outcome.
+const cleanupEvents:unknown[]=[];
+const faultConfig=(loseCommit:boolean):TrustedDatabase=>({...config,onCleanupFailure:e=>cleanupEvents.push(e),connect:async()=>{
+ const client=await connect();
+ return {query:async(text,values)=>{const result=await client.query(text,values);if(loseCommit&&text==='COMMIT')throw Error('fixture lost acknowledgement');return result;},
+  close:async()=>{await client.close();throw Error('fixture close failure');}};
+}});
+const closeBroker=new DatabaseArchiveBroker(faultConfig(false),archiveAuthority);
+const done=await closeBroker.compareAndSwap(principal(),'records',reinstalled.version,initial);
+assert.equal(done.status,'updated');assert.deepEqual(cleanupEvents.splice(0),[{stage:'close',outcome:'committed'}]);
+const beforeLoss=await broker.read(principal(),'records');
+const lossBroker=new DatabaseArchiveBroker(faultConfig(true),archiveAuthority);
+assert.deepEqual(await lossBroker.compareAndSwap(principal(),'records',beforeLoss.version,candidate),{status:'outcome-unknown'});
+assert.deepEqual(cleanupEvents.splice(0),[{stage:'close',outcome:'unknown'}]);
+assert.deepEqual((await broker.read(principal(),'records')).archive,candidate);
+console.log('Actual PostgreSQL archive CAS, retained reinstall, denied access, acknowledged commit and unknown outcome verified');

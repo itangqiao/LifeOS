@@ -5,7 +5,19 @@ export type DatabaseSession={
  query(sql:string,values?:unknown[]):Promise<{rows:Record<string,unknown>[]}>;
  close():Promise<void>;
 };
-export type TrustedDatabase={database:string;admin:string;databaseOid:string;systemIdentifier:string;connect:()=>Promise<DatabaseSession>};
+export type DatabaseCleanupEvent={stage:'rollback'|'close';outcome:'committed'|'not-committed'|'unknown'};
+export type TrustedDatabase={database:string;admin:string;databaseOid:string;systemIdentifier:string;connect:()=>Promise<DatabaseSession>;onCleanupFailure?:(event:DatabaseCleanupEvent)=>void};
+export class DatabaseCommitUncertainError extends Error{
+ constructor(cause:unknown){super('database commit outcome uncertain; re-audit before retry',{cause});this.name='DatabaseCommitUncertainError';}
+}
+function reportCleanup(config:TrustedDatabase,event:DatabaseCleanupEvent){
+ // A diagnostic must never replace the primary result, and must not log
+ // raw driver errors (which can contain queries, credentials or data).
+ try{
+  if(config.onCleanupFailure)config.onCleanupFailure(event);
+  else console.warn('database cleanup failure',event.stage,event.outcome);
+ }catch{/* diagnostic sink cannot affect transaction outcome */}
+}
 const safeName=/^[a-z][a-z0-9_]{0,62}$/;
 const decimal=/^[1-9][0-9]{0,19}$/;
 export function databaseResourceLock(identity:string){
@@ -18,7 +30,7 @@ export function databaseResourceLock(identity:string){
 export async function withTrustedDatabase<T>(config:TrustedDatabase,identity:string,fn:(session:DatabaseSession)=>Promise<T>):Promise<T>{
  if(!safeName.test(config.database)||!safeName.test(config.admin)||!decimal.test(config.databaseOid)||!decimal.test(config.systemIdentifier))throw Error('invalid trusted database configuration');
  const session=await config.connect();
- let begun=false,committing=false;
+ let begun=false,committing=false,committed=false;
  try{
   await session.query('BEGIN');begun=true;
   await session.query("SET LOCAL search_path = pg_catalog; SET LOCAL lock_timeout = '2s'; SET LOCAL statement_timeout = '15s'; SET LOCAL idle_in_transaction_session_timeout = '20s'");
@@ -28,11 +40,15 @@ export async function withTrustedDatabase<T>(config:TrustedDatabase,identity:str
   const lock=await session.query('SELECT pg_try_advisory_xact_lock($1::bigint) AS locked',[databaseResourceLock(identity)]);
   if(lock.rows.length!==1||lock.rows[0].locked!==true)throw Error('database resource transaction busy');
   const value=await fn(session);
-  committing=true;await session.query('COMMIT');begun=false;
+  committing=true;await session.query('COMMIT');committed=true;begun=false;
   return value;
  }catch(e){
-  if(begun)try{await session.query('ROLLBACK');}catch{/* connection will be discarded */}
-  if(committing)throw Error('database commit outcome uncertain; re-audit before retry',{cause:e});
+  if(begun)try{await session.query('ROLLBACK');}catch{reportCleanup(config,{stage:'rollback',outcome:committing?'unknown':'not-committed'});}
+  if(committing)throw new DatabaseCommitUncertainError(e);
   throw e;
- }finally{await session.close();}
+ }finally{
+  try{await session.close();}catch{
+   reportCleanup(config,{stage:'close',outcome:committed?'committed':committing?'unknown':'not-committed'});
+  }
+ }
 }

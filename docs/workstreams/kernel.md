@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-07f / D-08b：P0 事务结果保护与真实 PostgreSQL CAS
+- 基线 #56 6ce3fa0，Foundation 48610560606 四 job、PostgreSQL 48610560608、Family 48610560593 全成功；main a9e9d84。集成 I-19/评论 7595682417 提出 close 异常覆盖结果，按 P0 优先修复，持久 grant 顺延。后续每轮 TodoList 按 P0 安全/交付阻塞、P1 主要功能、P2 可延期增强，明确是否值得继续。
+- database-transaction.ts：区分已确认提交、原始失败与 DatabaseCommitUncertainError；rollback/close/诊断 sink 异常不覆盖原结果，清理事件只含 stage/outcome，不记录原始驱动错误；连接关闭失败需运维检查，不自动重试。新增确定性三结果回归；真实 PG fixture 注入已提交后的 close failure、丢失 COMMIT 确认并重新读取证据。
+- database-archive.ts 内部固定 lifeos_archive_v1 单档案 bytea（1..128KiB），仅管理员访问；CREATE-only 显式初始化、严格 owner/marker/ACL/基本列类型/无触发器与 RLS；使用已规划的专属 namespace、受信连接、资源锁、Broker read/CAS grant，原子版本匹配与更新，提交未知返回 outcome-unknown。版本绑定安装 instance + 新 UUID；重装保留字节，旧实例/令牌不能写。模块 canonical 内容校验留给可信业务适配器；与 C #60 的 family_archive_v1 提案暂时并存，后续协调固定宿主端口，禁止直接认领或迁移旧表。
+- 真实 PG 专项扩展跨连接竞争（一次更新，其他 conflict/busy）、授权/停用拒绝、旧 instance/版本、保留字节、插件角色直接访问拒绝、重复初始化拒绝、真实提交后的模拟传输/清理异常。authority 是隔离 fixture 的受信注入；未证明持久 grant 或真实撤销/停用与提交的跨进程竞态，不接生产数据、HTTP、Drizzle 或动态 profile。最新 CI 待核实。
+- P0：#56 最新 CI/集成审查，权威持久授权及生命周期排他、真实撤销/CAS 竞态。P1：真实驱动与家谱适配、动态入口、升级回滚、任务调度。P2：管理界面增强、分页/历史优化。独立文档与分支，集成窗口统一合并；无 SDK、共享依赖或其他窗口文件修改。
+
 ## D-07e / D-08a：本机数据库配置与迁移授权、Kernel Broker 资源准入契约
 - 基线 #56 4cac175，Foundation 48609632097 四 job 和 PostgreSQL 48609631759 全成功，main 196c22a。#35 已合并。保持 D 独立 Draft，集成窗口负责合并；未访问真实用户 DB。
 - database-config.ts：第一阶段仅可信操作者私有配置文件、Unix socket/peer authentication 配置；严格字段、DB OID/cluster identity、绝对规范目录，拒绝额外驱动参数/密码/URL、非私有/非本人/链接文件；绑定只读 endpoint 给受信 connector。此为配置与注入契约，无生产 driver/pool 或真实部署。
