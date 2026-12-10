@@ -1,5 +1,12 @@
 # 窗口 D · 插件引擎交接
 
+## D-10a：P0 首个实际业务任务闭环（AI 情报刷新）
+- 基线 #76 aa73a67，Foundation 48624066950 四 job、Family 48624066954 成功，三业务 48624066913 查询时运行；提交期间 #76 已合并；main 0f17f2c，四文件基线一致，新分支 feat/kernel-intelligence-task。选择复用 A 已有 ai.intelligence 原地刷新、完整采集与历史展示，不修改 A 模块或新增采集来源（既有历史兼容来源保留）。独立 D 分支。
+- kernel-intelligence-task.ts 与 scripts/kernel-task.ts：可信本机固定任务 ai.intelligence.refresh，preview 返回现有启用状态 token 与页面 SHA，run 需二者及显式确认。复用 refreshIntelligenceResilient、collectFullIntelligence、已保存 membership/history 和 FilesystemSupervisor CAS；禁用/重装/页面变化导致旧计划不能发布。网络 I/O 不持有全局锁，单任务互斥，独立私有 .kernel-tasks 收据记录 running/succeeded/unconfirmed、时间/变化数/历史来源数/页面 SHA；无原始报告、URL、错误或个人数据入任务记录。终结写入失败可能留下 running，保守阻断；不自动删遗留锁、重跑或断言回滚。最多 500 收据；人工恢复/历史管理后续实施。
+- CLI: node --experimental-strip-types scripts/kernel-task.ts preview ai.intelligence.refresh | run ai.intelligence.refresh <token> <sha256> --confirm-local-task | list。当前 CLI 前台执行，未新增 Web 执行、第三方插件任意命令、调度 worker、通知或生产 DB。宿主固定 handler，独立于 OCI offline service，不声称容器已开放业务能力。
+- 三项确定性测试，真实临时安装目录及业务刷新函数（可控采集 fixture），验证新页面、持久收据、无原始数据、并发拒绝、停用 CAS 阻断及遗留锁。实际联网采集由既有 Foundation live probe 独立验证；本轮真实联网任务端到端及新 CI 尚未验证。
+- P0：最新 CI/复审、真实联网任务端到端、任务状态/中断恢复与受控入口、生产认证/DB 按实际需要推进。P1：任务中心/定时调度、家谱 Broker、动态页面及升级回滚。P2：多种通信适配器、视觉/自动重启优化暂缓。用户本机验收优先，P0 继续按钮。无 SDK、共享依赖、业务模块修改；集成窗口负责全局文档与合并。
+
 ## D-09d：P0 真实常驻服务受控通信与作用域准入
 - 基线 #76 28d9f91；Foundation 48623088956 四 job、三业务 48623088880 成功，Family 48623088868 查询时执行。main 472571c，集成 I-23 要求实际任务闭环。独立 D 分支。
 - 首个固定宿主通信适配器 resident-service-probe.ts：仅精确 digest 的 docker.io/library/memcached 镜像，使用容器内 BusyBox nc 的 loopback 11211，固定只读 version/quit 协议，非 root、双重时限、输入输出上限及严格响应。无开放端口、挂载、通用 exec/URL/SQL 或用户输入拼接；此是技术验收服务适配器，不代表业务插件能力。
