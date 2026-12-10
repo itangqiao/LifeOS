@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { decodeDraft,renderPrototype } from './page.ts';
+import { renderHistory,renderHistoryDetail } from './history.ts';
 /** Explicit loopback-only, stateless development preview. No diagnostic execution or external requests. */
 export async function startPrototype(){
  let origin='';
@@ -9,8 +10,23 @@ export async function startPrototype(){
   res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
   const respond=(status:number,body:string)=>{res.statusCode=status;res.end(body);};
-  if(req.headers.host!==new URL(origin).host||req.url!=='/')return respond(404,'Not found');
-  if(req.method==='GET')return respond(200,renderPrototype());
+  if(req.headers.host!==new URL(origin).host||!req.url||!req.url.startsWith('/')||req.url.startsWith('//'))return respond(404,'Not found');
+  const url=new URL(req.url,origin);
+  if(url.origin!==origin)return respond(404,'Not found');
+  if(req.method==='GET'){
+   if(url.pathname==='/'&&!url.search)return respond(200,renderPrototype());
+   if(url.pathname==='/history'){
+    const state=url.searchParams.get('state')??'all';
+    if([...url.searchParams.keys()].some(k=>k!=='state')||url.searchParams.getAll('state').length>1||!['all','running','completed','failed','cancelled'].includes(state))return respond(400,'Invalid filter');
+    return respond(200,renderHistory(state));
+   }
+   if(url.pathname==='/history/detail'){
+    if([...url.searchParams.keys()].some(k=>k!=='id')||url.searchParams.getAll('id').length!==1)return respond(400,'Invalid detail');
+    const detail=renderHistoryDetail(url.searchParams.get('id')!);return detail===null?respond(404,'Not found'):respond(200,detail);
+   }
+   return respond(404,'Not found');
+  }
+  if(url.pathname!=='/'||url.search)return respond(405,'Method not allowed');
   if(req.method!=='POST')return respond(405,'Method not allowed');
   if(req.headers.origin!==origin||req.headers['content-type']!=='application/x-www-form-urlencoded')return respond(403,'Rejected request');
   if(Number(req.headers['content-length']??0)>4096)return respond(413,'Request too large');
