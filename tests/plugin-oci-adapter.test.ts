@@ -70,3 +70,15 @@ test('bounded command rejects excess output and timeout without invoking a shell
  const result=await cmd(['anything'],2000,4096);assert.notEqual(result.code,0);
  await assert.rejects(cmd(['anything'],2000,1),/output limit/);
 });
+
+test('journal must be persisted before create and retain uncertain lost replies',async()=>{
+ for(const lostCreate of [false,true]){
+  const f=fake({lostCreate}),states:string[]=[];
+  const journal={begin:async()=>{assert.equal(f.calls.some(x=>x[0]==='create'),false);states.push('pending');},finish:async(_id:string,state:string)=>{states.push(state);}};
+  const run=executeOffline(manifest,approval,f.command,15000,journal);
+  if(lostCreate)await assert.rejects(run,/lost create/);else await run;
+  assert.deepEqual(states,['pending',lostCreate?'uncertain':'cleaned']);
+ }
+ const f=fake();await assert.rejects(executeOffline(manifest,approval,f.command,15000,{begin:async()=>{throw Error('receipt write failed');},finish:async()=>{}}),/receipt write failed/);
+ assert.equal(f.calls.some(x=>x[0]==='create'),false);
+});
