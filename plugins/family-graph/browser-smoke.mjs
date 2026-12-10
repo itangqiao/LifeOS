@@ -42,7 +42,10 @@ try {
     await page.getByText('当前视角 → 成员：',{exact:false}).first().waitFor();
     await page.getByText('成员 → 当前视角：',{exact:false}).first().waitFor();
     await page.locator('label[for="tab-dialect"]').click();
-    await page.getByRole('heading',{name:'泸州 / 合江方言词典'}).waitFor();
+    await page.getByRole('heading',{name:'泸州 / 合江 / 重庆永川方言词典'}).waitFor();
+    await page.getByRole('heading',{name:'泸州与重庆永川 · 称谓对照'}).waitFor();
+    const comparison=page.getByRole('region',{name:'地区对照表'});
+    assert.match(await comparison.innerText(),/历史记载/);assert.match(await comparison.innerText(),/暂无资料/);
     assert.equal(await page.locator('#panel-query').isVisible(),false);
     assert.equal(await page.locator('script').count(),0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'page must not overflow horizontally');

@@ -75,3 +75,12 @@ export function searchDialect(query:string,scope:'modern'|'historical'|'all'='mo
  const q=query.normalize('NFKC').trim().toLowerCase();
  return DIALECT.filter(e=>(scope==='all'||(scope==='historical')===(e.usage==='historical'))&&(!region||e.region===region)&&[e.path,e.term,SOURCES[e.region].region].some(x=>x.normalize('NFKC').toLowerCase().includes(q))).map(e=>({...e,source:{...SOURCES[e.region]}}));
 }
+
+/** Align both regional dictionaries by explicit kinship path. Search matches
+ * either side, retaining the other side's entries for that same path. */
+export function compareDialect(query:string,left:Region,right:Region,scope:'modern'|'historical'|'all'='all'){
+ if(!Object.hasOwn(SOURCES,left)||!Object.hasOwn(SOURCES,right)||left===right)throw Error('choose two distinct regions');
+ const a=searchDialect('',scope,left),b=searchDialect('',scope,right);
+ const paths=new Set([...searchDialect(query,scope,left),...searchDialect(query,scope,right)].map(e=>e.path));
+ return [...paths].sort((x,y)=>x.localeCompare(y,'zh-CN')).map(path=>({path,left:a.filter(e=>e.path===path),right:b.filter(e=>e.path===path)}));
+}

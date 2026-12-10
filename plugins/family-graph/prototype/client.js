@@ -53,6 +53,41 @@ async function loadDictionary(){
 $('dialect-find').onclick=()=>run(loadDictionary);
 $('dialect-region').onchange=()=>{if($('dialect-region').value==='yongchuan'&&$('dialect-scope').value==='modern')$('dialect-scope').value='historical';run(loadDictionary);};
 $('dialect-search').onkeydown=e=>{if(e.key==='Enter')run(loadDictionary);};
+async function loadComparison(){
+ const left=$('compare-left'),right=$('compare-right'),out=$('compare-results');
+ out.replaceChildren();$('compare-count').textContent='';
+ if(left.value===right.value){$('compare-count').textContent='请选择两个不同地区';return;}
+ const rows=await api({op:'dictionary-compare',query:$('compare-search').value,left:left.value,right:right.value,scope:$('compare-scope').value});
+ const table=document.createElement('table');table.className='compare-table';
+ const head=table.createTHead().insertRow();
+ for(const name of ['亲属关系',left.selectedOptions[0].textContent,right.selectedOptions[0].textContent]){const th=document.createElement('th');th.scope='col';th.textContent=name;head.append(th);}
+ const body=table.createTBody();
+ for(const row of rows){
+  const tr=body.insertRow(),path=document.createElement('th');path.scope='row';path.textContent=row.path;tr.append(path);
+  for(const entries of [row.left,row.right]){
+   const cell=tr.insertCell();
+   if(!entries.length){cell.textContent='暂无资料';continue;}
+   for(const e of entries){const line=document.createElement('div'),term=document.createElement('strong'),note=document.createElement('small');
+    term.textContent=e.term;note.textContent=({general:'地方候选',reference:'资料候选',historical:'历史记载'}[e.usage])+' · '+e.source.region+(e.note?' · '+e.note:'');
+    line.append(term,note);cell.append(line);
+   }
+  }
+ }
+ out.append(table);$('compare-count').textContent='共 '+rows.length+' 组亲属关系';
+ const sources=new Map();for(const row of rows)for(const e of [...row.left,...row.right])sources.set(e.source.url,e.source);
+ for(const src of sources.values()){const p=document.createElement('p');p.className='compare-source';p.textContent=src.title+' · '+src.url;out.append(p);}
+}
+function setDictionaryMode(compare){
+ $('dialect-single').hidden=compare;$('dialect-compare').hidden=!compare;
+ $('dialect-single-mode').setAttribute('aria-pressed',String(!compare));$('dialect-compare-mode').setAttribute('aria-pressed',String(compare));
+ return compare?loadComparison():loadDictionary();
+}
+$('dialect-single-mode').onclick=()=>run(()=>setDictionaryMode(false));
+$('dialect-compare-mode').onclick=()=>run(()=>setDictionaryMode(true));
+$('compare-find').onclick=()=>run(loadComparison);
+$('compare-search').onkeydown=e=>{if(e.key==='Enter')run(loadComparison);};
+for(const id of ['compare-left','compare-right','compare-scope'])$(id).onchange=()=>run(loadComparison);
+
 function openPanel(id){const b=document.querySelector('nav button[data-panel="'+id+'"]');if(b)b.click();}
 function invalidate(){editEpoch++;pending=null;$('apply').disabled=true;$('preview-result').textContent='';}
 const fieldKeys=['member','id','name','sex','year','target','kind','title'];
@@ -87,7 +122,7 @@ function buildPatch(){
 }
 async function refreshEditor(){selected=null;$('focus').value='';await load();fillMember();}
 
-for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const x of document.querySelectorAll('nav button')){const active=x===b;x.setAttribute('aria-pressed',String(active));$(x.dataset.panel).hidden=!active;}if(b.dataset.panel==='edit')fillMember();if(b.dataset.panel==='dictionary')run(loadDictionary);});
+for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const x of document.querySelectorAll('nav button')){const active=x===b;x.setAttribute('aria-pressed',String(active));$(x.dataset.panel).hidden=!active;}if(b.dataset.panel==='edit')fillMember();if(b.dataset.panel==='dictionary')run($('dialect-compare').hidden?loadDictionary:loadComparison);});
 $('node-focus').onclick=()=>run(async()=>{if(!selected)return;$('focus').value=selected;selected=null;$('search').value='';await load();});
 $('node-pair').onclick=()=>{if(!selected)return;openPanel('pair');$('from').value=$('focus').value;$('to').value=selected;$('query').click();};
 $('node-edit').onclick=()=>{if(!selected)return;openPanel('edit');$('operation').value='update-person';$('member').value=selected;fillMember();};
