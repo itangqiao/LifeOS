@@ -9,8 +9,8 @@ function node(name,attrs){const e=document.createElementNS(ns,name);for(const [k
 function render(){
  const svg=$('svg');svg.replaceChildren();if(!graph)return;
  svg.setAttribute('viewBox','0 0 '+graph.width+' '+graph.height);svg.setAttribute('width',graph.width*zoom);svg.setAttribute('height',graph.height*zoom);
- const byId=new Map(graph.nodes.map(n=>[n.id,n])),lines=new Map();
- for(const e of graph.edges){const a=byId.get(e.from),b=byId.get(e.to);const l=node('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'edge '+e.kind+(e.highlighted?' highlight':'')});lines.set(e.id,l);svg.append(l);}
+ const byId=new Map(graph.nodes.map(n=>[n.id,n])),lines=new Map(),incident=new Map(graph.nodes.map(n=>[n.id,[]]));
+ for(const e of graph.edges){const a=byId.get(e.from),b=byId.get(e.to);const l=node('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'edge '+e.kind+(e.highlighted?' highlight':'')});lines.set(e.id,l);incident.get(e.from).push(e);incident.get(e.to).push(e);svg.append(l);}
  for(const n of graph.nodes){
   const g=node('g',{transform:'translate('+n.x+' '+n.y+')',class:'node '+n.role+(n.selected?' selected':''),tabindex:0,role:'button','aria-label':n.name,'data-id':n.id});
   g.append(node('rect',{x:-n.width/2,y:-n.height/2,width:n.width,height:n.height,rx:6}));
@@ -19,7 +19,7 @@ function render(){
   g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}});
   let start=null,moved=false;
   g.addEventListener('pointerdown',e=>{if(e.button!==0)return;start={x:e.clientX,y:e.clientY,nx:n.x,ny:n.y};moved=false;g.setPointerCapture(e.pointerId);});
-  g.addEventListener('pointermove',e=>{if(!start)return;const dx=(e.clientX-start.x)/zoom,dy=(e.clientY-start.y)/zoom;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(!moved)return;n.x=Math.max(n.width/2,Math.min(graph.width-n.width/2,start.nx+dx));n.y=Math.max(n.height/2,Math.min(graph.height-n.height/2,start.ny+dy));g.setAttribute('transform','translate('+n.x+' '+n.y+')');for(const edge of graph.edges){if(edge.from===n.id){lines.get(edge.id).setAttribute('x1',n.x);lines.get(edge.id).setAttribute('y1',n.y);}if(edge.to===n.id){lines.get(edge.id).setAttribute('x2',n.x);lines.get(edge.id).setAttribute('y2',n.y);}}});
+  g.addEventListener('pointermove',e=>{if(!start)return;const dx=(e.clientX-start.x)/zoom,dy=(e.clientY-start.y)/zoom;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(!moved)return;n.x=Math.max(n.width/2,Math.min(graph.width-n.width/2,start.nx+dx));n.y=Math.max(n.height/2,Math.min(graph.height-n.height/2,start.ny+dy));g.setAttribute('transform','translate('+n.x+' '+n.y+')');for(const edge of incident.get(n.id)){if(edge.from===n.id){lines.get(edge.id).setAttribute('x1',n.x);lines.get(edge.id).setAttribute('y1',n.y);}if(edge.to===n.id){lines.get(edge.id).setAttribute('x2',n.x);lines.get(edge.id).setAttribute('y2',n.y);}}});
   g.addEventListener('pointerup',()=>{if(!start)return;start=null;if(!moved)choose();});
   g.addEventListener('pointercancel',()=>{start=null;});
  }
@@ -29,8 +29,19 @@ async function load(){
  const r=await api({op:'view',options:opts});if(revision!==r.revision)invalidate();revision=r.revision;members=r.members;records=r.records;graph=r.graph;$('undo').disabled=!r.history.undo;$('redo').disabled=!r.history.redo;$('history-count').textContent='撤销 '+r.history.undo+' · 重做 '+r.history.redo;
  for(const id of ['focus','from','to','member','target'])options(id,members,id==='to'?members[1]?.id:graph.nodes.find(n=>n.role==='focus')?.id);
  $('route').textContent=r.route.status==='connected'?r.route.nodes.map(id=>members.find(p=>p.id===id)?.name).join(' → '):r.route.status==='disconnected'?'无明确关系路径':'显示 '+graph.nodes.length+' / '+r.total+' 人';
- render();status('匹配 '+r.matched+' 位成员');
+ render();renderQuality(r.quality);const chosen=members.find(p=>p.id===selected);$('node-actions').hidden=!chosen;$('selected-name').textContent=chosen?.name||'';status('匹配 '+r.matched+' 位成员');
 }
+function renderQuality(q){
+ $('quality-summary').textContent='需核对 '+q.counts.review+' 项 · 资料待补充 '+q.counts.incomplete+' 项';
+ const list=$('quality-issues');list.replaceChildren();
+ const label=id=>members.find(p=>p.id===id)?.name||id;
+ for(const issue of q.issues){const li=document.createElement('li');li.textContent=(issue.severity==='review'?'需核对：':'待补充：')+issue.message+'（'+issue.members.map(label).join('、')+'）';list.append(li);}
+ if(!q.issues.length){const li=document.createElement('li');li.textContent='暂无检查提示';list.append(li);}
+ const ranks=$('ranks');ranks.replaceChildren();
+ for(const group of q.ranks){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=group.parent.name+' · '+group.members.length+' 位已记录子女';details.append(summary);
+ const ul=document.createElement('ul');for(const m of group.members){const li=document.createElement('li');li.textContent=m.person.name+' · '+(m.person.birthYear??'年份未知')+' · '+(m.position===null?'顺序待确认':'组内 '+m.position+' / '+m.count);ul.append(li);}details.append(ul);ranks.append(details);}
+}
+function openPanel(id){const b=document.querySelector('nav button[data-panel="'+id+'"]');if(b)b.click();}
 function invalidate(){editEpoch++;pending=null;$('apply').disabled=true;$('preview-result').textContent='';}
 const fieldKeys=['member','id','name','sex','year','target','kind','title'];
 const fields={'update-person':['member','name','sex','year'],'add-person':['id','name','sex','year'],'remove-person':['member'],'add-link':['member','target','kind'],'remove-link':['member','target'],'set-title':['member','target','title'],'remove-title':['member','target'],'set-focus':['member']};
@@ -65,13 +76,16 @@ function buildPatch(){
 async function refreshEditor(){selected=null;$('focus').value='';await load();fillMember();}
 
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const x of document.querySelectorAll('nav button')){const active=x===b;x.setAttribute('aria-pressed',String(active));$(x.dataset.panel).hidden=!active;}if(b.dataset.panel==='edit')fillMember();});
+$('node-focus').onclick=()=>run(async()=>{if(!selected)return;$('focus').value=selected;selected=null;$('search').value='';await load();});
+$('node-pair').onclick=()=>{if(!selected)return;openPanel('pair');$('from').value=$('focus').value;$('to').value=selected;$('query').click();};
+$('node-edit').onclick=()=>{if(!selected)return;openPanel('edit');$('operation').value='update-person';$('member').value=selected;fillMember();};
 $('find').onclick=()=>run(load);$('focus').onchange=()=>run(async()=>{selected=null;await load();});$('search').onkeydown=e=>{if(e.key==='Enter')run(load);};
 $('plus').onclick=()=>{zoom=Math.min(2,zoom+.2);render();};$('minus').onclick=()=>{zoom=Math.max(.4,zoom-.2);render();};$('reset').onclick=()=>run(async()=>{zoom=1;selected=null;$('search').value='';$('depth').value='';await load();});
-$('query').onclick=()=>run(async()=>{const r=await api({op:'pair',from:$('from').value,to:$('to').value});const out=$('pair-result');out.replaceChildren();for(const [label,item,dialect] of [['A → B',r.forward,r.forwardDialect],['B → A',r.reverse,r.reverseDialect]]){const p=document.createElement('p');p.className='result';p.textContent=label+'：'+(item.person.localTitle||item.titles.join('、')||'待确认')+'；地域候选：'+(dialect.map(x=>x.term).join('、')||'—')+'；路径：'+(item.path.join(' / ')||'—');out.append(p);}status('双向查询完成');});
+$('query').onclick=()=>run(async()=>{const r=await api({op:'pair',from:$('from').value,to:$('to').value});const out=$('pair-result');out.replaceChildren();for(const [label,item,dialect] of [['A → B',r.forward,r.forwardDialect],['B → A',r.reverse,r.reverseDialect]]){const p=document.createElement('p');p.className='result';p.textContent=label+'：'+(item.person.localTitle||item.titles.join('、')||'待确认')+'；地域候选：'+(dialect.map(x=>x.term).join('、')||'—')+'；路径：'+(item.path.join(' / ')||'—');out.append(p);}const evidence=document.createElement('p');evidence.textContent='生亲同辈证据：'+({full:'同父母',half:'仅一位共同生亲（双方均记录两位）',shared:'共同生亲记录，完整性待确认',unconfirmed:'暂无共同生亲证据'}[r.sibling?.kind]||'本人');out.append(evidence);status('双向查询完成');});
 $('operation').onchange=fillMember;$('member').onchange=fillMember;$('target').onchange=()=>{const t=records.titles.find(t=>t.from===$('member').value&&t.to===$('target').value);$('title').value=t?.title||'';invalidate();};
 for(const id of ['name','new-id','sex','year','kind','title'])$(id).oninput=invalidate;
 $('refresh').onclick=()=>run(async()=>{await refreshEditor();status('已刷新数据');});
 for(const action of ['undo','redo'])$(action).onclick=()=>run(async()=>{await api({op:action,revision});await refreshEditor();status(action==='undo'?'已撤销':'已重做');});
-$('preview').onclick=()=>run(async()=>{invalidate();const epoch=editEpoch,expected=revision,patch=buildPatch();const result=await api({op:'preview',revision:expected,patch});if(epoch!==editEpoch)return;pending=result.changed?{revision:expected,patch}:null;$('apply').disabled=!result.changed;const c=result.counts;$('preview-result').textContent=result.changed?'校验通过：成员 '+c.peopleBefore+' → '+c.peopleAfter+'，关系 '+c.linksBefore+' → '+c.linksAfter+'，称谓 '+c.titlesBefore+' → '+c.titlesAfter+'。':'资料无变化';});
+$('preview').onclick=()=>run(async()=>{invalidate();const epoch=editEpoch,expected=revision,patch=buildPatch();const result=await api({op:'preview',revision:expected,patch});if(epoch!==editEpoch)return;pending=result.changed?{revision:expected,patch}:null;$('apply').disabled=!result.changed;const c=result.counts;$('preview-result').textContent=result.changed?'校验通过：成员 '+c.peopleBefore+' → '+c.peopleAfter+'，关系 '+c.linksBefore+' → '+c.linksAfter+'，称谓 '+c.titlesBefore+' → '+c.titlesAfter+'。预检后需核对 '+result.quality.review+' 项，待补充 '+result.quality.incomplete+' 项。':'资料无变化';});
 $('apply').onclick=()=>run(async()=>{if(!pending)return;await api({op:'apply',...pending});pending=null;$('apply').disabled=true;await refreshEditor();status('已修改内存示例');});
 run(async()=>{await load();fillMember();});

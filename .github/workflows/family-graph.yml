@@ -54,6 +54,7 @@ jobs:
           node --experimental-strip-types plugins/family-graph/stress-fixture.mjs "$temp/stress.json"
           timeout 60s node --experimental-strip-types plugins/family-graph/generate.mjs "$temp/stress.json" "$temp/stress.lifeos-plugin"
           node --experimental-strip-types plugins/family-graph/stress-smoke.mjs "$temp/stress.lifeos-plugin"
+          node --experimental-strip-types plugins/family-graph/dynamic-stress.mjs "$temp/stress.json"
           node --experimental-strip-types plugins/family-graph/generate.mjs "$temp/archive.json" "$temp/family.lifeos-plugin"
           node --experimental-strip-types plugins/family-graph/integration-smoke.mjs "$temp/family.lifeos-plugin"
           node --experimental-strip-types scripts/plugin-package.ts inspect "$temp/family.lifeos-plugin"

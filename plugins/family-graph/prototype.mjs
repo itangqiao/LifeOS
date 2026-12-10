@@ -6,10 +6,11 @@ import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {parseFamily} from './src/model.ts';
 import {createWorkbench} from './src/workbench.ts';
-import {layoutDot,parseLayout} from './src/layout.ts';
+import {createLayoutCache} from './src/layout-cache.ts';
 import {randomBytes} from 'node:crypto';
 const fixture=parseFamily(JSON.parse(await readFile(new URL('./example.json',import.meta.url),'utf8')));
 const workbench=createWorkbench(fixture,createRequire(import.meta.url)('relationship.js'));
+const layoutCache=createLayoutCache(dot=>execFileSync('dot',['-Tplain'],{input:dot,encoding:'utf8',timeout:3000,maxBuffer:256*1024,stdio:['pipe','pipe','ignore']}));
 const token=randomBytes(24).toString('hex');
 const html=await readFile(new URL('./prototype/index.html',import.meta.url));
 const js=await readFile(new URL('./prototype/client.js',import.meta.url));
@@ -30,10 +31,9 @@ const server=createServer(async(req,res)=>{
   const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));
   if(data.op==='view'){
    const result=workbench.view(data.options);
-   const plain=execFileSync('dot',['-Tplain'],{input:layoutDot(result.graph),encoding:'utf8',timeout:3000,maxBuffer:256*1024,stdio:['pipe','pipe','ignore']});
-   json(res,200,{revision:result.revision,members:workbench.members(),records:workbench.records(),history:result.history,graph:parseLayout(result.graph,plain),route:result.graph.route,matched:result.graph.matched,total:result.graph.total});
+   json(res,200,{revision:result.revision,members:workbench.members(),records:workbench.records(),history:result.history,graph:layoutCache.layout(result.graph),quality:workbench.quality(),route:result.graph.route,matched:result.graph.matched,total:result.graph.total});
   }else if(data.op==='pair'){json(res,200,workbench.pair(data.from,data.to));}
-  else if(data.op==='preview'){const p=workbench.preview(data.revision,data.patch);json(res,200,{beforeRevision:p.beforeRevision,afterRevision:p.afterRevision,changed:p.changed,counts:p.counts});}
+  else if(data.op==='preview'){const p=workbench.preview(data.revision,data.patch);json(res,200,{beforeRevision:p.beforeRevision,afterRevision:p.afterRevision,changed:p.changed,counts:p.counts,quality:p.quality});}
   else if(data.op==='apply'){json(res,200,workbench.applyInMemory(data.revision,data.patch));}
   else if(data.op==='undo'){json(res,200,workbench.undo(data.revision));}
   else if(data.op==='redo'){json(res,200,workbench.redo(data.revision));}

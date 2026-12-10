@@ -2,6 +2,7 @@ import {parseFamily,queryPair,memoizeCalculator,type Family,type Calculator} fro
 import {projectGraph,type GraphOptions} from './projection.ts';
 import {dialectCandidates} from './dialect.ts';
 import {siblingEvidence} from './siblings.ts';
+import {inspectQuality} from './quality.ts';
 import {archiveRevision,previewEdits} from './edit-preview.ts';
 const HISTORY_LIMIT=20;
 /** Fictional in-memory workbench; a monotonic session version prevents ABA
@@ -17,7 +18,7 @@ export function createWorkbench(input:Family,calculate:Calculator){
  function preview(expected:string,patch:unknown){
   assertRevision(expected);
   const p=previewEdits(family,archiveRevision(family),patch);
-  return {...p,beforeRevision:expected,afterRevision:p.changed?(sequence+1)+':'+p.afterRevision:expected};
+  return {...p,quality:inspectQuality(p.next).counts,beforeRevision:expected,afterRevision:p.changed?(sequence+1)+':'+p.afterRevision:expected};
  }
  function move(expected:string,direction:'undo'|'redo'){
   assertRevision(expected);
@@ -28,6 +29,7 @@ export function createWorkbench(input:Family,calculate:Calculator){
  }
  return {
   view(options:GraphOptions={}){return {revision:revision(),graph:projectGraph(family,options),history:history()};},
+  quality(){return inspectQuality(family);},
   members(){return family.people.map(({localTitle,...p})=>({...p}));},
   records(){return {focus:family.focus,links:family.links.map(l=>({...l})),titles:(family.titles??[]).map(t=>({...t}))};},
   pair(from:string,to:string){

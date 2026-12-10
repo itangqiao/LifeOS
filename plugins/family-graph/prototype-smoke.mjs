@@ -19,6 +19,8 @@ try{
   const n=page.locator('.node[data-id="father"]');
   await n.scrollIntoViewIfNeeded();await n.focus();await page.keyboard.press('Enter');
   await page.locator('.edge.highlight').first().waitFor();
+  await page.locator('#node-actions').waitFor();
+  assert.equal(await page.locator('#node-edit').isVisible(),true);
   if(viewport.width===1280){
    const rect=await n.boundingBox(),old=await n.getAttribute('transform');
    await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await page.mouse.down();await page.mouse.move(rect.x+rect.width/2+20,rect.y+rect.height/2+15,{steps:5});await page.mouse.up();
@@ -30,6 +32,10 @@ try{
   await page.locator('#from').selectOption('ego');await page.locator('#to').selectOption('father');
   await page.locator('#query').click();await page.locator('#pair-result .result').first().waitFor();
   assert.match(await page.locator('#pair-result').innerText(),/爸爸|父亲/);
+  await page.getByRole('button',{name:'资料检查',exact:true}).click();
+  await page.locator('#quality-summary').waitFor();
+  assert.match(await page.locator('#quality-summary').innerText(),/需核对/);
+  assert.ok(await page.locator('#ranks details').count()>0);
   await page.getByRole('button',{name:'成员编辑',exact:true}).click();
   await page.locator('#member').selectOption('father');
   const newName='虚构修改'+viewport.width;
