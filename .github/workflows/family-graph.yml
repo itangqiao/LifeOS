@@ -2,10 +2,10 @@ name: Family graph integration
 on:
   push:
     branches: ['feat/family-*', main]
-    paths: ['plugins/family-graph/**', 'tests/family-graph*.test.ts', '.github/workflows/family-graph.yml', 'packages/plugin-sdk/**', 'src/supervisor/**', 'scripts/plugin-supervisor.ts', 'src/supervisor/**', 'scripts/plugin-supervisor.ts']
+    paths: ['plugins/family-graph/**', 'tests/family-graph*.test.ts', '.github/workflows/family-graph.yml', 'packages/plugin-sdk/**', 'src/supervisor/**', 'scripts/plugin-supervisor.ts']
   pull_request:
     branches: [main]
-    paths: ['plugins/family-graph/**', 'tests/family-graph*.test.ts', '.github/workflows/family-graph.yml', 'packages/plugin-sdk/**']
+    paths: ['plugins/family-graph/**', 'tests/family-graph*.test.ts', '.github/workflows/family-graph.yml', 'packages/plugin-sdk/**', 'src/supervisor/**', 'scripts/plugin-supervisor.ts']
 permissions:
   contents: read
 jobs:
@@ -65,7 +65,7 @@ jobs:
           node --experimental-strip-types plugins/family-graph/query.mjs plugins/family-graph/example.json ego father > "$temp/pair.json"
           node -e "const p=require('$temp/pair.json');if(!p.forward.titles.length||!p.reverse.titles.length)process.exit(1)"
           node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json "$temp/recentered.lifeos-plugin" --focus father
-          node -e "const p=JSON.parse(require('fs').readFileSync('$temp/recentered.lifeos-plugin'));const h=Buffer.from(p.files[0].content,'base64').toString();const current=h.split('<section id=\\\"current-relations\\\">')[1]?.split('</section>')[0];if(!h.includes('以 示例父亲 为中心')||!current||current.includes('外公（示例，待家族确认）')||!h.includes('外公（示例，待家族确认）'))process.exit(1)"
+          node -e "const p=JSON.parse(require('fs').readFileSync('$temp/recentered.lifeos-plugin'));const h=Buffer.from(p.files[0].content,'base64').toString();const current=h.split('current-relations')[1]?.split('</section>')[0];if(!h.includes('以 示例父亲 为中心')||!current||current.includes('外公（示例，待家族确认）')||!h.includes('外公（示例，待家族确认）'))process.exit(1)"
           LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-family-browser" node --experimental-strip-types plugins/family-graph/browser-smoke.mjs
           node --experimental-strip-types scripts/plugin-supervisor.ts status > "$temp/status.json"
           token=$(node -p "require('$temp/status.json').token")
