@@ -6,6 +6,7 @@ import { isIP } from 'node:net';
 import { QUALITY_TARGETS } from './curl-evidence.ts';
 import { publicIp } from './public-ip.ts';
 import type { NetworkReport } from './diagnostics.ts';
+import { parseMonitor,type MonitorState } from './monitor.ts';
 
 const MAX_FILES=90,MAX_BYTES=32*1024;
 const PATHS=['IPv4 直连','IPv6 直连','HTTP 代理','SOCKS5h 代理'];
@@ -13,9 +14,9 @@ const EGRESS_PATHS=['IPv4 直连','IPv6 直连','HTTP 代理','SOCKS5（代理�
 type Point={target:string;path:string;port:number|null;attempted:number;successful:number;failed:number;unavailable:number;medianMs:number|null};
 type Egress={path:string;port:number|null;ip:string};
 type Route={tool:'mtr'|'nexttrace';family:4|6;target:string;fingerprint:string;hops:number;responded:boolean};
-export type HistorySnapshot={schema:1;profile:string;checkedAt:string;points:Point[];egress:Egress[];routes:Route[]};
+export type HistorySnapshot={schema:1;profile:string;checkedAt:string;points:Point[];egress:Egress[];routes:Route[];monitor?:MonitorState};
 export type HistoryEvent={kind:'latency-increase'|'success-rate-drop'|'egress-change'|'route-change';key:string;before:string;after:string};
-export type HistoryTrend={profile:string;count:number;skipped:number;series:{key:string;points:{at:string;medianMs:number|null;successRate:number|null;attempted:number}[]}[];events:HistoryEvent[]};
+export type HistoryTrend={profile:string;count:number;skipped:number;monitor?:MonitorState;series:{key:string;points:{at:string;medianMs:number|null;successRate:number|null;attempted:number}[]}[];events:HistoryEvent[]};
 export type HistoryConfig={profile:string;httpPort?:number;socksPort?:number};
 const bad=()=>Error('Invalid network history');
 export function validateProfile(value:string):string{if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/.test(value))throw bad();return value;}
@@ -51,7 +52,7 @@ export function parseHistory(raw:unknown):HistorySnapshot{
   if((family!==4&&family!==6)||isIP(target)!==family||!publicIp(target)||! /^[a-f0-9]{64}$/.test(fingerprint)||typeof r.responded!=='boolean')throw bad();
   return {tool,family,target,fingerprint,hops:num(r.hops,1,160,true),responded:r.responded};
  }),routeKey);
- return {schema:1,profile:validateProfile(str(x.profile)),checkedAt:timestamp(x.checkedAt),points,egress,routes};
+ return {schema:1,profile:validateProfile(str(x.profile)),checkedAt:timestamp(x.checkedAt),points,egress,routes,...(x.monitor===undefined?{}:{monitor:parseMonitor(x.monitor)})};
 }
 export function makeHistory(report:NetworkReport,config:HistoryConfig,checkedAt=new Date().toISOString()):HistorySnapshot{
  return parseHistory({schema:1,profile:config.profile,checkedAt,
@@ -123,4 +124,13 @@ export function analyzeHistory(previous:HistorySnapshot[],current:HistorySnapsho
  for(const e of current.egress){const key=egressKey(e),last=[...prior].reverse().flatMap(s=>s.egress).find(x=>egressKey(x)===key);if(last&&last.ip!==e.ip)events.push({kind:'egress-change',key:keyText(key),before:last.ip,after:e.ip});}
  for(const r of current.routes){const key=routeKey(r),last=[...prior].reverse().flatMap(s=>s.routes).find(x=>routeKey(x)===key);if(last&&last.responded&&r.responded&&last.fingerprint!==r.fingerprint)events.push({kind:'route-change',key:keyText(key),before:last.hops+' 行 / '+last.fingerprint.slice(0,12),after:r.hops+' 行 / '+r.fingerprint.slice(0,12)});}
  return {profile:current.profile,count:all.length,skipped,series,events};
+}
+
+/** Serialize all history-enabled runs for a profile. Crash locks require explicit manual removal after verifying the owner exited. */
+export async function withHistoryLock<T>(root:string,profile:string,fn:()=>Promise<T>):Promise<T>{
+ validateProfile(profile);await privateDir(root);const dir=join(root,profile);await privateDir(dir);
+ const path=join(dir,'.run-lock');
+ const handle=await open(path,'wx',0o600);
+ try{await handle.writeFile(JSON.stringify({pid:process.pid,startedAt:new Date().toISOString()}));await handle.sync();return await fn();}
+ finally{await handle.close();await unlink(path);}
 }

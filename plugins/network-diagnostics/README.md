@@ -1,4 +1,4 @@
-# 网络诊断中心（B-09）
+# 网络诊断中心（B-10）
 
 独立可安装静态报告插件，ID `network.diagnostics`，复用 SDK v1 与现有文件 Supervisor。规划占位 network / network.local / network.trace / network.probe 不变；当前实际插件为独立根节点，无公共 API 变更、无第三方依赖。后续父子插件映射需与集成窗口协调，避免双重登记。
 
@@ -61,12 +61,20 @@ node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/e
 
 建议与 `--quality-samples=3 --egress --trace=mtr` 配合。仅保留目标、路径、端口、样本数、统计、观测出口 IP、路由指纹和时间；无完整网卡/DNS/原始报告、无第三方上传。序列按档案、目标、路径、端口、采样次数隔离；不同配置不合并。当前报告最多展示 90 份匹配时间点的表格。至少 3 个有效历史（最近 5 份匹配）以中位数为参考：当前耗时至少翻倍且增加 ≥50 ms，或成功率降低 ≥25 个百分点（成功率比较要求无未确认样本）。出口变化及两次目标回应的路由指纹变化作为观察事件，不直接认定故障。路由指纹包含 TTL/IP，ICMP 限速、负载均衡也可导致变化。
 
-默认不开启历史，现有 CLI 可作为外部调度入口，当前无内部定时器或通知发送。输出包先写入，历史追加失败时 CLI 报错、已生成包仍保留；真实长期采样待验证。
+默认不开启历史，现有 CLI 可作为外部调度入口，当前无内部定时器或通知发送；可使用下节监测入口。输出包先写入，历史追加失败时 CLI 报错、已生成包仍保留；真实长期采样待验证。
+
+## 可重复监测与事件输出
+
+复制 monitor.example.json 到私有目录，修改档案名、samples、egress、可选 httpPort/socksPort 与 trace（tool/family/target）。在仓库根目录执行 `node --experimental-strip-types plugins/network-diagnostics/src/monitor-cli.ts .lifeos/monitor.json --confirm-network-probe`。每次仅执行一轮，产生唯一文件名的私有报告及历史快照；Linux cron/systemd timer 或 macOS launchd 可调用此命令，需操作者配置工作目录、PATH 和间隔（建议至少 15 分钟）。不自动开启后台任务、外部通知或全局调度。普通 CLI 的 --monitor 需要 --history-profile 和 --quality-samples。
+
+所有历史启用运行对同档案使用排他 .run-lock，正常结束/报错释放；崩溃遗留锁须确认记录 PID 已退出且无在途运行后手动解除。不同档案可并行。监测状态随同一历史快照追加；保留初始异常基准，重复异常不重复发出 opened；缺失/未确认样本不触发恢复，延迟恢复要求 ≤初始基准 1.5 倍且增加 <50ms，成功率恢复要求距基准 ≤10 个百分点。配置改变标记 reset，旧活动异常不自动结案。最近 90 份档案读取窗口之外的状态不可保证恢复；单一档案应保持网络与配置稳定。
+
+监测 stdout 为结构化 JSON，包含档案、活动异常数及 opened/recovered 状态变化；无 Webhook、邮件或通知发送。消费者须自行做持久交付和幂等，进程在写入历史后、输出前崩溃可能丢失 stdout，状态保存在历史中；不承诺恰好一次通知。外部调度不受插件中心停用自动控制，启停由操作者管理。后续由集成/Kernel 窗口确认许可、任务登记、停止与卸载协调。
 
 ## 验证
 
 ```sh
-node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts tests/plugin-network-asn.test.ts tests/plugin-network-reverse.test.ts tests/plugin-network-history.test.ts
+node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts tests/plugin-network-curl.test.ts tests/plugin-network-series.test.ts tests/plugin-network-route.test.ts tests/plugin-network-globalping.test.ts tests/plugin-network-asn.test.ts tests/plugin-network-reverse.test.ts tests/plugin-network-history.test.ts tests/plugin-network-monitor.test.ts
 node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagnostics/manifest.json
 ```
 
