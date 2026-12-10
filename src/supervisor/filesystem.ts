@@ -91,20 +91,58 @@ export class FilesystemSupervisor{
       return snapshot(records.map(x=>x.manifest.id===id?next:x));
     });
   }
+  private async page(root:string,manifest:PluginManifest){
+      const entry=manifest.entrypoints.ui;
+      if(!entry)throw Error('plugin has no static page');
+      const parts=safePayloadPath(entry).split('/');
+      let dir=join(root,'installed',key(manifest.id),'payload');await directory(dir);
+      for(const segment of parts.slice(0,-1)){dir=join(dir,segment);await directory(dir);}
+      const path=join(dir,parts.at(-1)!);const st=await lstat(path);
+      if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>LIMITS.fileBytes)throw Error('unsafe static entrypoint');
+      const bytes=await readFile(path);if(bytes.length>LIMITS.fileBytes)throw Error('static entrypoint too large');
+      return {path,bytes,sha256:createHash('sha256').update(bytes).digest('hex')};
+  }
   preview(id:string){
     return this.run(async root=>{
       const s=snapshot(await this.receipts(root)).statuses.find(s=>s.manifest.id===id);
       if(!s)throw Error('plugin not installed');
       if(!s.effective)throw Error('plugin inactive');
-      const entry=s.manifest.entrypoints.ui;
-      if(!entry)throw Error('plugin has no static page');
-      const parts=safePayloadPath(entry).split('/');
-      let dir=join(root,'installed',key(id),'payload');await directory(dir);
-      for(const segment of parts.slice(0,-1)){dir=join(dir,segment);await directory(dir);}
-      const p=join(dir,parts.at(-1)!);const st=await lstat(p);
-      if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>LIMITS.fileBytes)throw Error('unsafe static entrypoint');
-      const bytes=await readFile(p);if(bytes.length>LIMITS.fileBytes)throw Error('static entrypoint too large');
-      return {id,html:bytes.toString('utf8')};
+      const page=await this.page(root,s.manifest);
+      return {id,html:page.bytes.toString('utf8')};
+    });
+  }
+  /** Only the single HTML entrypoint of an enabled, stateless native plugin may be refreshed.
+   * This is content replacement, not a package upgrade or manifest/resource mutation. */
+  staticRefreshPlan(id:string){
+    return this.run(async root=>{
+      const current=snapshot(await this.receipts(root)),s=current.statuses.find(s=>s.manifest.id===id);
+      if(!s)throw Error('plugin not installed');
+      if(!s.effective)throw Error('plugin inactive');
+      if(s.manifest.kind!=='native'||s.manifest.resources.length||!s.manifest.entrypoints.ui)throw Error('refresh requires a stateless static page');
+      const page=await this.page(root,s.manifest);
+      return {id,token:current.token,sha256:page.sha256};
+    });
+  }
+  async refreshStaticPage(bytes:Buffer,expected:{token:string;sha256:string}){
+    const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
+    if(m.kind!=='native'||m.resources.length||pkg.files.length!==1||pkg.files[0].path!==m.entrypoints.ui)throw Error('refresh requires one stateless static HTML entrypoint');
+    return this.run(async root=>{
+      const current=snapshot(await this.receipts(root));
+      if(expected?.token!==current.token)throw Error('stale activation state; refresh plugin list');
+      const s=current.statuses.find(s=>s.manifest.id===m.id);
+      if(!s||!s.effective)throw Error('plugin inactive or missing');
+      if(JSON.stringify(s.manifest)!==JSON.stringify(m))throw Error('refresh manifest mismatch; package upgrade required');
+      const page=await this.page(root,s.manifest);
+      if(expected.sha256!==page.sha256)throw Error('stale page content; generate a new refresh plan');
+      const replacement=pkg.files[0];
+      if(replacement.sha256===page.sha256)return {id:m.id,changed:false,sha256:page.sha256};
+      const temp=page.path+'.refresh-'+randomUUID()+'.tmp';
+      // Same-directory rename atomically replaces the page. Existing receipt and other files are untouched.
+      try{
+        await writeFile(temp,Buffer.from(replacement.content,'base64'),{flag:'wx',mode:0o600});
+        await rename(temp,page.path);
+      }finally{await rm(temp,{force:true});}
+      return {id:m.id,changed:true,sha256:replacement.sha256};
     });
   }
   async install(bytes:Buffer){
