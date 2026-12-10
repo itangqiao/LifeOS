@@ -33,7 +33,7 @@ test('namespace audit validates trusted connection names and complete exact bool
  assert.match(a.checksSql,/pg_auth_members/);assert.match(a.checksSql,/aclexplode/);
  assert.throws(()=>planDatabaseNamespaceAudit(records,'demo.a','records',{database:"x'; DROP SCHEMA public;",admin:'postgres'}),/invalid PostgreSQL/);
  assert.throws(()=>assertDatabaseNamespaceAudit({connection:true}),/invalid database namespace audit/);
- const evidence=Object.fromEntries(['connection','schemaOwner','roleOwner','roleFlags','memberships','databasePrivileges','schemaPrivileges','schemaAcl','foreignSchemas','relationOwnership','relationAcl','noRoutines'].map(k=>[k,true]));
+ const evidence=Object.fromEntries(['connection','schemaOwner','roleOwner','roleFlags','memberships','databasePrivileges','schemaPrivileges','schemaAcl','foreignSchemas','relationOwnership','relationAcl','noRoutines','columnAcl','defaultAcl','relationBehavior','foreignRelationAcl'].map(k=>[k,true]));
  assert.deepEqual(assertDatabaseNamespaceAudit(evidence),{verified:true});
  assert.throws(()=>assertDatabaseNamespaceAudit({...evidence,schemaOwner:false}),/schemaOwner/);
 });

@@ -11,6 +11,8 @@ on:
       - 'src/supervisor/kernel-resource-grants.ts'
       - 'src/supervisor/catalog-write-lock.ts'
       - 'tests/kernel-resource-grants.test.ts'
+      - 'src/supervisor/kernel-offline-resource-authority.ts'
+      - 'tests/kernel-offline-resource-authority.test.ts'
       - '.github/workflows/kernel-postgres-isolation.yml'
       - 'packages/plugin-sdk/**'
   pull_request:
@@ -24,6 +26,8 @@ on:
       - 'src/supervisor/kernel-resource-grants.ts'
       - 'src/supervisor/catalog-write-lock.ts'
       - 'tests/kernel-resource-grants.test.ts'
+      - 'src/supervisor/kernel-offline-resource-authority.ts'
+      - 'tests/kernel-offline-resource-authority.test.ts'
       - '.github/workflows/kernel-postgres-isolation.yml'
       - 'packages/plugin-sdk/**'
   workflow_dispatch:

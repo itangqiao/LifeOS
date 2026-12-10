@@ -1,5 +1,11 @@
 # 窗口 D · 插件引擎交接
 
+## D-08e / D-07g：P0 真实注册表准入边界与数据库审查扩展
+- #71 072d077 基线，Foundation 48620355947 core/OCI/live probe 成功、application 尚执行；真实 PostgreSQL 48620355978 成功；Family/三业务尚执行。main c3d73ff。沿用独立 Draft；集成窗口统一合并。
+- kernel-offline-resource-authority.ts 将现有静态和 managed 真实注册表接入 PersistentResourceAuthority 同一 catalog lock，核对完整图、真实 installationId/revision，严格现有 managed receipt/profile parser。离线 tool 即使启用或获批也没有 DB service/liveness 证明，runtimeReady=false、admission=blocked、保守 drain 门；禁止授予任何 database access。无新运行 profile/公开入口。真实隔离 registry 测试覆盖批准/安装/启停、旧实例、遗留锁、伪造 DB manifest、撤销/卸载。此为真实注册表拒绝边界，正向服务授权仍待独立 runtime profile/lease，禁止用虚构 readiness 代替。
+- database-namespace.ts 追加 columnAcl/defaultAcl/relationBehavior/foreignRelationAcl 四项检查，拒绝列级授权、异常默认权限、RLS/非内置触发器/规则/继承/分区/生成列、跨资源表/序列/列权限（含未获 schema USAGE 的潜伏授权）。所有既有 audit 调用自动使用 16 项检查，扩展真实 PG 漂移与 Broker 读前拒绝测试，修复权限后核对数据保留。系统 schema/内置例程、管理员信任和非合作 DDL 仍是生产基线约束；不宣称完整数据库安全。
+- 无共享依赖、生产驱动或 SDK/HTTP 改动；最新 CI 待核实。P0：真实 service profile/权威运行 lease、受信驱动/认证、grant 到真实主体与 DB binding、完整审查及本轮验收；P1：家谱宿主、动态页面、调度/停止、升级回滚；P2：界面增强可延后。下一轮优先最小受控动态服务运行契约与真实 liveness 验收，避免继续堆叠仅拒绝的接口。
+
 ## D-08c/d：P0 持久资源授权及跨进程事务协调
 - 基线 main c3d73ff；#56 cac9c1c 已合并 2b9c7e4，Foundation 48618429893 四 job/369 核心、PostgreSQL 48618429964、Family 48618430016、三业务 48618429971 全成功。新独立分支 feat/kernel-resource-grants，集成窗口统一合并。
 - kernel-resource-grants.ts：内核私有 .resource-grants 目录，每个批准 UUID 单记录、原子 rename、严格字段/文件/目录及 owner/mode 校验；保留 revoked 历史、最多 1000 条，重复批准须撤销，错误/遗留工件 fail closed。显式确认资源 identity、当前 revision、实例、操作及有效期；重启读取权威 grant。未提供 HTTP/CLI 审批入口。

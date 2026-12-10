@@ -167,3 +167,11 @@ try{
  await withCatalogWriteLock(grantHome,async()=>{enabled=false;});
  console.log('Actual PostgreSQL CAS and cross-process persistent grant revocation/lifecycle lock verified');
 }finally{await rm(grantHome,{recursive:true,force:true});}
+
+await sql('GRANT SELECT(archive) ON '+archivePlan.schema+'.lifeos_archive_v1 TO '+archivePlan.role);
+await assert.rejects(broker.read(principal(),'records'),/lifecycle|columnAcl/); // prior fixture disabled the current lifecycle
+enabled=true;
+await assert.rejects(broker.read(principal(),'records'),/columnAcl/);
+await sql('REVOKE SELECT(archive) ON '+archivePlan.schema+'.lifeos_archive_v1 FROM '+archivePlan.role);
+assert.deepEqual((await broker.read(principal(),'records')).archive,initial);
+console.log('Broker rejects column-level ACL drift before archive access');
