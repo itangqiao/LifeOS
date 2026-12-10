@@ -1,0 +1,105 @@
+name: Integration network acceptance
+on:
+  push:
+    branches: ['integration/network-probe-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  network-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'efc9898e6da9c60919784a2d98686a127df4c966'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lifeos-network-browser" --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/lifeos-network-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Network fixture and installed page lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          export LIFEOS_PLUGIN_HOME="$temp/store" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-network-browser"
+          git rev-parse HEAD
+          node --experimental-strip-types --test tests/plugin-network*.test.ts
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {createRequire} from 'node:module';
+          import {join} from 'node:path';
+          import {once} from 'node:events';
+          import {collectNetwork} from './plugins/network-diagnostics/src/diagnostics.ts';
+          import {buildNetworkPackage} from './plugins/network-diagnostics/src/report.ts';
+          import {FilesystemSupervisor} from './src/supervisor/filesystem.ts';
+          import {createStaticOrigin} from './src/supervisor/static-origin.ts';
+          const report=await collectNetwork(undefined,{
+            resolve:async f=>f===4?['192.0.2.1']:['2001:db8::1'],
+            tls:async address=>({address}),
+            comparison:async f=>f===4?['192.0.2.2']:['2001:db8::2'],
+            gateways:async f=>({status:'ok',value:[],elapsedMs:1})
+          });
+          report.interfaces=[{name:'fixture0',family:4,address:'192.0.2.1',cidr:'192.0.2.1/24',internal:false}];
+          report.dnsServers=['192.0.2.53'];report.proxyVariables=[];
+          const m=new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME);
+          const manifest=JSON.parse(await readFile('plugins/network-diagnostics/manifest.json','utf8'));
+          await m.install(Buffer.from(JSON.stringify(buildNetworkPackage(report,manifest))));
+          let s=await m.status();
+          await m.setEnabled('network.diagnostics',true,s.token);
+          const server=createStaticOrigin(m);server.listen(0,'127.0.0.1');await once(server,'listening');
+          const url='http://127.0.0.1:'+server.address().port+'/view/network.diagnostics';
+          const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
+          let browser;
+          try{
+            browser=await chromium.launch({headless:true});
+            for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
+              const page=await browser.newPage({viewport}),external=[];
+              page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(new URL(url).origin+'/'))external.push(r.url())});
+              const response=await page.goto(url);
+              assert.equal(response.status(),200);assert.match(response.headers()['content-security-policy'],/script-src 'none'/);
+              for(const name of ['网络诊断中心','IPv4 / IPv6 直连与 DNS','本机网卡','默认网关','代理'])await page.getByRole('heading',{name,exact:true}).waitFor();
+              assert.equal(await page.locator('script').count(),0);
+              assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'unexpected page overflow');
+              assert.deepEqual(external,[]);await page.close();
+            }
+            s=await m.status();await m.setEnabled('network.diagnostics',false,s.token);
+            assert.equal((await fetch(url)).status,404);
+            s=await m.status();await m.setEnabled('network.diagnostics',true,s.token);
+            assert.equal((await fetch(url)).status,200);
+            const plan=await m.plan('network.diagnostics');await m.uninstall('network.diagnostics',{token:plan.token,data:'keep'});
+            assert.equal((await fetch(url)).status,404);
+            console.log('Network fixture browser desktop/mobile, CSP, lifecycle passed.');
+          }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+          NODE
+  network-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'efc9898e6da9c60919784a2d98686a127df4c966'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install trusted distro MTR
+        run: sudo apt-get update -qq && sudo apt-get install -y mtr-tiny
+      - name: Bounded live runner observations
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import {runTrace} from './plugins/network-diagnostics/src/route-trace.ts';
+          import {collectGlobalping,parseLocations} from './plugins/network-diagnostics/src/globalping.ts';
+          const [m,g]=await Promise.all([runTrace('mtr',4),collectGlobalping({type:'ping',locations:parseLocations('SG')})]);
+          console.log(JSON.stringify({mtr:{status:m.status,...(m.status==='ok'?{hops:m.value.hops.length,destination:m.value.destination}:{reason:m.reason})},globalping:{state:g.state,reason:g.reason,probes:g.probes.map(p=>p.status)}}));
+          if(m.status!=='ok'||g.state!=='finished'||!g.probes.length)process.exitCode=1;
+          NODE
