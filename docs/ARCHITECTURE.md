@@ -1,0 +1,12 @@
+# 技术架构（设计基线）
+
+- Shell：Next.js App Router、TypeScript、shadcn/ui、Tailwind；固定插件动态路由入口。
+- Kernel：插件注册、权限、数据、任务、事件、通知的公共契约。
+- Supervisor：独立插件包的验证、安装、启动、停止、升级、卸载与恢复；初期可同仓库，运行隔离按需求落实。
+- Plugin SDK/CLI：版本化契约、脚手架、校验、测试、打包。
+- Native / Service / Tool / Composite：独立构建前端与后端进程、容器/API、CLI/Agent、组合插件。
+- PostgreSQL + Drizzle：核心与插件专属 schema，受限角色；跨插件通过公开接口。
+- pg-boss + Worker、SSE：后台任务与真实事件进度；按需引入。
+- NextTrace、MTR、Globalping、curl：优先复用现有探测实现。
+
+Next.js 静态打包模块的禁用不等同于物理卸载。须用独立构建产物及运行目录验证真正插件生命周期。外部插件的前端来源、进程、凭据与数据访问隔离需要单独安全验收；严禁将任意代码或命令暴露到公网。
