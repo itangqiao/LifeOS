@@ -2,8 +2,11 @@
 
 本地运行 pnpm test、pnpm typecheck、pnpm build。
 
-GitHub Actions Foundation CI 使用公开仓库标准 Ubuntu runner。core job 无第三方依赖，执行 12 项状态机与持久化测试。application job 安装依赖、类型检查、生产构建并启动本机 HTTP smoke test，验证首页、模块查询与安装登记。首次生成的 lockfile 作为 CI artifact 留存，后续审查并提交后使用 frozen 安装。
+Foundation CI 使用标准 Ubuntu runner，core job 包含模块状态、持久化及本机来源校验测试；application job 安装依赖、上传锁文件、类型检查、生产构建、本机 HTTP smoke test（含合法写入及拒绝跨来源写入）。
 
-首次 CI（run 48557093333）：core 通过，依赖安装成功，类型检查在 lucide-react 和 Next.js 第三方声明文件报错；采用 skipLibCheck 保留业务源码 strict 类型检查并跳过依赖声明文件检查。修复后的 CI 待确认。后续审查并锁定依赖兼容版本。
+## 已观测记录
+- [首次 CI](https://github.com/itangqiao/LifeOS/actions/runs/48557093333)：核心测试通过，安装成功，第三方声明文件类型报错。添加 skipLibCheck，业务代码仍为 strict。
+- [第二次 PR CI](https://github.com/itangqiao/LifeOS/actions/runs/48557270978)：核心测试、依赖安装、类型检查、Next.js 生产构建通过，服务已启动；POST 返回 403，推断 Next.js 内部 URL 规范化与 Origin 不一致。
+- 本轮修复改为校验实际 Host 与严格 HTTP loopback Origin，补充三个单元测试和跨来源拒绝 smoke test；新 CI 尚待确认。该防护不替代认证，禁止公网部署。
 
-当前尚无浏览器交互测试、完整插件隔离测试或物理卸载验收。工作流执行结果以对应 commit 的 Actions 记录为准。
+锁文件上传前移到安装步骤之后，便于独立核查。后续提交 lockfile 并强制 frozen 安装。浏览器及真实插件生命周期验收仍待完成。
