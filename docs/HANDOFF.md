@@ -1,6 +1,6 @@
 # LifeOS — 当前开发交接
 
-更新：2026-12-10，第二十轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
+更新：2026-12-10，第二十一轮。每轮覆盖更新；Git、PR、CI 实际结果优先于本快照。
 
 ## 快速恢复
 1. 读 AGENTS.md 和本文件；核实 itangqiao/LifeOS 的工作目录、git status、分支、HEAD、远端 main、在途 PR 的 head/base/draft/CI。优先读取在途分支最新 HANDOFF；保留本地未提交改动。
@@ -9,22 +9,23 @@
 4. 完成或受阻时同步 HANDOFF、受影响文档、CHANGELOG、ROADMAP、版本档案，附 TodoList；如实区分已提交、已验证和待验证。
 
 ## 检查点
-- main 已合并 PR #13：b9c84a205e5afa5b943262308dc3d4bc1ec30fa3。
-- 本轮分支 feat/runtime-stop；代码与测试检查点 4ff4a76c8724ae1877e5f0572497d407b54e28f9；最终 head 与 PR 编号实时核实。
-- 版本档案：[v0.1.0-dev.20](releases/v0.1.0-dev.20.md)。
+- main 已合并 PR #14：26660c30feb447b71de0ad491728420f7401d828。
+- 本轮分支 feat/managed-offline-tools；代码与测试检查点 d7c604416ecabb6b454b81f259cf2ac50a986ded；最终 head 与 PR 编号实时核实。
+- 版本档案：[v0.1.0-dev.21](releases/v0.1.0-dev.21.md)。
 - 使用远程 GitHub 提交，未读取用户本地工作区，未提交改动未知。
 
 ## 实际进度
-- PR #13 CI 48575692013 全部通过并合并，102 项核心测试、审批摘要与 Chromium 权限 Tab、实际运行审批 ID 关联、旧收据兼容及真实 OCI 验收通过。
-- 本轮新增本机显式 stop CLI：只读指定 pending 收据，不取得执行/审批锁；比对 daemon、完整容器 ID、名称和运行标签；仅对观察到 running 的容器发出 stop（2 秒优雅期），再次检查 exited/absent。执行进程持有清理和最终收据写入权。created/absent 仅返回当前观测，不构成预启动取消；不写虚假停止状态，不提供 Web 控制或撤销即停止。
-- 新增 5 项核心测试（共 107 项）；OCI CI 使用官方 memcached:alpine 当前 digest 作为可信长运行测试镜像，通过实际审批和 runLocalOffline 验证主动停止、原执行进程收据与清理，以及强制终止真实执行进程组后恢复仍在运行的容器。仅隔离 CI fixture 在确认已杀死唯一 writer 后解除两把遗留锁。新 CI 待确认。
-- 仍为可信本机实验；尚无 daemon 安全基线、自动遗留锁/孤儿回收、预启动取消、持续服务监督、完整授权历史或正式动态安装启停卸载。禁止公网和反代。
+- PR #14 CI 48576887626 全部通过并合并；107 项核心测试、实际容器主动停止、writer 清理、实际执行进程组强制中断及运行中孤儿恢复通过。
+- 本轮新增受控 managed.* 独立 OCI 离线 tool 注册表（默认 .lifeos/managed-tools，LIFEOS_MANAGED_HOME 可覆盖），本机 CLI install/list/enable/run/disable/uninstall。安装要求独立持久审批和本地 digest 镜像预检，默认禁用；运行再次校验确切审批 ID 和 daemon 最小基线。Linux cgroup v2、memory/swap/PID/CPU quota 与默认 seccomp 为基线；不等于完整 daemon 安全审计。
+- 生命周期使用注册表合作锁、原子安装记录和状态版本 token；活动执行期间其他注册表操作拒绝，既有独立 stop CLI 可停止运行。卸载要求停用、撤销当前授权、无 pending/uncertain 收据，删除安装登记；保留操作者预拉取的共享镜像与历史收据/撤销记录。旧实验入口拒绝 managed.*；静态安装禁止新 managed.* ID，旧静态收据仍可读。两注册表未统一，若已有同名旧静态插件，应先人工核查。
+- 新增 7 项核心测试（共 114 项）及真实 hello-world managed 安装→启用→运行→停用→撤销→卸载 CI；最新 CI 待确认。
+- 仅可信本机：首版无 parent/dependencies、service 常驻、业务资源或 Web 操作。镜像预先由操作者提供，未实施下载/镜像所有权与物理回收。uncertain 收据目前只能显式恢复为 uncertain，仍阻断 managed 生命周期，后续需安全的终结确认协议；禁止手动伪造 cleaned。正式统一动态管理仍待建设。
 
 ## 下一轮有序 TodoList
-- [ ] 核实 feat/runtime-stop 在途 PR 最新 head 全部 CI（含真实 memcached 场景），处理实际失败并通过后合并。
-- [ ] 建立 daemon 安全基线及动态安装准入门；设计生命周期事务与运行资源归属（安装/启用/运行/停止/卸载），保持静态插件兼容和默认拒绝。
-- [ ] 将正式动态插件的依赖图、审批撤销、停止/清理与收据联动，避免误把已启用当成正在运行；先实现单个可信离线工具的最小闭环，禁止任意上传代码直接运行。
-- [ ] 完整审批审计历史、长期分页归档；动态前端独立来源、资源及导航隔离；Kernel broker、PostgreSQL/Drizzle 归属及权限、保留/清除、升级/回滚、审计与真实任务进度。
+- [ ] 核实 feat/managed-offline-tools 在途 PR 最新 head 全部 CI（含 daemon 字段/真实 managed smoke），处理失败并通过后合并。
+- [ ] 补齐已恢复 uncertain 收据的安全终结协议、安装与静态目录冲突检查、受控独立安装与历史记录归属；完善统一插件管理只读展示。
+- [ ] 推进共享依赖图、父子联动、审批/停止/卸载事务和镜像资源归属；保持默认保留业务数据与独立二次删除确认，先实现可验证切片。
+- [ ] 动态前端独立来源、资源和导航隔离；Kernel broker、PostgreSQL/Drizzle 归属与权限、保留/清除、升级/回滚、审计与真实任务进度。
 - [ ] 首个实际业务插件（AI 情报），后续网络诊断与亲属图谱。
 
 ## 长期决策

@@ -44,3 +44,5 @@ PR #11 CI 48572965491 全部通过，日志确认 OCI interrupted writer and rea
 PR #12 CI 48574714895 全部成功，日志确认 OCI in-container policy isolation smoke passed。第十九轮新增 4 项审批快照测试、1 项运行收据兼容/关联测试、1 项 adapter 审批/退出状态测试（共 102 项），真实 OCI job 检查撤销记录与执行收据审批 ID 一致，Chromium 增加权限 Tab 筛选搜索；新 CI 待确认。
 
 PR #13 最终 CI 48575692013 全部成功（102 项核心及 application/oci-experiment）。第二十轮新增 4 项 stop 所有权/状态/并发清理测试、1 项锁内指定收据读取测试（共 107 项）。OCI CI 使用官方 memcached:alpine 当前 digest，经实际运行入口验证活动容器停止与 writer 清理；另杀死真实执行进程组并验证容器仍运行、遗留锁、显式恢复及残留清理。仅隔离 fixture 确认 writer 死亡后人工解除双锁。新 CI 待确认；不代表生产 daemon 安全或持续服务支持。
+
+PR #14 最终 CI 48576887626 全部成功，日志明确 OCI active stop and writer cleanup passed 与 OCI actual execution interruption and running orphan recovery passed。第二十一轮新增 7 项核心测试（共 114 项），覆盖 daemon baseline、安装准入、默认停用、审批变更、卸载条件、未决收据及不支持配置；真实 OCI CI 扩展 managed hello-world 完整生命周期及残留检查。新 CI 待确认。

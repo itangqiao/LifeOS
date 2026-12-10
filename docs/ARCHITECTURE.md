@@ -46,3 +46,5 @@ src/supervisor/filesystem.ts 消费 SDK 的已验证包，在独立用户私有�
 第十九轮：RuntimeApprovals 提供不获取写锁的只读快照，Web 仅获取经字段投影的摘要。实际准入的审批 ID 通过内部 adapter 写入运行收据，可核对历史执行与批准身份；当前最新审批状态不代表历史状态。退出码仅依据核对成功的容器退出状态记录。旧 schema 1 收据保持兼容。
 
 第二十轮：本机显式停止通道只读 pending 运行收据并检查 daemon/容器所有权，允许与执行锁并行；仅向已经观察为 running 的容器发送 stop。执行进程仍独占最终收据及清理。停止返回观察值而非事务性的取消许可；不存在/未启动的容器可能稍后启动，迟到创建仍需人工核查。无 Web 控制或自动重启。
+
+第二十一轮引入独立 ManagedTools 注册表，复用 RuntimeApprovals、RunReceipts 和受控 adapter。锁顺序为 managed → approval → receipts；安装/启用/执行与卸载检查均默认拒绝未满足门槛的请求。daemon 基线为 Linux cgroup v2、资源控制和默认 seccomp；仅初步检查，不替代完整隔离验收。共享镜像由操作者准备，卸载当前只删除注册记录，不删除共享镜像和审计。静态/动态统一依赖、程序归属与资源事务尚待实现。

@@ -50,3 +50,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 活动实验停止（第二十轮，待 CI）
 `pnpm plugin:runtime-experiment stop <run-id> --confirm-local-stop`：读取指定 pending 收据，无需取得运行写锁；同 daemon 下核对完整容器 ID、名称和运行标签，仅对 running 容器发送停止（2 秒优雅期），复查 exited 或 absent。stopRequested 表示已发出停止调用，observed 表示检查当时状态；created 返回 not-started，不阻止后续启动。无容器删除或收据写入，原执行者负责清理和确认退出码。uncertain 使用原 recover 命令；真实执行者崩溃后需先核实其进程及 Docker CLI 均已停止，再备份并人工解除审批/运行遗留锁后恢复。禁止盲删容器或自动解除锁。仅可信本机。
+
+## 受控 managed 离线工具（第二十一轮，待 CI）
+本机操作者预先可信准备 digest 镜像与 manifest/approval JSON（ID 以 managed. 开头，kind=tool，无 parent、dependencies、UI、Kernel capability 或业务资源）。先按实验 CLI approve，再 `pnpm plugin:managed install <manifest.json> <approval.json> --confirm-local-install`。`pnpm plugin:managed list` 获取 stateVersion；`pnpm plugin:managed enable <id> <token>`；`pnpm plugin:managed run <id> --confirm-local-run`；使用当前 token `disable <id> <token>`，按原审批 CLI revoke，再 `pnpm plugin:managed uninstall <id> <token> --confirm-local-uninstall`。安装默认停用，执行独立校验原审批 ID 和 Linux daemon 最小基线；审批变更需重装。活动运行持有 managed 锁，停止仍用实验 stop CLI；崩溃需确认所有执行进程停止并人工核实遗留锁。卸载要求无未决收据；uncertain 目前仍需后续安全终结协议。仅删除登记，保留操作者预拉取的共享镜像及审计记录，无业务数据。独立目录 LIFEOS_MANAGED_HOME（默认 .lifeos/managed-tools），不接入静态包管理、依赖图或 Web。旧实验入口拒绝 managed.*，新静态安装保留该前缀；已有同名静态收据需人工核查。仅可信本机使用。
