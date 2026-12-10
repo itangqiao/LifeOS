@@ -19,8 +19,20 @@ try{
  await page.getByRole('button',{name:'检查安装包',exact:true}).click();
  await page.getByRole('button',{name:'确认安装文件',exact:true}).click();
  const row=page.getByRole('row').filter({hasText:'network.diagnostics'});
+ // Do not retry mutations or weaken lifecycle assertions. Capture actual HTTP evidence first.
+ async function activate(enabled){
+  const [response]=await Promise.all([
+   page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/plugins'&&new URL(r.url()).searchParams.get('action')==='activate'),
+   row.getByRole('button',{name:enabled?'启用':'停用',exact:true}).click()
+  ]);
+  const body=await response.json();
+  assert.equal(response.status(),200,'activation HTTP '+response.status()+'; '+String(body.error??'no domain error').slice(0,240));
+  const status=body.statuses?.find(s=>s.manifest.id==='network.diagnostics');
+  assert.equal(status?.desiredEnabled,enabled,'activation response desired state');
+  assert.equal(status?.effective,enabled,'activation response effective state');
+ }
  await row.getByText('已停用',{exact:true}).waitFor();
- await row.getByRole('button',{name:'启用',exact:true}).click();
+ await activate(true);
  await row.getByText('已启用',{exact:true}).waitFor();
  await row.getByRole('button',{name:'打开预览',exact:true}).click();
  await page.getByRole('button',{name:'独立页面',exact:true}).click();
@@ -41,7 +53,7 @@ try{
  await frame.getByRole('heading',{name:'网络诊断中心',exact:true}).waitFor();
  assert.equal(await frame.locator('body').evaluate(b=>b.scrollWidth<=b.clientWidth+1),true,'report should scroll tables rather than page');
  await page.setViewportSize({width:1280,height:900});
- await row.getByRole('button',{name:'停用',exact:true}).click();
+ await activate(false);
  await row.getByText('已停用',{exact:true}).waitFor();
  await iframe.waitFor({state:'detached'});
  assert.equal((await fetch('http://127.0.0.1:3001/view/network.diagnostics')).status,404);
