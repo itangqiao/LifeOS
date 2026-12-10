@@ -1,6 +1,6 @@
 import {parseFamily,queryPair,memoizeCalculator,type Family,type Calculator} from './model.ts';
 import {projectGraph,type GraphOptions} from './projection.ts';
-import {dialectCandidates} from './dialect.ts';
+import {dialectCandidates,compareRelationDialect,type Region} from './dialect.ts';
 import {siblingEvidence} from './siblings.ts';
 import {inspectQuality} from './quality.ts';
 import {archiveRevision,previewEdits} from './edit-preview.ts';
@@ -33,9 +33,10 @@ export function createWorkbench(input:Family,calculate:Calculator){
   quality(){return inspectQuality(family);},
   members(){return family.people.map(({localTitle,...p})=>({...p}));},
   records(){return {focus:family.focus,links:family.links.map(l=>({...l})),titles:(family.titles??[]).map(t=>({...t}))};},
-  pair(from:string,to:string){
+  pair(from:string,to:string,regions?:{left:Region;right:Region;scope:'modern'|'historical'|'all'}){
    const pair=queryPair(family,from,to,cached);
-   return {...pair,forwardDialect:dialectCandidates(pair.forward),reverseDialect:dialectCandidates(pair.reverse),sibling:from===to?null:siblingEvidence(family,from,to)};
+   const comparison=regions===undefined?undefined:{forward:compareRelationDialect(pair.forward,regions.left,regions.right,regions.scope),reverse:compareRelationDialect(pair.reverse,regions.left,regions.right,regions.scope)};
+   return {...pair,comparison,forwardDialect:dialectCandidates(pair.forward),reverseDialect:dialectCandidates(pair.reverse),sibling:from===to?null:siblingEvidence(family,from,to)};
   },
   exportArchive(expected:string){assertRevision(expected);return encodeFamily(family);},
   preview,

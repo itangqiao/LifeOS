@@ -44,6 +44,12 @@ try{
   await page.locator('#from').selectOption('ego');await page.locator('#to').selectOption('father');
   await page.locator('#query').click();await page.locator('#pair-result .result').first().waitFor();
   assert.match(await page.locator('#pair-result').innerText(),/爸爸|父亲/);
+  const pairTable=page.locator('#pair-comparison table');await pairTable.waitFor();
+  assert.match(await pairTable.innerText(),/老汉儿/);assert.match(await pairTable.innerText(),/爹/);assert.match(await pairTable.innerText(),/历史记载/);
+  await page.locator('#pair-scope').selectOption('modern');await page.locator('#query').click();await pairTable.waitFor();
+  assert.match(await pairTable.innerText(),/暂无资料/);assert.doesNotMatch(await pairTable.innerText(),/历史记载/);
+  await page.locator('#pair-right').selectOption('luzhou');await page.locator('#query').click();await page.getByText('请选择两个不同地区',{exact:true}).waitFor();
+  await page.locator('#pair-right').selectOption('hejiang');await page.locator('#query').click();await pairTable.waitFor();assert.match(await pairTable.innerText(),/合江/);
   await page.getByRole('button',{name:'方言词典',exact:true}).click();await page.locator('#dialect-results article').first().waitFor();
   await page.locator('#dialect-search').fill('天天');await page.locator('#dialect-scope').selectOption('historical');await page.locator('#dialect-find').click();await page.getByText('共 1 条',{exact:true}).waitFor();
   assert.match(await page.locator('#dialect-results').innerText(),/民国合江县志/);

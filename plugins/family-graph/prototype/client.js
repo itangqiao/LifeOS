@@ -128,7 +128,44 @@ $('node-pair').onclick=()=>{if(!selected)return;openPanel('pair');$('from').valu
 $('node-edit').onclick=()=>{if(!selected)return;openPanel('edit');$('operation').value='update-person';$('member').value=selected;fillMember();};
 $('find').onclick=()=>run(load);$('focus').onchange=()=>run(async()=>{selected=null;await load();});$('search').onkeydown=e=>{if(e.key==='Enter')run(load);};
 $('plus').onclick=()=>{zoom=Math.min(2,zoom+.2);render();};$('minus').onclick=()=>{zoom=Math.max(.4,zoom-.2);render();};$('reset').onclick=()=>run(async()=>{zoom=1;selected=null;$('search').value='';$('depth').value='';await load();});
-$('query').onclick=()=>run(async()=>{const r=await api({op:'pair',from:$('from').value,to:$('to').value});const out=$('pair-result');out.replaceChildren();for(const [label,item,dialect] of [['A → B',r.forward,r.forwardDialect],['B → A',r.reverse,r.reverseDialect]]){const p=document.createElement('p');p.className='result';p.textContent=label+'：'+(item.person.localTitle||item.titles.join('、')||'待确认')+'；地域候选：'+(dialect.map(x=>x.term).join('、')||'—')+'；路径：'+(item.path.join(' / ')||'—');out.append(p);}const evidence=document.createElement('p');evidence.textContent='生亲同辈证据：'+({full:'同父母',half:'仅一位共同生亲（双方均记录两位）',shared:'共同生亲记录，完整性待确认',unconfirmed:'暂无共同生亲证据'}[r.sibling?.kind]||'本人');out.append(evidence);status('双向查询完成');});
+function renderPairComparison(result,leftLabel,rightLabel){
+ const out=$('pair-comparison');out.replaceChildren();
+ const table=document.createElement('table');table.className='compare-table';
+ const head=table.createTHead().insertRow();
+ for(const name of ['称谓方向',leftLabel,rightLabel]){const th=document.createElement('th');th.scope='col';th.textContent=name;head.append(th);}
+ const body=table.createTBody(),sources=new Map();
+ for(const [label,relation] of [['A → B',result.forward],['B → A',result.reverse]]){
+  const tr=body.insertRow(),th=document.createElement('th');th.scope='row';th.textContent=label;tr.append(th);
+  for(const side of ['left','right']){
+   const td=tr.insertCell();
+   if(relation.status!=='resolved'){td.textContent='关系待确认';continue;}
+   if(!relation[side].length){td.textContent='暂无资料';continue;}
+   for(const entry of relation[side]){
+    const line=document.createElement('div'),term=document.createElement('strong'),note=document.createElement('small');
+    term.textContent=entry.term;note.textContent=({general:'地方候选',reference:'资料候选',historical:'历史记载'}[entry.usage])+' · '+entry.source.region+(entry.note?' · '+entry.note:'');
+    line.append(term,note);td.append(line);sources.set(entry.source.url,entry.source);
+   }
+  }
+ }
+ out.append(table);
+ for(const src of sources.values()){const p=document.createElement('p');p.className='compare-source';p.textContent=src.title+' · '+src.url;out.append(p);}
+}
+function pairSelection(){return {from:$('from').value,to:$('to').value,left:$('pair-left').value,right:$('pair-right').value,scope:$('pair-scope').value};}
+async function querySelectedPair(){
+ const selected=pairSelection(),out=$('pair-result');
+ out.replaceChildren();$('pair-comparison').replaceChildren();
+ if(selected.left===selected.right){status('请选择两个不同地区');return;}
+ const r=await api({op:'pair',from:selected.from,to:selected.to,regions:{left:selected.left,right:selected.right,scope:selected.scope}});
+ if(JSON.stringify(selected)!==JSON.stringify(pairSelection()))return;
+ for(const [label,item] of [['A → B',r.forward],['B → A',r.reverse]]){
+  const p=document.createElement('p');p.className='result';
+  p.textContent=label+'：'+(item.person.localTitle?'家族确认 '+item.person.localTitle+'；':'')+'标准称谓 '+(item.titles.join('、')||'待确认')+'；路径：'+(item.path.join(' / ')||'—');out.append(p);
+ }
+ const evidence=document.createElement('p');evidence.textContent='生亲同辈证据：'+({full:'同父母',half:'仅一位共同生亲（双方均记录两位）',shared:'共同生亲记录，完整性待确认',unconfirmed:'暂无共同生亲证据'}[r.sibling?.kind]||'本人');out.append(evidence);
+ renderPairComparison(r.comparison,$('pair-left').selectedOptions[0].textContent,$('pair-right').selectedOptions[0].textContent);status('双向查询完成');
+}
+$('query').onclick=()=>run(querySelectedPair);
+for(const id of ['from','to','pair-left','pair-right','pair-scope'])$(id).onchange=()=>{$('pair-result').replaceChildren();$('pair-comparison').replaceChildren();status('选择已更新，请点击双向查询');};
 $('operation').onchange=fillMember;$('member').onchange=fillMember;$('target').onchange=()=>{const t=records.titles.find(t=>t.from===$('member').value&&t.to===$('target').value);$('title').value=t?.title||'';invalidate();};
 for(const id of ['name','new-id','sex','year','kind','title'])$(id).oninput=invalidate;
 $('refresh').onclick=()=>run(async()=>{await refreshEditor();status('已刷新数据');});

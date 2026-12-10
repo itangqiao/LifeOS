@@ -84,3 +84,12 @@ export function compareDialect(query:string,left:Region,right:Region,scope:'mode
  const paths=new Set([...searchDialect(query,scope,left),...searchDialect(query,scope,right)].map(e=>e.path));
  return [...paths].sort((x,y)=>x.localeCompare(y,'zh-CN')).map(path=>({path,left:a.filter(e=>e.path===path),right:b.filter(e=>e.path===path)}));
 }
+
+/** Explicit relation comparison, including labelled historical evidence. Ambiguous
+ * or unresolved relations never receive inferred regional titles. */
+export function compareRelationDialect(relation:Relation,left:Region,right:Region,scope:'modern'|'historical'|'all'='all'){
+ const rows=compareDialect('',left,right,scope);
+ if(relation.status!=='resolved'||relation.path.length!==1)return {status:'uncertain' as const,left:[],right:[]};
+ const row=rows.find(x=>x.path===relation.path[0]);
+ return {status:'resolved' as const,left:row?.left??[],right:row?.right??[]};
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIALECT, SOURCES, dialectCandidates, searchDialect, compareDialect } from '../plugins/family-graph/src/dialect.ts';
+import { DIALECT, SOURCES, dialectCandidates, searchDialect, compareDialect, compareRelationDialect } from '../plugins/family-graph/src/dialect.ts';
 import type { Relation } from '../plugins/family-graph/src/model.ts';
 const r=(path:string[],status:Relation['status']='resolved'):Relation=>({person:{id:'x',name:'示例',sex:'male',localTitle:'自定义'},path,titles:['标准称谓'],status});
 test('dialect candidates preserve region, source and reference usage',()=>{
@@ -69,4 +69,15 @@ test('regional comparison respects era scope and rejects identical or invalid se
  assert.deepEqual(compareDialect('无匹配词条','luzhou','yongchuan'),[]);
  assert.throws(()=>compareDialect('','luzhou','luzhou'));
  assert.throws(()=>compareDialect('x'.repeat(121),'luzhou','yongchuan'));
+});
+
+
+test('pair comparison uses only the exact resolved path, keeps historical evidence separate and leaves custom titles unchanged',()=>{
+ const rel=r(['爸爸']),both=compareRelationDialect(rel,'luzhou','yongchuan');
+ assert.equal(both.status,'resolved');assert.deepEqual(both.left.map(e=>e.term),['老汉儿']);assert.deepEqual(both.right.map(e=>e.term),['爹']);assert.equal(both.right[0].usage,'historical');
+ assert.equal(rel.person.localTitle,'自定义');assert.deepEqual(compareRelationDialect(rel,'luzhou','yongchuan','modern').right,[]);
+ assert.deepEqual(compareRelationDialect(r(['爸爸','妈妈']),'luzhou','yongchuan'),{status:'uncertain',left:[],right:[]});
+ assert.deepEqual(compareRelationDialect(r(['爸爸'],'uncertain'),'luzhou','yongchuan'),{status:'uncertain',left:[],right:[]});
+ assert.deepEqual(compareRelationDialect(r(['爸爸的爸爸的妈妈']),'luzhou','yongchuan').left,[]);
+ assert.throws(()=>compareRelationDialect(rel,'luzhou','luzhou'));
 });
