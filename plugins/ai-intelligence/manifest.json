@@ -1,0 +1,13 @@
+{
+  "apiVersion": 1,
+  "id": "ai.intelligence",
+  "name": "AI 产品情报",
+  "version": "0.1.0",
+  "kind": "native",
+  "dependencies": [],
+  "entrypoints": {
+    "ui": "dist/index.html"
+  },
+  "capabilities": [],
+  "resources": []
+}
