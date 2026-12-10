@@ -25,3 +25,17 @@ tests/family-graph-resource-host-contract.test.ts 提供四个确定性内存契
 `node --experimental-strip-types --test tests/family-graph-resource.test.ts tests/family-graph-resource-host-contract.test.ts`
 
 使用 Node 22 内置测试执行器，不安装 npm 包、Graphviz 或 Chromium。独立 `Family resource contract` CI 提供 12 项确定性资源契约测试；完整家谱集成专项（含真实称谓库、布局、浏览器与生命周期）继续保留。独立测试结果不能替代完整专项或真实宿主事务验收。
+
+## Kernel 接入差距复核（C-24）
+依据 D-05e/D-07b，PR #35 head `04d786e94ed073eb2c44e4c1fd9c743926d4a52e`（仍为 Draft），独立 PostgreSQL 隔离 CI 48608711735 已成功。D 的内部 database-namespace.ts 复用 SDK resourceIdentity，要求 database/business + data.own 声明，生成稳定专属 schema/NOLOGIN 角色；CREATE-only 不认领已有对象，管理员持有 schema，运行角色无 schema CREATE。只读 catalog audit 检查连接身份、所有者 marker、角色属性、membership、schema/表/序列 ACL 与对象归属；结果仅为观察，不能代替事务中的权威复核。
+
+| 接入条件 | 当前 D 能力 | 家谱下一步 |
+|---|---|---|
+| 专属数据库身份 | 隔离原型与真实 PostgreSQL fixture | 等公共声明/profile 获准后再申报专属档案资源；当前 Manifest 保持静态 |
+| 初始 schema 与最小权限 | 内部 CREATE-only 计划及审查 | 等受信管理员迁移接口；已有对象冲突拒绝，不自动认领 |
+| 授权连接 | 未实现生产 broker | 等主体绑定、安装实例及受限事务连接；模块不自行获取管理员凭据 |
+| CAS 写入 | 模块内存契约已验收；真实宿主未接 | 同一权威事务复核读写授权、可写状态、安装实例及版本；原子更新规范档案 |
+| 保留/重装/迁移 | D 正在实现与审查；当前 database 不受现有 profile 支持 | 等真实保留重装、迁移及故障恢复；默认保留，清除需二次确认 |
+| 独立动态 UI | 未开放正式来源 | 保持虚构数据 loopback 原型及静态 CSP |
+
+待公共契约发布后，优先实现单档案事务适配器，再扩展浏览器真实授权验收。数据库设计建议使用单行规范 UTF-8 档案字节与宿主生成的不可复用版本，避免 JSONB 重新序列化改变规范字节；表结构、版本及 SQL 由 D/集成窗口确认后实现。该建议不是已经确定的数据库迁移。不得使用直接管理员连接绕过 broker，不开放真实资料录入。数据库隔离 fixture 的成功也不代表应用事务授权成功。
