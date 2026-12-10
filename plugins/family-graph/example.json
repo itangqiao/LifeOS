@@ -4,40 +4,47 @@
     {
       "id": "ego",
       "name": "示例成员",
-      "sex": "male"
+      "sex": "male",
+      "birthYear": 1995
     },
     {
       "id": "father",
       "name": "示例父亲",
-      "sex": "male"
+      "sex": "male",
+      "birthYear": 1968
     },
     {
       "id": "mother",
       "name": "示例母亲",
-      "sex": "female"
+      "sex": "female",
+      "birthYear": 1970
     },
     {
       "id": "grandfather",
       "name": "示例外祖父",
       "sex": "male",
-      "localTitle": "外公（示例，待家族确认）"
+      "localTitle": "外公（示例，待家族确认）",
+      "birthYear": 1945
     },
     {
       "id": "uncle",
       "name": "示例舅舅",
-      "sex": "male"
+      "sex": "male",
+      "birthYear": 1973
     }
   ],
   "links": [
     {
       "from": "father",
       "to": "ego",
-      "kind": "parent"
+      "kind": "parent",
+      "parentType": "biological"
     },
     {
       "from": "mother",
       "to": "ego",
-      "kind": "parent"
+      "kind": "parent",
+      "parentType": "biological"
     },
     {
       "from": "father",
@@ -47,12 +54,14 @@
     {
       "from": "grandfather",
       "to": "mother",
-      "kind": "parent"
+      "kind": "parent",
+      "parentType": "biological"
     },
     {
       "from": "grandfather",
       "to": "uncle",
-      "kind": "parent"
+      "kind": "parent",
+      "parentType": "biological"
     }
   ]
 }

@@ -1,6 +1,7 @@
 export type Sex = 'male' | 'female' | 'unknown';
 export type Person = { id: string; name: string; sex: Sex; birthYear?: number; localTitle?: string };
-export type Link = { from: string; to: string; kind: 'parent' | 'spouse' };
+export type ParentType = 'biological'|'adoptive'|'step'|'unspecified';
+export type Link = {from:string;to:string;kind:'parent';parentType?:ParentType}|{from:string;to:string;kind:'spouse';parentType?:never};
 export type Family = { focus: string; people: Person[]; links: Link[] };
 export type Calculator = (options: {text: string; sex: number; type: 'default'}) => string[];
 const idPattern = /^[a-zA-Z0-9_-]{1,40}$/;
@@ -39,7 +40,13 @@ export function parseFamily(value: unknown): Family {
     const pair = [from,to].sort().join(':');
     if (seen.has(pair)) throw Error('duplicate or conflicting link');
     seen.add(pair);
-    return {from,to,kind:l.kind};
+    if(l.kind==='spouse') {
+      if(l.parentType!==undefined) throw Error('parent type on spouse link');
+      return {from,to,kind:'spouse'};
+    }
+    const t=l.parentType;
+    if(t!==undefined&&t!=='biological'&&t!=='adoptive'&&t!=='step'&&t!=='unspecified') throw Error('invalid parent type');
+    return {from,to,kind:'parent',...(t===undefined?{}:{parentType:t})};
   });
   // Parent edges are directed; spouse edges do not imply parenthood.
   const visiting = new Set<string>(), done = new Set<string>();
@@ -53,19 +60,19 @@ export function parseFamily(value: unknown): Family {
   for (const p of people) visit(p.id);
   return {focus,people,links};
 }
-type Step = {to:string; word:string; known:boolean; edge:'up'|'down'|'spouse'};
+type Step = {to:string; word:string; known:boolean; edge:'up'|'down'|'spouse';parentType?:ParentType};
 export type Relation = {person:Person; path:string[]; titles:string[]; status:'self'|'resolved'|'uncertain'|'disconnected'};
 export function derive(family: Family, calculate: Calculator, target?:string): Relation[] {
   const persons = new Map(family.people.map(p=>[p.id,p]));
   const adjacency = new Map(family.people.map(p=>[p.id,[] as Step[]]));
-  const word = (target: string, male:string, female:string, unknown:string, edge:Step['edge']): Step => {
+  const word = (target: string, male:string, female:string, unknown:string, edge:Step['edge'],parentType?:ParentType): Step => {
     const sex = persons.get(target)!.sex;
-    return {to:target, word:sex==='male'?male:sex==='female'?female:unknown, known:sex!=='unknown',edge};
+    return {to:target, word:sex==='male'?male:sex==='female'?female:unknown, known:sex!=='unknown',edge,parentType};
   };
   for (const l of family.links) {
     if (l.kind==='parent') {
-      adjacency.get(l.from)!.push(word(l.to,'儿子','女儿','子女','down'));
-      adjacency.get(l.to)!.push(word(l.from,'爸爸','妈妈','父母','up'));
+      adjacency.get(l.from)!.push(word(l.to,l.parentType==='adoptive'?'养子':l.parentType==='step'?'继子':'儿子',l.parentType==='adoptive'?'养女':l.parentType==='step'?'继女':'女儿',l.parentType==='adoptive'?'养子女':l.parentType==='step'?'继子女':'子女','down',l.parentType));
+      adjacency.get(l.to)!.push(word(l.from,l.parentType==='adoptive'?'养父':l.parentType==='step'?'继父':'爸爸',l.parentType==='adoptive'?'养母':l.parentType==='step'?'继母':'妈妈',l.parentType==='adoptive'?'养父母':l.parentType==='step'?'继父母':'父母','up',l.parentType));
     } else {
       adjacency.get(l.from)!.push(word(l.to,'老公','老婆','配偶','spouse'));
       adjacency.get(l.to)!.push(word(l.from,'老公','老婆','配偶','spouse'));
@@ -122,6 +129,14 @@ export function derive(family: Family, calculate: Calculator, target?:string): R
     let uncertain=overflow.has(person.id)||candidates.some(p=>p.some(s=>!s.known));
     for(const path of candidates) {
       if(path.some(s=>!s.known)) continue;
+      // Never send explicit non-biological links through a calculator that
+      // assumes ordinary kinship. Direct labels follow the recorded edge;
+      // longer special paths remain available for manual confirmation.
+      if(path.some(s=>s.parentType==='adoptive'||s.parentType==='step')) {
+        if(path.length===1) all.add(path[0].word);
+        else uncertain=true;
+        continue;
+      }
       // The calculator's traditional assumptions may collapse a parent's
       // spouse or spouse's child into a biological parent/child. The explicit
       // graph does not establish that link; preserve the observed path only.

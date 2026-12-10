@@ -41,3 +41,11 @@ node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family
 ```
 
 查询输出双向路径与候选 JSON，可能包含私人信息，仅在私有本机使用。改变视角时清除派生视图中的原视角 localTitle，原始 JSON 不修改。生成新快照仍需通过现有插件管理安装；正式原地更新或动态切换 UI 待插件引擎支持。上一轮 8 项模块测试、真实关系库和 PNG 生成通过；独立 CI 的启用断言使用了错误的 ID 字段，本轮改为 manifest.id 并增加停用、重装及视角验证，最新 CI 待确认。
+
+## 第四轮：显式亲属类型与已记录排行
+
+parent 边可选 parentType: biological / adoptive / step / unspecified。旧数据缺省仍为亲子（类型未确认），不会自动提升为生亲。养亲和继亲的直接称谓由明确边产生；涉及此类边的多跳路径保留待确认，避免关系库把它们自动归为生亲。配偶边不接受 parentType。
+
+siblingEvidence 按两方各有两个明确生亲父母且共享父母数量区分 full / half；仅有共享父母证据为 shared，未建立证据为 unconfirmed。它是单独的证据接口，不把传统标准称谓强行改成半血缘标签。recordedSiblingGroups 按明确生亲父母分组，仅在记录中的每位子女出生年份互异且已知时计算组内顺序；未记录家庭成员及家庭排行不可推断。报告新增明确关系表及原生 details 可折叠排行，兼容现有无脚本 CSP。
+
+独立 Chromium 测试新增桌面/手机视口、实际静态 origin PNG 加载、折叠排行、横向溢出、无额外 HTTP 请求及停用/启用访问；不修改共享浏览器测试或根 lockfile。测试结果以最新 CI 为准，非人工像素审查。
