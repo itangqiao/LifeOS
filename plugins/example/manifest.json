@@ -1,0 +1,33 @@
+{
+  "apiVersion": 1,
+  "id": "example.notes",
+  "name": "示范笔记插件",
+  "version": "0.1.0",
+  "kind": "native",
+  "dependencies": [],
+  "entrypoints": {
+    "ui": "dist/index.html",
+    "service": "dist/service.js"
+  },
+  "capabilities": [
+    "data.own",
+    "tasks.submit"
+  ],
+  "resources": [
+    {
+      "kind": "database",
+      "key": "notes",
+      "retention": "business"
+    },
+    {
+      "kind": "file",
+      "key": "attachments",
+      "retention": "business"
+    },
+    {
+      "kind": "cache",
+      "key": "preview",
+      "retention": "runtime"
+    }
+  ]
+}
