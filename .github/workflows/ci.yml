@@ -144,7 +144,7 @@ jobs:
           export LIFEOS_APPROVAL_HOME="$LIFEOS_DATA_DIR/runtime-approvals"
           export LIFEOS_MANAGED_HOME="$LIFEOS_DATA_DIR/managed-tools"
           node --experimental-strip-types scripts/runtime-query-fixture.ts
-          node scripts/lifeos.mjs start > /tmp/lifeos-server.log 2>&1 &
+          NODE_OPTIONS="--import=$PWD/scripts/kernel-task-web-fetch-fixture.mjs" node scripts/lifeos.mjs start > /tmp/lifeos-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
           for i in $(seq 1 15); do

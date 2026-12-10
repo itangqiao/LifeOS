@@ -7,6 +7,7 @@ import {collectFullIntelligence} from '../../plugins/ai-intelligence/src/full-co
 import {loadMembershipView} from '../../plugins/ai-intelligence/src/membership-integration.ts';
 import {loadHistoryDashboard} from '../../plugins/ai-intelligence/src/history-dashboard.ts';
 import type {ReleaseReport} from '../../plugins/ai-intelligence/src/releases.ts';
+import intelligenceManifest from '../../plugins/ai-intelligence/manifest.json' with {type:'json'};
 
 const task='ai.intelligence.refresh' as const,plugin='ai.intelligence';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -48,7 +49,7 @@ async function records(dir:string){
  const names=await readdir(dir);if(names.length>502)throw Error('kernel task history capacity exceeded');
  const result:TaskReceipt[]=[];
  for(const name of names.sort()){
-  if(name==='.lock'||name==='.control-lock'){await privateDirectory(join(dir,name));continue;}
+  if(name==='.lock'||name==='.control-lock'){try{await privateDirectory(join(dir,name));}catch(e){if(!missing(e))throw e;}continue;}
   if(!name.endsWith('.json')||!uuid.test(name.slice(0,-5)))throw Error('unexpected kernel task artifact; inspect before recovery');
   const p=join(dir,name),s=await lstat(p);
   if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>4096||(s.mode&0o077)!==0||(typeof process.getuid==='function'&&s.uid!==process.getuid()))throw Error('unsafe kernel task receipt');
@@ -71,14 +72,24 @@ async function observeLock(dir:string,name='.lock'){
  try{await privateDirectory(join(dir,name));return true;}
  catch(e){if(missing(e))return false;throw e;}
 }
+type TaskSummaryBase=Pick<TaskBase,'id'|'task'|'pluginId'|'startedAt'>;
+type TaskSummary=TaskSummaryBase&(
+ {state:'running';phase:'collecting'|'cancel-requested'|'publishing'|'unknown';finishedAt?:never}|
+ {state:'cancelled'|'unconfirmed';finishedAt:string;phase?:never}|
+ {state:'succeeded';finishedAt:string;phase?:never;checkedAt:string;changed:boolean;changeCount:number;historicalSources:number}
+);
+function summarizeTask(r:TaskReceipt):TaskSummary{
+ const base={id:r.id,task:r.task,pluginId:r.pluginId,startedAt:r.startedAt};
+ if(r.state==='running')return {...base,state:r.state,phase:r.phase??'unknown'};
+ if(r.state==='succeeded')return {...base,state:r.state,finishedAt:r.finishedAt,checkedAt:r.checkedAt,changed:r.changed,changeCount:r.changeCount,historicalSources:r.historicalSources};
+ return {...base,state:r.state,finishedAt:r.finishedAt};
+}
 export async function observeKernelTasks(staticRoot:string){
  const dir=await directory(staticRoot,false);
  const before=dir?(await observeLock(dir)||await observeLock(dir,'.control-lock')):false,rows=dir?await records(dir):[],after=dir?(await observeLock(dir)||await observeLock(dir,'.control-lock')):false;
  return {checkedAt:new Date().toISOString(),advisory:true as const,locked:before||after,total:rows.length,
   running:rows.filter(r=>r.state==='running').length,unconfirmed:rows.filter(r=>r.state==='unconfirmed').length,
-  records:rows.slice(0,100).map(r=>({id:r.id,task:r.task,pluginId:r.pluginId,state:r.state,startedAt:r.startedAt,
-   ...(r.state==='running'?{phase:r.phase??'unknown'}:{finishedAt:r.finishedAt}),
-   ...(r.state==='succeeded'?{checkedAt:r.checkedAt,changed:r.changed,changeCount:r.changeCount,historicalSources:r.historicalSources}:{})}))};
+  records:rows.slice(0,100).map(summarizeTask)};
 }
 export type KernelTaskSnapshot=Awaited<ReturnType<typeof observeKernelTasks>>;
 /** A short separate control lock serializes cancellation and the irreversible
@@ -179,7 +190,7 @@ export async function runIntelligenceTask(staticRoot:string,expected:Plan,collec
   if(previous.length>=500)throw Error('kernel task history capacity exceeded');
   if(previous.some(x=>x.state==='running'))throw Error('unresolved kernel task; inspect before recovery');
   await manager.staticRefreshPlan(plugin);
-  const manifest=JSON.parse(await readFile(new URL('../../plugins/ai-intelligence/manifest.json',import.meta.url),'utf8'));
+  const manifest=intelligenceManifest;
   const row:TaskBase={schema:1,id:randomUUID(),task,pluginId:plugin,startedAt:new Date().toISOString(),expectedSha256:bound.sha256};
   await withControl(dir,()=>save(dir,{...row,state:'running',phase:'collecting'}));
   manager.bindPublication(()=>withControl(dir,async()=>{
@@ -201,7 +212,7 @@ export async function runIntelligenceTask(staticRoot:string,expected:Plan,collec
   }catch{
    // A failure can happen after the refresh CAS committed. Do not label it
    // a definite rollback, save raw source errors or blindly retry.
-   return withControl(dir,async()=>{
+   return await withControl(dir,async()=>{
     const active=await currentRunning(dir,row.id);
     const terminal:TaskReceipt={...row,state:active.phase==='cancel-requested'?'cancelled':'unconfirmed',finishedAt:new Date().toISOString()};
     await save(dir,terminal);return terminal;

@@ -1,5 +1,11 @@
 # 窗口 D · 插件引擎交接
 
+## D-10e：P0 构建修复与 Web 实际执行/取消验收
+- 基线 #78 be1635a；Foundation 48626227187 core/OCI/live probe 成功、application TS2339 失败，三业务 48626227227 build 同因失败，真实任务 48626227197 与 Family 48626227300 成功。main 0c41dad；继续独立 D PR，不沿用旧成功冒充本轮验收。
+- 显式 TaskSummary 判别联合修复 finishedAt/phase 类型错误，继续脱敏 GET；取消终结分支 await 控制锁内写入再释放外层 task lock，避免提前释放。观察时容忍已释放的短控制锁；其他异常文件继续拒绝。受信 Manifest 以标准 JSON import 固定打包，兼容 Node22 CLI/Next 构建，避免依赖编译后的 import.meta.url 路径。
+- 扩展实际 Chromium 操作：通过真实 POST preview/run 完成任务，核对持久收据、全新鲜来源和 HTML；再经页面取消第二次执行，断言精确任务 ID、拒绝取消已完成记录、持久 cancel-requested、最终 cancelled、旧页面字节完全相同。仅 Foundation application 的 CI 启动命令使用 Node preload 测试 fixture（固定官方 URL 响应与临时 gate），无产品测试后门；原真实联网 CLI 专项仍独立。新验收需最新 CI 实际通过，未经验证不得宣称完成。
+- 本轮未新增产品功能、业务模块、SDK 或依赖。P0：本轮 core/typecheck/build/Chromium、三业务与集成审查；用户本机拉取重启验收。P1：定时任务/日报、家谱统一 Broker、正式认证/DB 与升级回滚按需求。P2：界面及额外适配器暂缓。首个任务闭环验收通过后停止无必要扩展，交集成窗口合并。
+
 ## D-10d：P0 本机业务任务执行与提交前取消
 - 基线 #78 dcc078c，Foundation 48625550366 core/OCI 成功、独立旧 live probe 失败、application 运行；真实任务 48625532947/48625550322 均通过；Family/三业务查询时运行，main db08357。沿独立 D PR。
 - 复用固定 AI 刷新与 CAS；POST /api/kernel-tasks 仅本机 Host + exact Origin、拒绝跨来源、JSON 2KiB 严格字段、固定 preview/run/cancel 与精确确认、任务 plan token/page SHA。Web 请求等待实际任务结束，状态继续轮询；无通用命令、路径、URL、注入 collector 或任意任务。非生产认证，禁止公网/反向代理暴露。返回仅 id/state 或预览所需 token/SHA，历史 GET 继续脱敏。
