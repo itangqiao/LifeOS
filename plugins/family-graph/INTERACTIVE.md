@@ -1,6 +1,6 @@
 # 动态家谱开发原型（仅开发验收）
 
-静态版 family.graph 已作为 SDK v1 插件交付。此原型用于验证未来动态图谱交互，不是可安装插件或生产服务，禁止使用真实家庭资料、绑定公网或反向代理暴露。
+静态版 family.graph 已作为 SDK v1 插件交付。默认模式用于虚构资料交互演示。新增显式本机档案编辑模式，供可信单用户桌面使用；仍未接入 LifeOS 动态宿主。禁止绑定公网或反向代理暴露。
 
 ## 运行
 在仓库根目录，Node 22、Graphviz 安装后执行：
@@ -28,3 +28,17 @@ resource-port.ts 将已校验档案与宿主存储解耦：读取单个已绑定
 
 ### 资源端口安全补强 C-17
 候选摘要绑定资源 ID、安装实例、宿主版本与规范档案摘要（非认证凭证），防止跨资源/重装/版本误用。宿主读取必须返回规范 v1 档案，拒绝历史原始 JSON、非规范字段和非法 UTF-8；迁移仍由已有显式离线工具处理。CAS 抛错、返回未知状态或无效新版本时报告 outcome-unknown，必须重新读取权威状态，禁止自动重试或声称未写入。宿主应在同一事务内复核绑定、授权、启停和版本；该端口不能证明宿主真实执行这些约束。无生产接入。
+
+## 核心使用：本机新建、编辑、保存、继续编辑
+
+先按上文安装 relationship.js 与 Graphviz。在可信单用户电脑上执行：
+```sh
+mkdir -p "$HOME/.lifeos/family"
+chmod 700 "$HOME/.lifeos/family"
+node --experimental-strip-types plugins/family-graph/prototype.mjs --local-new --save-dir "$HOME/.lifeos/family"
+```
+打开终端 URL，初始只有“我”。通过成员编辑新增亲属、建立关系、确认修改；点击“保存新版本”将规范档案写入指定私有目录（0600、随机文件名、独占创建）。原档案和旧版本保留。关闭进程前先保存；重新打开时将实际保存的文件名填入：
+```sh
+node --experimental-strip-types plugins/family-graph/prototype.mjs --local-archive "$HOME/.lifeos/family/实际保存文件.json" --save-dir "$HOME/.lifeos/family"
+```
+此模式依赖可信本机用户与目录；不防本机其他恶意进程，禁止共享电脑、公网或反向代理。文件明文，禁止提交仓库；已有加密备份 CLI 可用于备份。浏览器无法选择任意服务端路径；启动参数由本机操作者指定。没有数据库或生产插件授权，不改变静态插件 CSP。静态插件仍可通过 generate.mjs 从保存档案生成并安装。
