@@ -1,5 +1,13 @@
 # 窗口 D · 插件引擎交接
 
+## D-03c：持久停用请求与收据清理确认
+- 本轮开始 main 877aeb5，PR #32 head 4e7c59c 的 CI 48594235832 四个 job 全成功。继续独立分支，提交前重新核实归属。
+- 新增 managed-drain.ts：以插件 ID、installationId、stateVersion 的 SHA256 绑定 .drain-<hash> 目录，原子 mkdir、幂等、异常标记 fail-closed。读取器识别安全标记目录。停用请求可在现有运行锁占用期间通过原子收据读取登记；无锁读取只用于请求/观察，不作为清理确认。
+- 新增 CLI request-drain <id> <token> --confirm-local-drain、drain-status <id>、finish-drain <id> <token> --confirm-local-drain；保留既有命令。request 不执行 stop、不宣称停止；run 在准备及最终准入点拒绝同 revision 标记，已准入运行仍可能启动/完成；finish 在 catalog/managed 锁中核实 revision、规划及所有历史未决收据清除后提交 disabled，再清理旧标记。运行期间通过现有 stop/recover 通道由操作者控制；finish fail-fast，重试前刷新。
+- 旧 disable 继续只保存期望状态、允许应急停用，重启用仍须审批和未决收据检查。旧 revision 标记不会影响重装/新版本；崩溃或并发旧请求可能留下无效标记目录，当前保留、待安全 GC；不可自动删锁。持久性指正常文件系统与进程重启，未承诺断电 fsync 或分布式一致性。
+- 新增 2 项测试：真实持久审批/运行收据及注入活动运行、独立实例请求、持锁拒绝 finalize、后续调度阻断、未决收据阻断、清理后停用、旧 token 与兼容 disable。CI 待核实。SDK/HTTP API/数据库格式保持，新增本地 CLI 命令及 managed store 内部标记目录（旧二进制升级前停机）。
+- 仍限制独立 managed tool；未开放混合依赖、自动主动停止、跨表事务。下一轮优先扩展真实 OCI 活动停用与异常恢复验收，完善调度门状态观察。
+
 ## D-03b：权威准入与实际启停/运行门
 - 基线 main 36c869f（集成窗口已合并 PR #30），其 PR CI 48593113777 四个 job 全成功。新独立分支 feat/kernel-runtime-admission。
 - 静态启停调用 planCatalogActivation，保留旧 token、错误语义与独立依赖限制。managed 停用调用规划，启用在现有 approval 锁及未决收据检查后，由 catalog-admission.ts 核实审批 ID、规范 Manifest 摘要、版本、digest、profile、注册 revision 与期望开关，仅目标标记 ready。其他动态模块仍 unknown。
@@ -43,6 +51,6 @@
 
 ## 下一轮
 1. 核实 D-02a 新 PR 最新 head 的 core、application、oci-experiment、独立 live probe；通过后交集成窗口。
-2. 权威 revision、图预检、进程竞争测试、资格规划及目标 admission 已接入；下一步调度门与实际停止确认。
+2. 权威 revision、资格规划、准入及持久停用请求/收据确认已接入；下一步真实 OCI 停用与恢复验收。
 3. 混合父子启停、调度准入、活动运行确认、可恢复事务。逐步开放动态依赖声明，禁止提前扩大 managed profile。
 4. 资源归属、数据库隔离、升级/回滚、权限与任务调度。
