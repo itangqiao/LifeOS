@@ -75,6 +75,10 @@ jobs:
           busybox_digest="docker.io/library/busybox@${busybox_digest##*@}"
           node --experimental-strip-types scripts/plugin-oci-isolation-smoke.ts "$busybox_digest"
           test -z "$(docker ps -aq --filter label=lifeos.plugin=ci.isolation)"
+          docker pull docker.io/library/memcached:alpine
+          active_digest=$(docker image inspect docker.io/library/memcached:alpine --format '{{index .RepoDigests 0}}')
+          active_digest="docker.io/library/memcached@${active_digest##*@}"
+          node --experimental-strip-types scripts/plugin-oci-active-smoke.ts "$active_digest"
   application:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

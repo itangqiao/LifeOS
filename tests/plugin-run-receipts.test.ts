@@ -38,3 +38,11 @@ test('corrupt and symlink receipts refuse inspection',()=>fixture(async(s,dir)=>
  await rm(join(dir,runId+'.json'));await writeFile(join(dir,runId+'.json'),'{}');
  await s.locked(async root=>{await assert.rejects(s.read(root,runId),/invalid/);});
 }));
+
+test('specific receipt can be read while writer lock is held',()=>fixture(async(s)=>{
+ await s.locked(async root=>{
+  await s.journal(root,'daemon-a').begin(base);
+  assert.equal((await s.readCurrent(runId)).state,'pending');
+  await assert.rejects(s.readCurrent('../other'),/invalid run ID/);
+ });
+}));
