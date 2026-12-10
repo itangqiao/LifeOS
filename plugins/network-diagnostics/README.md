@@ -78,7 +78,7 @@ node --experimental-strip-types --test tests/plugin-network-diagnostics.test.ts 
 node --experimental-strip-types scripts/plugin-validate.ts plugins/network-diagnostics/manifest.json
 ```
 
-测试包含模拟 DNS/TLS、IPv6 失败语义、本机 CONNECT 200/407、隧道 TLS 失败、显式 DNS 对照与逐族网关、转义及真实 Supervisor 生命周期；实时外网探测需在用户实际网络执行。CI 由既有 tests/*.test.ts、typecheck/build 与浏览器回归覆盖基础设施；本插件浏览器页面专项验收待补。
+测试包含模拟 DNS/TLS、IPv6 失败语义、本机 CONNECT 200/407、隧道 TLS 失败、显式 DNS 对照与逐族网关、转义及真实 Supervisor 生命周期；实时外网探测需在用户实际网络执行。CI 由既有 tests/*.test.ts、typecheck/build 与浏览器回归覆盖基础设施；本插件专属 .github/workflows/network-diagnostics.yml 使用离线固定数据进行导入、启用、隔离预览、趋势/监测显示、移动宽度、停用及卸载测试；不执行真实外网测量。
 
 ## 后续
 

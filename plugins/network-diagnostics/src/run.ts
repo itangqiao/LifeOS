@@ -61,7 +61,7 @@ export async function runNetworkCli(args:string[]){
  if(snapshot&&previous){
   report.history=analyzeHistory(previous.snapshots,snapshot,previous.skipped);
   if(monitor){
-   const config=createHash('sha256').update(JSON.stringify([samples,port??null,socksPort??null,egress])).digest('hex');
+   const config=createHash('sha256').update(JSON.stringify([samples,port??null,socksPort??null,egress,server??null,trace??null,traceFamily??null,traceTarget??null,globalping??null,locations??null,asnLookup])).digest('hex');
    const last=previous.snapshots.filter(s=>s.monitor&&s.checkedAt<snapshot.checkedAt).at(-1)?.monitor;
    snapshot.monitor=evaluateMonitor(snapshot,report.history,config,last);
    report.history.monitor=snapshot.monitor;
