@@ -48,6 +48,8 @@ jobs:
             sleep 1
           done
           LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node plugins/network-diagnostics/tests/browser-smoke.mjs "$LIFEOS_DATA_DIR/network.lifeos-plugin"
+      - name: Offline dynamic configuration prototype
+        run: LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node --experimental-strip-types plugins/network-diagnostics/tests/prototype-browser.mjs
       - name: Print server log on failure
         if: failure()
         run: cat /tmp/lifeos-network-server.log 2>/dev/null || true
