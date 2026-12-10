@@ -49,3 +49,15 @@ parent 边可选 parentType: biological / adoptive / step / unspecified。旧数
 siblingEvidence 按两方各有两个明确生亲父母且共享父母数量区分 full / half；仅有共享父母证据为 shared，未建立证据为 unconfirmed。它是单独的证据接口，不把传统标准称谓强行改成半血缘标签。recordedSiblingGroups 按明确生亲父母分组，仅在记录中的每位子女出生年份互异且已知时计算组内顺序；未记录家庭成员及家庭排行不可推断。报告新增明确关系表及原生 details 可折叠排行，兼容现有无脚本 CSP。
 
 独立 Chromium 测试新增桌面/手机视口、实际静态 origin PNG 加载、折叠排行、横向溢出、无额外 HTTP 请求及停用/启用访问；不修改共享浏览器测试或根 lockfile。测试结果以最新 CI 为准，非人工像素审查。
+
+## 第五轮：私有档案与多视角称谓
+
+输入支持原 JSON 与 version 1 私有档案（format: lifeos.family, version: 1, family）。titles 以 from/to/title 存储方向明确的家庭称谓；旧 localTitle 迁移到原 focus 对应方向，切换视角时仅投影当前方向，切回仍可恢复原称谓。上限 640 条；重复、冲突、自身及悬空引用拒绝。档案序列化去除派生 localTitle。
+
+```sh
+node --experimental-strip-types plugins/family-graph/edit.mjs export plugins/family-graph/example.json .lifeos/family-base.json
+node --experimental-strip-types plugins/family-graph/edit.mjs edit .lifeos/family-base.json .lifeos/family-next.json plugins/family-graph/example-edits.json
+node --experimental-strip-types plugins/family-graph/query.mjs .lifeos/family-next.json father ego
+```
+
+支持 add-person、update-person（完整替换成员字段，ID 固定）、remove-person、add-link、remove-link、set-title、remove-title、set-focus；批次 1–80 项按顺序验证。先明确删除关联边和称谓、切换中心再删除成员；不级联猜测或删除关联。任何失败均不写输出。私有文件只允许新建，0600 权限，同目录临时文件完整写入后独占发布；禁止覆盖旧档案，输入拒绝最终符号链接和超限文件。请在可信私有目录操作；不提供目录级权限管理、加密备份、跨进程编辑锁、断电持久化或正式数据库。导出的 JSON 含全部个人关系，严禁公开。生成包及查询均兼容档案格式；正式动态前端待窗口 D 的安全运行与数据契约。

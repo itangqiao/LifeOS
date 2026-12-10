@@ -2,7 +2,8 @@ export type Sex = 'male' | 'female' | 'unknown';
 export type Person = { id: string; name: string; sex: Sex; birthYear?: number; localTitle?: string };
 export type ParentType = 'biological'|'adoptive'|'step'|'unspecified';
 export type Link = {from:string;to:string;kind:'parent';parentType?:ParentType}|{from:string;to:string;kind:'spouse';parentType?:never};
-export type Family = { focus: string; people: Person[]; links: Link[] };
+export type FamilyTitle = {from:string;to:string;title:string};
+export type Family = { focus: string; people: Person[]; links: Link[]; titles?:FamilyTitle[] };
 export type Calculator = (options: {text: string; sex: number; type: 'default'}) => string[];
 const idPattern = /^[a-zA-Z0-9_-]{1,40}$/;
 function record(value: unknown): Record<string, unknown> {
@@ -58,7 +59,28 @@ export function parseFamily(value: unknown): Family {
     visiting.delete(key); done.add(key);
   }
   for (const p of people) visit(p.id);
-  return {focus,people,links};
+  const entries=raw.titles??[];
+  if(!Array.isArray(entries)||entries.length>640) throw Error('invalid family titles');
+  const titles=new Map<string,FamilyTitle>();
+  const key=(from:string,to:string)=>from+':'+to;
+  for(const item of entries) {
+    const t=record(item),from=id(t.from),to=id(t.to);
+    if(from===to||!ids.has(from)||!ids.has(to)) throw Error('invalid title endpoints');
+    if(titles.has(key(from,to))) throw Error('duplicate family title');
+    titles.set(key(from,to),{from,to,title:label(t.title,60)});
+  }
+  // Migrate legacy localTitle to its original directional viewpoint.
+  for(const p of people) if(p.localTitle!==undefined) {
+    if(p.id===focus) throw Error('self title is reserved');
+    const existing=titles.get(key(focus,p.id));
+    if(existing&&existing.title!==p.localTitle) throw Error('conflicting family title');
+    if(!existing) titles.set(key(focus,p.id),{from:focus,to:p.id,title:p.localTitle});
+  }
+  if(titles.size>640) throw Error('too many family titles');
+  return {focus,people:people.map(({localTitle,...p})=>{
+    const title=titles.get(key(focus,p.id))?.title;
+    return {...p,...(title===undefined?{}:{localTitle:title})};
+  }),links,...(titles.size?{titles:[...titles.values()]}:{})};
 }
 type Step = {to:string; word:string; known:boolean; edge:'up'|'down'|'spouse';parentType?:ParentType};
 export type Relation = {person:Person; path:string[]; titles:string[]; status:'self'|'resolved'|'uncertain'|'disconnected'};
@@ -158,8 +180,9 @@ export function derive(family: Family, calculate: Calculator, target?:string): R
  * must never inherit those labels as if they were confirmed for that person. */
 export function changeFocus(family:Family, focus:string):Family {
   if(!family.people.some(p=>p.id===focus)) throw Error('unknown focus');
-  if(focus===family.focus) return family;
-  return {...family,focus,people:family.people.map(({localTitle,...person})=>person)};
+  const original=parseFamily(family);
+  if(focus===original.focus) return original;
+  return parseFamily({...original,focus,people:original.people.map(({localTitle,...person})=>person)});
 }
 export function queryPair(family:Family, from:string, to:string, calculate:Calculator) {
   const forward=derive(changeFocus(family,from),calculate,to)[0];

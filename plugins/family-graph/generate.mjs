@@ -1,18 +1,16 @@
-import { lstat, readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { parseFamily, derive, changeFocus } from './src/model.ts';
+import { derive, changeFocus } from './src/model.ts';
 import { familyDot, buildFamilyPackage } from './src/report.ts';
 
+import { decodeFamily } from './src/archive.ts';
+import { readPrivate } from './src/private-files.ts';
 async function main() {
   const [input,output,...extra]=process.argv.slice(2);
   if(!input||!output||(extra.length!==0&&(extra.length!==2||extra[0]!=='--focus'))||!output.endsWith('.lifeos-plugin')) throw Error('Usage: node --experimental-strip-types plugins/family-graph/generate.mjs <private.json> <output.lifeos-plugin> [--focus ID]');
-  const stat=await lstat(input);
-  if(!stat.isFile()||stat.size>128*1024) throw Error('invalid input file');
-  const bytes=await readFile(input);
-  if(bytes.length>128*1024) throw Error('input too large');
-  const original=parseFamily(JSON.parse(bytes.toString('utf8')));
+  const original=decodeFamily(await readPrivate(input));
   const family=extra.length?changeFocus(original,extra[1]):original;
   const calculate=createRequire(import.meta.url)('relationship.js');
   if(typeof calculate!=='function') throw Error('relationship.js unavailable');

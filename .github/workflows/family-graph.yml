@@ -35,7 +35,12 @@ jobs:
           trap 'rm -rf "$temp"' EXIT
           export LIFEOS_PLUGIN_HOME="$temp/store"
           node --experimental-strip-types --test tests/family-graph*.test.ts
-          node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json "$temp/family.lifeos-plugin"
+          node --experimental-strip-types plugins/family-graph/edit.mjs export plugins/family-graph/example.json "$temp/archive.json"
+          node --experimental-strip-types plugins/family-graph/edit.mjs edit "$temp/archive.json" "$temp/edited.json" plugins/family-graph/example-edits.json
+          node --experimental-strip-types plugins/family-graph/query.mjs "$temp/edited.json" father ego > "$temp/edited-pair.json"
+          node -e "const p=require('$temp/edited-pair.json');if(p.forward.person.localTitle!=='幺儿')process.exit(1)"
+          if node --experimental-strip-types plugins/family-graph/edit.mjs export "$temp/archive.json" "$temp/edited.json"; then exit 1; fi
+          node --experimental-strip-types plugins/family-graph/generate.mjs "$temp/archive.json" "$temp/family.lifeos-plugin"
           node --experimental-strip-types plugins/family-graph/integration-smoke.mjs "$temp/family.lifeos-plugin"
           node --experimental-strip-types scripts/plugin-package.ts inspect "$temp/family.lifeos-plugin"
           node --experimental-strip-types scripts/plugin-supervisor.ts install "$temp/family.lifeos-plugin"
