@@ -1,6 +1,7 @@
 'use client';
 import { useEffect,useState,useRef } from 'react';
 import Link from 'next/link';
+import RuntimeRuns from './runtime-runs';
 import { Blocks, Package, RefreshCw, Search, Upload, ChevronRight, ArrowLeft } from 'lucide-react';
 import type { PluginManifest } from '@/packages/plugin-sdk/src/index';
 import type { UninstallPlan, ActivationSnapshot } from '@/src/supervisor/filesystem';
@@ -18,6 +19,7 @@ export default function PluginCenter(){
  const [plugins,setPlugins]=useState<PluginManifest[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[query,setQuery]=useState('');
  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState<Preview|null>(null),[plan,setPlan]=useState<UninstallPlan|null>(null),[stage,setStage]=useState<1|2>(1),[data,setData]=useState<'keep'|'purge'>('keep'),[confirmation,setConfirmation]=useState('');
  const [activation,setActivation]=useState<ActivationSnapshot|null>(null),[view,setView]=useState<{id:string;html:string;rendered?:boolean}|null>(null);
+ const [showRuns,setShowRuns]=useState(false);
  const [health,setHealth]=useState<ServiceHealth|null>(null);
  const input=useRef<HTMLInputElement>(null);
  const operation=useRef(false);
@@ -51,6 +53,8 @@ export default function PluginCenter(){
  <div className="alert info">仅可信本机开发。支持静态文件安装、启停、源码与隔离页面预览；动态执行、权限授予、升级和数据库清理尚未开放。安装包完整性校验不代表发布者可信。</div>
  <section className="panel plugin-health"><div><strong>独立页面服务</strong><p className="muted">127.0.0.1:3001 · {health?.checkedAt?new Date(health.checkedAt).toLocaleTimeString('zh-CN'):'检查中'}</p></div><span className={'status '+(health?.state==='ready'?'on':'')} role="status">{health?.state==='ready'?'页面服务就绪':health?.state==='mismatch'?'服务或存储不匹配':health?.state==='unavailable'?'页面服务不可用':'检查中'}</span><button className="btn" onClick={refreshHealth}>检测服务</button></section>
  {busy&&<p role="status" className="plugin-working">{busy}…</p>}{error&&!plan&&<div role="alert" className="alert error">{error}</div>}{notice&&<div role="status" className="alert success">{notice}</div>}
+ <div className="tabs plugin-view-tabs"><button className={!showRuns?'active':''} onClick={()=>setShowRuns(false)}>安装与管理</button><button className={showRuns?'active':''} disabled={!!plan||locked} onClick={()=>setShowRuns(true)}>运行记录</button></div>
+ {showRuns?<RuntimeRuns/>:<>
  <section className="panel plugin-upload"><h2>安装本地插件</h2><div className="plugin-controls"><label className="plugin-file"><Upload size={18}/><span>选择 .lifeos-plugin 文件</span><input ref={input} type="file" accept=".lifeos-plugin" disabled={locked||!!plan} onChange={e=>{setFile(e.target.files?.[0]??null);setPreview(null);}}/></label><button className="btn" disabled={!file||locked||!!plan} onClick={inspect}>检查安装包</button></div>
  {preview&&<div className="plugin-preview"><strong>{preview.manifest.name} · {preview.manifest.version}</strong><p className="muted">{preview.manifest.id} · {kindLabel[preview.manifest.kind]} · {preview.files} 个文件 · {preview.bytes} 字节</p><p>父模块：{preview.manifest.parent??'无'}；依赖：{preview.manifest.dependencies.map(d=>d.id+'@'+d.version).join('、')||'无'}</p><p>请求能力：{preview.manifest.capabilities.join('、')||'无'}</p><p>业务资源：{preview.manifest.resources.filter(r=>r.retention==='business').map(r=>r.kind+':'+r.key).join('、')||'无'}</p><button className="btn primary" disabled={locked||!!plan} onClick={install}>确认安装文件</button> <button className="btn" disabled={locked} onClick={clearFile}>取消</button></div>}
  </section>
@@ -63,5 +67,6 @@ export default function PluginCenter(){
  {stage===2&&<><label className="radio-row"><input type="radio" name="data" checked={data==='keep'} disabled={locked} onChange={()=>{setData('keep');setConfirmation('');}}/>保留业务数据（默认）</label><label className="radio-row"><input type="radio" name="data" checked={data==='purge'} disabled={locked} onChange={()=>setData('purge')}/>彻底删除受影响插件的专属业务文件</label>{data==='purge'&&<label className="plugin-confirm">输入插件 ID {plan.id} 以二次确认删除<input value={confirmation} onChange={e=>setConfirmation(e.target.value)} disabled={locked}/></label>}</>}
  {error&&<div role="alert" className="alert error">{error}</div>}
  <div className="modal-actions"><button className="btn" disabled={locked} onClick={()=>{setPlan(null);setError('');}}>取消</button>{stage===1?<button className="btn danger" disabled={locked||!!plan.blockers.length} onClick={()=>setStage(2)}>下一步</button>:<><button className="btn" disabled={locked} onClick={()=>setStage(1)}>返回</button><button className="btn danger" disabled={locked||!!plan.blockers.length||(data==='purge'&&confirmation!==plan.id)} onClick={uninstall}>确认卸载{data==='purge'?'并删除数据':'并保留数据'}</button></>}</div></section>}
+ </>}
  </div></main></div>;
 }

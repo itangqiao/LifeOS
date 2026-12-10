@@ -38,3 +38,6 @@ receipt.json 新增 desiredEnabled / stateVersion，旧收据默认停用，首�
 
 ## 实验运行收据与恢复（第十六轮，待 CI）
 默认 `.lifeos/runtime-runs`，可设置 LIFEOS_RUNTIME_HOME。创建容器前写 pending 收据，记录批准镜像/插件版本、daemon ID、run ID 和容器名；清理后原子更新 cleaned 或 uncertain（丢失创建回复或清理失败），保存可确认退出码，不持久化 stdout/stderr。`pnpm plugin:runtime-experiment list` 查看收据，`pnpm plugin:runtime-experiment recover <run-id> --confirm-local-recovery` 在同 daemon 核对名称和标签并清理本次运行容器。恢复保持未决收据 uncertain，允许重复检查，currentlyAbsent 仅代表该次检查无残留。收据目录为私有可信本机数据，合作锁阻止并发；遗留 .lock 仅在确认操作者全部停止并备份后人工解除。无 fsync/断电、自动孤儿回收或迟到创建永久排除保证。独立授权中心与正式动态生命周期仍待实现。
+
+## 运行记录查询（第十七轮，待 CI）
+插件管理「运行记录」Tab 查询本机运行收据，支持状态筛选、插件/运行 ID 搜索和刷新；只返回最近 100 条摘要，当前先读取全量收据。锁存在时仍可读原子发布的收据；锁可能属于活动操作者或遗留状态。缺失目录返回空，不创建目录；损坏收据明确报错。页面不执行 Docker、不暴露 daemon/镜像或日志正文、不提供停止/恢复按钮。显式恢复仍由本机 CLI 执行。无正式动态生命周期联动。
