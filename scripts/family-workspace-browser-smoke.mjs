@@ -29,14 +29,15 @@ try{
  await manager.install(pkg);installed=true;await enable();
  const page=await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true}),other=await browser.newPage();
  let w=await open(page);await w.getByRole('button',{name:'新建我的家谱'}).waitFor();await capture(page,'family-native-empty-1280');
+ const calculator=w.getByRole('region',{name:'称谓计算器'});await calculator.getByRole('button',{name:'男',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.getByText('爷爷',{exact:true}).waitFor();await calculator.getByText('孙子',{exact:true}).waitFor();await calculator.getByRole('button',{name:'退一步',exact:true}).click();await calculator.getByText('爸爸',{exact:true}).last().waitFor();await calculator.getByRole('button',{name:'清空计算',exact:true}).click();
  assert.equal((await snap(page)).family,null);
  await w.getByRole('button',{name:'新建我的家谱'}).click();await w.locator('[data-person="ego"]').waitFor();
  await edit(w,'虚构本人');await save(w);
  await w.getByRole('button',{name:'添加亲属',exact:true}).click();
- let editor=w.getByRole('region',{name:'家谱编辑'});await editor.getByLabel('姓名',{exact:true}).fill('虚构父亲');await editor.getByLabel('性别',{exact:true}).selectOption('male');await editor.getByLabel('亲属关系',{exact:true}).selectOption('parent');await editor.getByLabel('亲子类型',{exact:true}).selectOption('biological');await editor.getByRole('button',{name:'预检修改'}).click();
+ let editor=w.getByRole('region',{name:'家谱编辑'});await editor.getByRole('button',{name:'爸爸',exact:true}).click();assert.equal(await editor.getByLabel('性别',{exact:true}).inputValue(),'male');assert.equal(await editor.getByLabel('亲属关系',{exact:true}).inputValue(),'parent');await editor.getByLabel('姓名',{exact:true}).fill('虚构父亲');await editor.getByLabel('性别',{exact:true}).selectOption('male');await editor.getByLabel('亲属关系',{exact:true}).selectOption('parent');await editor.getByLabel('亲子类型',{exact:true}).selectOption('biological');await editor.getByRole('button',{name:'预检修改'}).click();
  await w.getByText(/成员 1 → 2；关系 0 → 1/).waitFor();await save(w);
  const before=await snap(page);assert.equal(before.family.people.length,2);assert.equal(before.family.links.length,1);assert.equal(before.family.links[0].to,'ego');
- await w.locator('[data-person]').filter({hasText:'虚构父亲'}).waitFor();await w.getByRole('button',{name:'查看双向称谓'}).click();await w.getByText(/A → B · 虚构父亲/).waitFor();
+ await w.locator('[data-person]').filter({hasText:'虚构父亲'}).click();await w.getByRole('button',{name:'关闭成员详情'}).waitFor();await w.getByText(/A → B · 虚构父亲/).waitFor();await page.keyboard.press('Escape');assert.equal(await w.getByRole('button',{name:'关闭成员详情'}).count(),0);await w.getByRole('button',{name:'查看双向称谓'}).click();await w.getByRole('button',{name:'查看双向称谓'}).click();await w.getByText(/A → B · 虚构父亲/).waitFor();
  await w.getByRole('button',{name:'四川泸州',exact:true}).click();assert.equal(await w.getByRole('button',{name:'四川泸州',exact:true}).getAttribute('aria-pressed'),'true');await w.locator('[data-person]').filter({hasText:'虚构父亲'}).getByText(/老汉儿/).first().waitFor();
  await w.getByRole('button',{name:'重庆永川',exact:true}).click();await w.locator('[data-person]').filter({hasText:'虚构父亲'}).getByText(/历史记载/).waitFor();
  await w.getByRole('button',{name:'地区对照',exact:true}).click();await w.getByLabel('地区 A').waitFor();await w.getByLabel('地区 B').waitFor();await w.getByRole('button',{name:'标准称谓',exact:true}).click();
@@ -92,6 +93,8 @@ try{
  await page.getByRole('radio',{name:'浅色主题'}).check();await capture(page,'family-reference-full-1440-light');
  await w.getByRole('button',{name:'四川泸州',exact:true}).click();await capture(page,'family-reference-luzhou-1440-light');
  await w.getByRole('button',{name:'重庆永川',exact:true}).click();await capture(page,'family-reference-yongchuan-1440-light');
+ await w.locator('[data-person="father"]').click();await w.getByRole('button',{name:'关闭成员详情'}).waitFor();await capture(page,'family-interactive-detail-1440-light');await page.keyboard.press('Escape');
+ const calc=w.getByRole('region',{name:'称谓计算器'});await calc.getByRole('button',{name:'男',exact:true}).click();await calc.getByRole('button',{name:'爸爸',exact:true}).click();await calc.getByText(/历史记载/).waitFor();await calc.scrollIntoViewIfNeeded();await capture(page,'family-interactive-calculator-1440-light');
  assert.equal((await snap(page)).version,(await commit.json()).version,'region tabs must not write family data');
  await disable();const fixturePlan=await manager.plan(id);await manager.uninstall(id,{token:fixturePlan.token,data:'purge',confirmPurge:id});installed=false;
  console.log('Family reference visual fixture: four generations, four sides, spouse pair, dark/light and regional tabs passed.');
