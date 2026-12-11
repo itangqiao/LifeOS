@@ -60,3 +60,6 @@
 - 新增可选 `Family.title`、`Family.generationWords` 和 `Person.note`；字辈以原始 `family.focus` 为基准的绝对辈分键保存，切换当前视角时只转换显示键，不改变归属。
 - 使用 archive v1 可选字段保持旧档案兼容；新增 `set-family-title`、`set-generation-word` 预检写操作，备注复用 `update-person`。
 - 下一阶段：复用上游 `g3d.js` 环形分代布局和 Three.js 本地资源，单独完成 WebGL/移动端/主题/插件卸载验收。
+
+## 3D 原版移植候选
+直接适配 Family Tree CN MIT src/g3d.js 固定上游 3cab69b：保留放射布局、圆环、节点/线绘制、投影标签、旋转缩放、自动旋转、选中路径。改为局部工厂和 React 懒加载，实际关系树由 projectGraph 见证路径生成，排除未知辈分并列出待核实成员；清理 RAF、ResizeObserver、GPU 资源与 WebGL context；本地 Three.js r128 固定源码仅调整 UMD 包装，完整许可证，旧版本需后续安全升级评估，不使用加载器/CDN。独立2D/辈分表保留，WebGL 失败可回退。补真实 Chromium 3D/移动/拖动/选择/重挂载/回退及数据不变断言；CI 未验证。#124 依赖需先合并。
