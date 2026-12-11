@@ -20,6 +20,14 @@ try{
   const result=spawnSync(process.execPath,['--experimental-strip-types',new URL('./provision.mjs',import.meta.url).pathname,mode],{env:provisionEnv,input,encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);console.log(result.stdout.trim());
  }
+ // Real read-only preflight after fixture provisioning; do not hand the operator admin URL to it.
+ const preflightEnv={...env,WEBDECK_ORIGIN:baseURL,LIFEOS_WEBDECK_ORIGIN:baseURL,LIFEOS_WEBDECK_MANAGED:'1',WEBDECK_AUTH_SECRET:secret};
+ delete preflightEnv.WEBDECK_ADMIN_DATABASE_URL;
+ const preflight=spawnSync(process.execPath,['--experimental-strip-types',new URL('./check-deployment.mjs',import.meta.url).pathname],{env:preflightEnv,encoding:'utf8',timeout:15000});
+ assert.equal(preflight.status,0,preflight.stderr);assert.match(preflight.stdout,/deployment preflight passed/);console.log(preflight.stdout.trim());
+ const invalid=spawnSync(process.execPath,['--experimental-strip-types',new URL('./check-deployment.mjs',import.meta.url).pathname],{env:{...preflightEnv,WEBDECK_TLS_CERT:'/nonexistent-webdeck-fixture.pem'},encoding:'utf8',timeout:15000});
+ assert.equal(invalid.status,1);assert.match(invalid.stderr,/WEBDECK_TLS_CERT_UNREADABLE/);assert.ok(!invalid.stderr.includes(password));
+ console.log('Read-only deployment preflight and missing certificate rejection passed');
  await checkRuntime(authPool,'webdeck_auth_runtime');await checkRuntime(business,'webdeck_runtime');
  await assert.rejects(authPool.query('SELECT * FROM webdeck.workspace'),e=>e.code==='42501');
  await assert.rejects(business.query('SELECT * FROM webdeck_auth."user"'),e=>e.code==='42501');
