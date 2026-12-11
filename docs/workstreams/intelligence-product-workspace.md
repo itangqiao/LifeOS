@@ -22,3 +22,8 @@
 - 新增 product-workspace.ts 纯业务投影（既有 historyIndex/buildDailyDigest/attemptReport；按日期计算、候选与证据独立、来源状态与精度、固定官方链接、失败不伪装旧证据）。新增 IntelligenceProduct 原生列表详情、日期、主题、文本筛选和分页；需要 D 固定 GET /api/intelligence-history 及 Core 挂载，当前未接入正式路由。#104 独立原生收件箱复用，不新增收件箱 API。无共享 Shell、根锁、授权或采集变更。
 - D 接口：GET 无参默认北京时间今天，或唯一 day=YYYY-MM-DD（拒绝其他、重复或未来日期）；固定静态 store/.kernel-daily 的 product-history/membership-history/review，复用现有读函数、私有路径及启用门禁、catalog lock；目录不存在返回空数组，损坏/锁冲突 503、停用 403，无缓存。调用 buildIntelligenceProductView(products,members,day)，复用 reviewDigest 对 view.digest 的候选读取，返回 {...view,reviews:Object.fromEntries(rows.map(r=>[r.candidate.id,r.state]))}。不接收路径、URL，不写入任何档案；最多 366/200 次尝试的既有边界、每日 200 候选、单次最后观测原有索引边界，客户端每页25。历史日期覆盖所有保留观测日。D 负责固定 API 门禁，Core 挂载 IntelligenceProduct 并传入刷新 revision，保留静态兼容报告、现有任务、#104 收件箱。
 - P0 继续：CI、D 真实接口、Core 工作区挂载、浏览器日期/筛选/来源/失败/停用验收、刷新闭环与真实 08:00 Worker。A-01~05 均未标 V。P1/P2 暂停。
+
+## 第三轮（2026-12-11）
+- #105 e823f18 Foundation 48733078064（core149806813620：425/425，live149806813609 五请求成功）、Business48733077852、Kernel48733077842 全成功，合并 e9363255661d0fe56f7ad4bb48235c12009c1a21。之前 403 保留历史记录。
+- D #109 6c4823b 已实现固定历史 GET、日期、私有目录、catalog/daily 锁、审阅读，沿用它；本分支叠加 D，只加入业务专属深链接 /apps/ai.intelligence/history 与既有安装状态门禁、原生组件复用、独立 Playwright 真实 HTTP/私有临时档案 fixture。无新增 API/收件箱/共享 Shell/根锁；Core 可在主应用直接挂载 IntelligenceProduct 并保留深链接，统一页面由 Core 负责。
+- 专项验证：1280/390/320，真实日期、主题、搜索、详情、官方链接安全属性、转义、空态、非法请求、跨站、忙锁及恢复、停用门禁。CI 尚未完成；只用虚构归档，未访问用户本机，不可标 V。D #109 合并后本 PR retarget main，Core 统一集成并复验根入口及刷新/收件箱。P0 继续；P1/P2 暂停。

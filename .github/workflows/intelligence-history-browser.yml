@@ -1,0 +1,58 @@
+name: AI native history browser
+on:
+  push:
+    branches: ['product/a-intelligence-history-browser-98']
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/apps/ai.intelligence/history/**'
+      - 'app/api/intelligence-history/**'
+      - 'components/intelligence-product.tsx'
+      - 'components/intelligence-history-page.tsx'
+      - 'src/supervisor/intelligence-history-view.ts'
+      - 'plugins/ai-intelligence/src/product-workspace.ts'
+      - 'scripts/ai-history-browser-*'
+      - '.github/workflows/intelligence-history-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      - name: Install pinned Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lifeos-ai-history-browser" --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/lifeos-ai-history-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real HTTP and browser with isolated private archive fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LIFEOS_DATA_DIR="$(mktemp -d)"
+          export LIFEOS_PLUGIN_HOME="$LIFEOS_DATA_DIR/plugin-store"
+          export LIFEOS_MANAGED_HOME="$LIFEOS_DATA_DIR/managed-tools"
+          export LIFEOS_RUNTIME_HOME="$LIFEOS_DATA_DIR/runtime-runs"
+          export LIFEOS_APPROVAL_HOME="$LIFEOS_DATA_DIR/runtime-approvals"
+          export LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-ai-history-browser"
+          trap 'rm -rf "$LIFEOS_DATA_DIR"' EXIT
+          node --experimental-strip-types scripts/ai-history-browser-fixture.ts > "$LIFEOS_DATA_DIR/dates.json"
+          node scripts/lifeos.mjs start > "$RUNNER_TEMP/lifeos-ai-history.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3001/health && curl -fsS http://127.0.0.1:3000/api/plugins >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/ai-history-browser-smoke.mjs "$LIFEOS_DATA_DIR/dates.json"
+      - name: Server diagnostics on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/lifeos-ai-history.log" 2>/dev/null || true
