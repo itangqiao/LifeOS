@@ -1,5 +1,9 @@
 # LifeOS 产品化整改专项（2026-12-11）
 
+## 最新用户决策：标准插件实际重构（2026-12-12，优先于历史方案）
+2026-12-12 用户再次明确：本次要求实际重构既有 WebDeck 为 LifeOS 标准插件，清理与标准插件交付无关的代码、配置、依赖、构建及部署入口。取消独立产品/独立网页客户端作为交付目标、独立 MV3/newtab 与 Tauri；未来浏览器扩展由 LifeOS 整体承担。优先审查并复用现有插件契约、导航、宿主认证/授权、资源及生命周期；保留 WebDeck 业务 UI、收藏/分组/拖拽/搜索/壁纸、导入导出及已有数据。独立 HTTP/TLS 网关、登录、服务进程和专属打包须逐项核对依赖，能由宿主安全接管的部分完成迁移后删除；若宿主尚缺必要能力，仅补最小固定安全接口，禁止绕过授权或提前删除仍被引用的实现。保留 PG 数据、备份及迁移/回滚，默认禁止清除用户数据。先审查实际代码与在途 PR，独立重构分支，完成标准安装启停升级卸载、实际浏览器及其他插件回归后再合并。
+
+
 用户明确授权：按原始产品需求整改全部三业务与统一 UI；停止新增业务、重复原型及无业务收益底层扩展。保留 PRODUCT 七项排除和已有数据、安全边界。此文件成为当前产品交付验收基线，历史 ROADMAP 里的工程完成项不能替代用户验收。
 
 固定审查基线 main 1d0e79faf55211cf26513bcc279a5a73a690d2f0（tree d95d6631bb121bce55ae34911e0630832c7519a8）。核查 PRODUCT、ROADMAP、AGENTS、HANDOFF、IMPLEMENTATION、UI_GUIDELINES、OSS_REUSE_AUDIT、根依赖、递归文件清单、三个 manifest、app 路由、workbench、plugin-workspace、plugin-apps、kernel-tasks、kernel-schedule-settings 源码。此为主要需求及入口审计；尚未逐文件复审、启动用户本机或实测新 UI。开放 PR #84（独立队列证据）、#60（旧 SQL 预研）保留暂停，禁止重复合入。
@@ -68,7 +72,7 @@ D #114 f9a4e19 → 4c46594，Foundation 48736249985、Business 48736250103、Fam
 验收：七组件独立于插件状态、持久化、日期边界、固定天气城市/失败/跨站拒绝、四视口深浅主题、业务侧栏回归。待实际 CI、天气联网和用户截图，非 V。
 
 ## WebDeck #122 立项验收（用户新增，2026-12-11）
-用户批准 #122 WebDeck 独立网页收藏桌面，左侧顶部可启停入口、右侧页面分组、文件夹/图标/搜索/壁纸/导入导出。统一 React/Next.js/TypeScript/PostgreSQL17；首版权威 DB、认证、跨设备共享、独立网页及 LifeOS 嵌入；P1 MV3，P2 Tauri。共享业务组件、同一权威 API，独立运行可脱离 LifeOS；七项排除继续，收藏服务器网址不等于恢复服务器管理。
+用户批准 #122 WebDeck 独立网页收藏桌面，左侧顶部可启停入口、右侧页面分组、文件夹/图标/搜索/壁纸/导入导出。统一 React/Next.js/TypeScript/PostgreSQL17；首版权威 DB、认证、跨设备共享、独立网页及 LifeOS 嵌入；P1 标准插件内优化，独立浏览器扩展取消，独立 Tauri 取消。共享业务组件、同一权威 API，独立运行可脱离 LifeOS；七项排除继续，收藏服务器网址不等于恢复服务器管理。
 W0 实际候选选型/许可；W1 真实 PG17、认证与权限负例、事务及恢复；W2 完整业务与四视口、原插件联合回归；W3 真实双客户端同步、独立部署/剥离、共享引用 keep/purge 与性能。指标与操作见 [专题](workstreams/webdeck.md)。全部 M（计划），尚无运行代码；#120 CI 与真实天气通过、合并 cd8dca5，用户本机 V 仍待确认。
 
 ## WebDeck W0 通过 / W1 待验
@@ -90,3 +94,8 @@ W2/W3 宿主入口第一切片：新增独立无数据的 webdeck.bookmarks 0.1.
 b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364、PG48786194459、HTTPS48786194415、Business48786194404/job149987077456，实际安装启停入口/卸载成功，artifact16522916946 下载并复核正式入口截图。当前切片新增可选同站 HTTPS、不同 hostname 的 WebDeck /embed（精确 CSP frame-ancestors，Fetch Metadata same-site iframe；默认独立页 XFO DENY；保留 secure/Lax、原 Host/Origin/CSRF 与 PG 权限）。LifeOS 服务端配置 LIFEOS_WEBDECK_PARENT_ORIGIN + LIFEOS_WEBDECK_ORIGIN，WebDeck WEBDECK_EMBED_PARENT_ORIGIN，新增独立 loopback-only TLS shell gateway（固定 Host、同源请求、固定 loopback upstream、清除 forwarded/cookie，不改原HTTP API授权）；同一React独立页面、右侧 iframe、独立打开。两主机名须属于同一 schemeful site、DNS/hosts 指向本机、真实证书可信；HTTP继续独立打开。新增实际鼠标尺寸1列1行+第二context持久化、实际Next/PG/Chromium HTTPS嵌入登录/CRUD、host-only cookie、同站恶意frame CSP阻断、停用卸载边界等专项候选；新 CI 尚未通过。无新依赖、无数据库迁移。物理设备、真实用户配置和自由xy仍待验。
 
 79bd00d 最终五项CI实际成功，Foundation471/471、HTTPS48788167219/job149993849864 完整安全内嵌与真实鼠标 resize、artifact16524601945已复核；Business48788167179 attempt2/job149996386057 原插件及天气HTTP200，首次503系瞬时失败，未改验收。合并前发现原静态报告 frame-ancestors 仅HTTP shell，HTTPS宿主必然被拒；仅添加显式配置且验证过的精确HTTPS父origin（保持原HTTP、独立静态origin、sandbox、script/connect/form限制）。新增三插件真实HTTPS Chromium回归：静态报告、AI历史/收件箱/任务、网络预览取消、虚构家谱创建编辑与3D、启停、恶意同站来源拒绝及截图。实际新CI待验；不开发新业务、不加依赖/迁移。正式本机证书/DNS/数据库部署待执行，停止新增功能。
+
+
+## 产品形态补充验收（2026-12-12）
+2026-12-12 用户明确调整：WebDeck 是 LifeOS 标准业务插件，统一由插件中心管理安装、启停、升级与卸载。取消独立 WebDeck 浏览器扩展/MV3/新标签页替换、独立扩展权限与打包任务。未来 LifeOS 整体浏览器扩展形态仅作为待用户批准的候选，由宿主统一提供权限、生命周期与入口；WebDeck 通过标准插件接口接入。实际重构并移除独立产品相关架构；保留业务数据、功能与安全边界。
+P0 门禁仍为真实数据库、认证、插件生命周期及本机验收；独立浏览器扩展不再是任何阶段的交付门禁。
