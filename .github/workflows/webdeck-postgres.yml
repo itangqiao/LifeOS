@@ -48,7 +48,19 @@ jobs:
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0001-workspace.sql
           docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck -c "INSERT INTO webdeck.workspace(owner_id) VALUES('00000000-0000-4000-8000-000000000100'),('00000000-0000-4000-8000-000000000200')"
           export LIFEOS_PG_TEST_TOOLS="$RUNNER_TEMP/webdeck-pg-tools"
-          port=$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')
+          wait_runtime() {
+            for i in $(seq 1 45); do
+              port=$(docker port "$name" 5432/tcp 2>/dev/null | sed -n 's/^127\.0\.0\.1://p' || true)
+              if [ -n "$port" ] && node --experimental-strip-types scripts/webdeck-postgres-smoke.mjs "$port" ready >/dev/null 2>&1; then
+                echo "Runtime PostgreSQL connection ready on current mapped port $port"
+                return 0
+              fi
+              sleep 1
+            done
+            echo 'Runtime PostgreSQL connection readiness timed out' >&2
+            return 1
+          }
+          wait_runtime
           node --experimental-strip-types scripts/webdeck-postgres-smoke.mjs "$port"
           docker exec "$name" pg_dump -U postgres -d webdeck -Fc -n webdeck -f /tmp/webdeck-fixture.dump
           docker restart "$name"
@@ -56,6 +68,7 @@ jobs:
             if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d webdeck >/dev/null 2>&1; then break; fi
             sleep 1
           done
+          wait_runtime
           node --experimental-strip-types scripts/webdeck-postgres-smoke.mjs "$port" verify
           # Restore into separate scratch DB and verify via same repository against that DB
           # by renaming the source DB while no clients are connected.
@@ -63,6 +76,7 @@ jobs:
           docker exec "$name" createdb -U postgres webdeck
           docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'REVOKE ALL ON DATABASE webdeck FROM PUBLIC; GRANT CONNECT ON DATABASE webdeck TO webdeck_runtime;'
           docker exec "$name" pg_restore -U postgres -d webdeck --exit-on-error /tmp/webdeck-fixture.dump
+          wait_runtime
           node --experimental-strip-types scripts/webdeck-postgres-smoke.mjs "$port" verify
           echo 'PG17 backup restore to separate database verified'
       - uses: actions/upload-artifact@v4

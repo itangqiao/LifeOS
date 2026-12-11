@@ -11,7 +11,8 @@ const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
 const A=id(100),B=id(200);
 const sample=(name='Home')=>({boards:[{id:id(1),name,position:0}],folders:[{id:id(2),boardId:id(1),parentId:null,name:'Work',position:0},{id:id(3),boardId:id(1),parentId:id(2),name:'Nested',position:0}],bookmarks:[{id:id(4),boardId:id(1),folderId:id(3),title:'LAN',url:'http://127.0.0.1:3002/',position:0}]});
 const m=(op,base,workspace)=>({operationId:id(op),baseRevision:base,workspace});
-if(process.argv[3]==='verify'){const a=await readWorkspace(db(),A),b=await readWorkspace(db(),B);assert.equal(a.revision,2);assert.ok(['Laptop','Desktop'].includes(a.workspace.boards[0].name));assert.equal(b.revision,1);assert.equal(b.workspace.boards[0].name,'Other');console.log('Persistent data and owner isolation after restart/restore passed');}
+if(process.argv[3]==='ready'){const c=new Client({...config,connectionTimeoutMillis:1000});try{await c.connect();assert.equal((await c.query('SELECT 1 AS ready')).rows[0].ready,1);}finally{await c.end().catch(()=>{});}}
+else if(process.argv[3]==='verify'){const a=await readWorkspace(db(),A),b=await readWorkspace(db(),B);assert.equal(a.revision,2);assert.ok(['Laptop','Desktop'].includes(a.workspace.boards[0].name));assert.equal(b.revision,1);assert.equal(b.workspace.boards[0].name,'Other');console.log('Persistent data and owner isolation after restart/restore passed');}
 else{
  const a=db(),b=db();assert.deepEqual(await readWorkspace(a,A),{revision:0,workspace:{boards:[],folders:[],bookmarks:[]}});
  assert.deepEqual(await mutateWorkspace(a,A,m(10,0,sample())),{status:'committed',revision:1});
