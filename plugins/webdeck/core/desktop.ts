@@ -22,3 +22,15 @@ export function reorderTiles(w:Workspace,boardId:string,folderId:string|null,act
  const order=new Map([...commitGridTransaction(p.transaction).grids[0].placements].sort((a,b)=>a.y-b.y||a.x-b.x).map((x,i)=>[x.id,i]));
  return validateWorkspace({...w,folders:w.folders.map(f=>order.has(f.id)?{...f,position:order.get(f.id)!}:f),bookmarks:w.bookmarks.map(b=>order.has(b.id)?{...b,position:order.get(b.id)!}:b)});
 }
+
+/** Move inside a board, including folder trees. validateWorkspace rejects self/descendant/depth violations atomically. */
+export function moveTile(w:Workspace,boardId:string,sourceFolder:string|null,activeId:string,destination:string|null){
+ const active=tiles(w,boardId,sourceFolder).find(t=>t.value.id===activeId);
+ if(!active||sourceFolder===destination)return w;
+ const position=nextPosition(w,boardId,destination);
+ return active.kind==='folder'?putFolder(w,{...active.value,parentId:destination,position}):putBookmark(w,{...active.value,folderId:destination,position});
+}
+export function resizeTile(w:Workspace,boardId:string,folderId:string|null,id:string,width:number,height:number){
+ const active=tiles(w,boardId,folderId).find(t=>t.value.id===id);if(!active)return w;
+ return active.kind==='folder'?putFolder(w,{...active.value,width,height}):putBookmark(w,{...active.value,width,height});
+}

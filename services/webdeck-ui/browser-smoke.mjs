@@ -68,7 +68,20 @@ try{
  await p.reload();await waitRev(p,10);await p.getByRole('link',{name:/示例站点/}).waitFor();assert.equal(await p.locator('.desktop.has-wallpaper').count(),1);
  await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,10);await q.screenshot({path:evidence+'wallpaper-mobile.png'});await q.getByRole('button',{name:'学习',exact:true}).click();await q.screenshot({path:evidence+'dense-wallpaper-mobile.png'});for(const width of [320,390]){await q.setViewportSize({width,height:844});assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
 
- await p.getByRole('button',{name:'退出',exact:true}).click();await p.getByRole('button',{name:'登录',exact:true}).waitFor();await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,10);
+ // Actual cross-folder drop, return to root, and keyboard resizing persisted in a second session.
+ await p.getByRole('button',{name:'编辑桌面'}).click();
+ const dragTo=async(handle,target)=>{const a=await handle.boundingBox(),b=await target.boundingBox();assert.ok(a&&b);await p.mouse.move(a.x+a.width/2,a.y+a.height/2);await p.mouse.down();await p.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:20});await p.mouse.up();};
+ const source=p.getByRole('button',{name:'移动 示例站点',exact:true});const destination=p.locator('[data-drop-target]').filter({hasText:'拖入本地工具'});
+ await dragTo(source,destination);await waitRev(p,11);
+ await p.getByRole('button',{name:'本地工具 文件夹',exact:true}).click();
+ await p.getByRole('button',{name:'移动 示例站点',exact:true}).waitFor();
+ await dragTo(p.getByRole('button',{name:'移动 示例站点',exact:true}),p.locator('[data-drop-target="root"]'));await waitRev(p,12);
+ await p.getByRole('button',{name:'上一级',exact:true}).click();
+ const size=p.getByRole('button',{name:'调整尺寸 示例站点',exact:true});await size.focus();await p.keyboard.press('ArrowRight');await waitRev(p,13);
+ await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,13);await q.getByRole('button',{name:'工作',exact:true}).click();
+ const dimensions=await q.getByRole('link',{name:/示例站点/}).first().locator('xpath=ancestor::article').evaluate(el=>el.style.getPropertyValue('--tile-w'));assert.equal(dimensions,'2');
+ await p.getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'resized-desktop.png'});
+ await p.getByRole('button',{name:'退出',exact:true}).click();await p.getByRole('button',{name:'登录',exact:true}).waitFor();await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,13);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log('W2 actual Chromium: login, board/folder/bookmark creation, drag, move, cross-session sync, search, reload, logout, mobile, appearance, import preview, export and zero external requests passed');
 }finally{await browser.close();await new Promise(r=>server.close(r));await Promise.allSettled([authPool.end(),business.end()]);}

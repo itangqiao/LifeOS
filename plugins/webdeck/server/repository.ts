@@ -29,8 +29,8 @@ async function current(s:DatabaseSession,owner:string,lock=false){const q=await 
 export async function readWorkspace(db:WebDeckDatabase,owner:string):Promise<WorkspaceVersion>{return tx(db,owner,false,async s=>{
  const rev=await current(s,owner);
  const boards=(await s.query('SELECT id,name,position,wallpaper FROM webdeck.board WHERE owner_id=$1 ORDER BY position,id',[owner])).rows;
- const folders=(await s.query('SELECT id,board_id AS "boardId",parent_id AS "parentId",name,position FROM webdeck.folder WHERE owner_id=$1 ORDER BY position,id',[owner])).rows;
- const bookmarks=(await s.query('SELECT id,board_id AS "boardId",folder_id AS "folderId",title,url,position,icon FROM webdeck.bookmark WHERE owner_id=$1 ORDER BY position,id',[owner])).rows;
+ const folders=(await s.query('SELECT id,board_id AS "boardId",parent_id AS "parentId",name,position,width,height FROM webdeck.folder WHERE owner_id=$1 ORDER BY position,id',[owner])).rows;
+ const bookmarks=(await s.query('SELECT id,board_id AS "boardId",folder_id AS "folderId",title,url,position,icon,width,height FROM webdeck.bookmark WHERE owner_id=$1 ORDER BY position,id',[owner])).rows;
  return {revision:rev,workspace:validateWorkspace({boards,folders,bookmarks})};
 });}
 /** Bounded whole-workspace replacement for first slice. CAS under row lock and
@@ -47,8 +47,8 @@ export async function mutateWorkspace(db:WebDeckDatabase,owner:string,raw:unknow
   // Explicitly remove children before parent. Deferred self-reference is checked at commit.
   await s.query('DELETE FROM webdeck.bookmark WHERE owner_id=$1',[owner]);await s.query('DELETE FROM webdeck.folder WHERE owner_id=$1',[owner]);await s.query('DELETE FROM webdeck.board WHERE owner_id=$1',[owner]);
   await s.query('INSERT INTO webdeck.board(owner_id,id,name,position,wallpaper) SELECT $1::uuid,x.id,x.name,x.position,x.wallpaper FROM jsonb_to_recordset($2::jsonb) x(id uuid,name text,position integer,wallpaper text)',[owner,JSON.stringify(m.workspace.boards)]);
-  await s.query('INSERT INTO webdeck.folder(owner_id,id,board_id,parent_id,name,position) SELECT $1::uuid,x.id,x."boardId",x."parentId",x.name,x.position FROM jsonb_to_recordset($2::jsonb) x(id uuid,"boardId" uuid,"parentId" uuid,name text,position integer)',[owner,JSON.stringify(m.workspace.folders)]);
-  await s.query('INSERT INTO webdeck.bookmark(owner_id,id,board_id,folder_id,title,url,position,icon) SELECT $1::uuid,x.id,x."boardId",x."folderId",x.title,x.url,x.position,x.icon FROM jsonb_to_recordset($2::jsonb) x(id uuid,"boardId" uuid,"folderId" uuid,title text,url text,position integer,icon text)',[owner,JSON.stringify(m.workspace.bookmarks)]);
+  await s.query('INSERT INTO webdeck.folder(owner_id,id,board_id,parent_id,name,position,width,height) SELECT $1::uuid,x.id,x."boardId",x."parentId",x.name,x.position,x.width,x.height FROM jsonb_to_recordset($2::jsonb) x(id uuid,"boardId" uuid,"parentId" uuid,name text,position integer,width integer,height integer)',[owner,JSON.stringify(m.workspace.folders)]);
+  await s.query('INSERT INTO webdeck.bookmark(owner_id,id,board_id,folder_id,title,url,position,icon,width,height) SELECT $1::uuid,x.id,x."boardId",x."folderId",x.title,x.url,x.position,x.icon,x.width,x.height FROM jsonb_to_recordset($2::jsonb) x(id uuid,"boardId" uuid,"folderId" uuid,title text,url text,position integer,icon text,width integer,height integer)',[owner,JSON.stringify(m.workspace.bookmarks)]);
   await s.query('UPDATE webdeck.workspace SET revision=$2 WHERE owner_id=$1',[owner,n]);
   await s.query('INSERT INTO webdeck.receipt(owner_id,operation_id,digest,revision) VALUES($1,$2,$3,$4)',[owner,m.operationId,digest,n]);
   return {status:'committed',revision:n};
