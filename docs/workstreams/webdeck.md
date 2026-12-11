@@ -1,6 +1,13 @@
-# WebDeck #122 — 独立网页收藏桌面
+# WebDeck #122 — LifeOS 标准网页收藏插件
 
-2026-12-11；设计候选，尚无 WebDeck 运行代码。审查基线 LifeOS cd8dca5095f945dc779b1079003f9ddff9349e89。用户明确批准统一 React/Next.js/TypeScript/PostgreSQL，首版数据库持久化和跨设备共享；独立运行、嵌入、浏览器标签页及未来 Tauri 桌面共用业务实现。
+## 最新用户决策：标准插件实际重构（2026-12-12，优先于历史方案）
+2026-12-12 用户再次明确：本次要求实际重构既有 WebDeck 为 LifeOS 标准插件，清理与标准插件交付无关的代码、配置、依赖、构建及部署入口。取消独立产品/独立网页客户端作为交付目标、独立 MV3/newtab 与 Tauri；未来浏览器扩展由 LifeOS 整体承担。优先审查并复用现有插件契约、导航、宿主认证/授权、资源及生命周期；保留 WebDeck 业务 UI、收藏/分组/拖拽/搜索/壁纸、导入导出及已有数据。独立 HTTP/TLS 网关、登录、服务进程和专属打包须逐项核对依赖，能由宿主安全接管的部分完成迁移后删除；若宿主尚缺必要能力，仅补最小固定安全接口，禁止绕过授权或提前删除仍被引用的实现。保留 PG 数据、备份及迁移/回滚，默认禁止清除用户数据。先审查实际代码与在途 PR，独立重构分支，完成标准安装启停升级卸载、实际浏览器及其他插件回归后再合并。
+
+
+2026-12-11；设计候选，尚无 WebDeck 运行代码。审查基线 LifeOS cd8dca5095f945dc779b1079003f9ddff9349e89。用户明确批准统一 React/Next.js/TypeScript/PostgreSQL，首版数据库持久化和跨设备共享；独立网页与 LifeOS 嵌入共用业务实现。以下原立项记录中涉及浏览器扩展的历史调研，以 2026-12-12 产品形态调整为准。
+
+## 最新产品形态决策（2026-12-12，覆盖下方历史设计）
+2026-12-12 用户明确调整：WebDeck 是 LifeOS 标准业务插件，统一由插件中心管理安装、启停、升级与卸载。取消独立 WebDeck 浏览器扩展/MV3/新标签页替换、独立扩展权限与打包任务。未来 LifeOS 整体浏览器扩展形态仅作为待用户批准的候选，由宿主统一提供权限、生命周期与入口；WebDeck 通过标准插件接口接入。实际重构并移除独立产品相关架构；保留业务数据、功能与安全边界。
 
 ## 产品与视觉
 
@@ -29,7 +36,7 @@
 | [nightTab](https://github.com/zombieFox/nightTab) / [Tabliss](https://github.com/joelshepherd/tabliss) | GPL-3.0；背景、组件及标签页布局；元数据最后 push 分别 2024-10-19 / 2024-08-19 | 视觉参考，不作为当前代码底座 |
 | [Tabset NewTab](https://github.com/tabset/newtab) head 0c1b2a7（4 stars） | React/TS/Vite/MV3，Dock、收藏、壁纸和搜索；元数据无明确 license，读取 LICENSE 404 | 仅看公开功能，不复制任何代码；排除作为底座 |
 
-成熟基础库：候选 [dnd-kit](https://github.com/clauderic/dnd-kit) MIT（head ccaf3d5，17936 stars）；优先验证 core@6.3.1 + sortable@10.0.0（Homarr/Mue 已采用的直接候选，不代表 LifeOS 已锁定），拖拽、跨文件夹移动、键盘；[react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) MIT（head 0952c56，release 2.4.0，22504 stars）仅当确需自由尺寸、碰撞压缩时与 CSS Grid + dnd-kit 对比。默认只引入一套布局拖拽实现；P0 使用真实数据验证排序、文件夹及断点，失败后换方案。WXT（MIT，head 777f1c5）作为 P1 extension 打包候选；React/Next/TS/pnpm 保持现有主栈，扩展无需加载 Next runtime。Drizzle + node-postgres（与现有设计和 PG 能力兼容）及 Better Auth 为 P0 数据/身份候选：固定版本、审计、安全配置与现有 authority 的适配尚待实测；不自研密码/会话协议。
+成熟基础库：候选 [dnd-kit](https://github.com/clauderic/dnd-kit) MIT（head ccaf3d5，17936 stars）；优先验证 core@6.3.1 + sortable@10.0.0（Homarr/Mue 已采用的直接候选，不代表 LifeOS 已锁定），拖拽、跨文件夹移动、键盘；[react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) MIT（head 0952c56，release 2.4.0，22504 stars）仅当确需自由尺寸、碰撞压缩时与 CSS Grid + dnd-kit 对比。默认只引入一套布局拖拽实现；P0 使用真实数据验证排序、文件夹及断点，失败后换方案。WXT（MIT，head 777f1c5）仅为历史调研，独立 WebDeck 打包候选已取消；React/Next/TS/pnpm 保持现有主栈，扩展无需加载 Next runtime。Drizzle + node-postgres（与现有设计和 PG 能力兼容）及 Better Auth 为 P0 数据/身份候选：固定版本、审计、安全配置与现有 authority 的适配尚待实测；不自研密码/会话协议。
 
 ### 首轮比较实验（尚未执行）
 A. Homarr v2.16.0 选 board/edit/grid/图标相关源文件，列 import graph、许可证/NOTICE、独立运行需 Mantine/tRPC 等包的范围；原版独立运行作为性能/维护成本上限，禁止接入真实 Docker/服务凭据。
@@ -38,17 +45,17 @@ C. 同一 React 19、TS、Next 16 主栈生产构建及静态 extension bundle�
 
 ## 架构：业务归属与宿主分离
 
-保持现有根 Next.js 应用和 pnpm workspace，避免一次性搬迁所有目录。建议 plugins/webdeck/ 下保存 manifest、core（纯 TS 领域模型、验证、导入导出）、ui（React、独立 CSS token、注入 adapter）、server（仅服务器 service/repository/migration/auth adapter）、entrypoints（独立网页、扩展、Tauri）。后续必要时将包移到 packages/，保持单向 import：ui→core + transport interface，server→core，宿主→adapter。core/ui 不引用 next/link、Node、数据库或全局 LifeOS store；宿主注入 navigation、settings/auth、网络 client、文件读写和 lifecycle。共享组件/主题 token 按接口复用而非深层 import 整个 Shell。
+保持现有根 Next.js 应用和 pnpm workspace，避免一次性搬迁所有目录。建议 plugins/webdeck/ 下保存 manifest、core（纯 TS 领域模型、验证、导入导出）、ui（React、独立 CSS token、注入 adapter）、server（仅服务器 service/repository/migration/auth adapter）、entrypoints（独立网页与 LifeOS 标准插件宿主）。后续必要时将包移到 packages/，保持单向 import：ui→core + transport interface，server→core，宿主→adapter。core/ui 不引用 next/link、Node、数据库或全局 LifeOS store；宿主注入 navigation、settings/auth、网络 client、文件读写和 lifecycle。共享组件/主题 token 按接口复用而非深层 import 整个 Shell。
 - 建议 ID webdeck.bookmarks（待注册验证），LifeOS /apps/webdeck.bookmarks 在真实有效启用时挂载固定可信组件；Core 独占顶部菜单注册、共享锁。当前原生静态包禁止数据库资源及动态任意代码，正式方案需 D/Kernel 仅支持固定受信 WebDeck 模块及有界 DB 权限，参考 family-archive-host、已有 namespace/transaction/migration/authority。不得把受信入口扩展为任意插件执行，也不得假装现有安装器支持 DB。
 - 先共享一套 server/数据库与两个网页入口（嵌入/独立）。独立网页进程由同一 WebDeck 代码构建运行，可在 LifeOS 整体停止后继续连接同一服务端 DB；也可由 LifeOS 进程宿主提供同一 API，切换采用明确单一权威服务配置，禁止两套独立数据库同时写入。独立部署不需 AI Worker/其他插件；剥离不要求停止 LifeOS 使用。
-- P1 Chrome/Edge Manifest V3，本地打包 React 组件（WXT 或薄 Vite 构建），chrome_url_overrides.newtab；远端只传数据，禁止下载执行 JS，授权仅限配置的 WebDeck API origin；导入原生书签需要单独 bookmarks 权限，默认可使用 HTML。扩展无需常驻定时刷新；首屏读取分用户缓存、前台按需同步。参考 [Chrome extension 安全文档](https://developer.chrome.com/docs/extensions/develop/migrate/improve-security)。
-- P2 Tauri 2 打包同一轻量 React 静态 UI，系统 WebView；通过同一认证 API，而非内置 PG、完整 Next 或 Electron；仅开放必要系统能力，外链交系统浏览器，关闭远程内容的 native bridge；Mac 先行，其他平台根据使用需求。
+- 独立 WebDeck MV3 方案取消。未来 LifeOS 整体浏览器扩展需单独批准，并由宿主统一管理插件、安全权限和入口。
+- 独立 Tauri 客户端保持暂停；未来 LifeOS 宿主形态另行评估。
 - 分发/剥离演练：相同 DB 备份恢复到独立进程，LifeOS 嵌入仍可连同一个权威后端；停止 LifeOS 后独立页可读写并在恢复后显示同一版本。浏览器离线可查看缓存，编辑离线队列待 P1 实测，首版离线明确只读，不虚报同步。
 
 ## PostgreSQL 17 + 跨设备数据（P0 必须）
 
 当前 PG17 Worker 是专用调度数据库/角色，数据库内部契约已有隔离 fixture；生产业务连接、认证及授权仍未全面接通。复用同一 PostgreSQL 17 实例/安装，不借用 Worker 队列数据库、账户或把其角色升权。建议独立 webdeck 数据库（可独立 pg_dump/restore）及 webdeck schema、独立 migration owner 和最小权限运行角色；既有 namespace authority 只在业务适配明确完成时使用。独立授权、配置及迁移均由可信操作者办理；初期无需 Redis、WebSocket 常驻或额外 DB 实例。
-- user/account/session：复用成熟 auth 库与 server-validated session；单用户起步，所有业务实体显式 owner_id，禁止客户端指定信任主体。浏览器同源 HttpOnly Secure/SameSite session + CSRF；扩展/桌面经授权码或显式绑定设备的短期 scoped token，凭据放扩展 storage/系统 keychain，撤销/过期/退出清理缓存。具体 token 流 P1 单独验证；禁止明文 DB 凭据进客户端。
+- user/account/session：复用成熟 auth 库与 server-validated session；单用户起步，所有业务实体显式 owner_id，禁止客户端指定信任主体。浏览器同源 HttpOnly Secure/SameSite session + CSRF；扩展/桌面经授权码或显式绑定设备的短期 scoped token，凭据放扩展 storage/系统 keychain，撤销/过期/退出清理缓存。未来宿主 token 流仅在 LifeOS 整体形态获批后验证；禁止明文 DB 凭据进客户端。
 - board: id, owner_id, name, position, revision；folder: id, owner_id, board_id, parent_id, name, position；bookmark: id, owner_id, board_id, folder_id, title, url, icon_asset_id, position, updated_at, revision。跨表复合 owner/FK、唯一约束、树深/循环校验；移动、重排、导入事务化。
 - tile/layout: id, owner_id, board_id, kind, entity_id, breakpoint, x/y/w/h 或 position, config_version, config jsonb；最小 typed schema 校验，禁止 HTML/JS/SQL 任意执行。assets: owner_id, sha256, mime, size, private storage key, reference count/ownership；settings: owner_id, theme, search engine, density, wallpaper ref, revision；device/revocation 及幂等 mutation receipt。类型/表名仍为逻辑设计，待 SQL 审核，不承诺具体实现。
 - API v1：GET boards/snapshot（ETag/If-None-Match、压缩、分页/有界快照）；POST validated mutations（operation ID、base revision/If-Match），201/200/409/401/403/422 明确语义；单事务检查 owner、revision、变更并递增。冲突返回服务器版本，客户端显示重载/重新应用，禁止无提示最后写入覆盖。P0 前台切换/编辑后/手动刷新 + 可见时低频条件请求（目标 15–30s；后台 0 次）；两个设备在线可在操作后刷新看到相同布局，P1 再优化多标签共用缓存与离线重放。
@@ -61,8 +68,8 @@ C. 同一 React 19、TS、Next 16 主栈生产构建及静态 extension bundle�
 参考机器：用户 MacBook Air/Mac Studio，分别记录型号、OS、Chrome 版本、壁纸、fixture、生产构建、硬件加速及缓存。CI Linux Chromium 只验证相对性能与交互，不能代替真实 macOS 内存。固定 fixture 200/1000 网站、10 页面、两层文件夹、200KB 静态壁纸/无壁纸两组；冷/暖启动 5 次以上取中位数和 p95（正式 p95 至少 20 次）；基准空白新标签、完整 LifeOS、候选 WebDeck。分别新开 1/5/10/20 个标签、前台/隐藏 60 秒后观测，报告实际进程树/渲染器合计和增量，避免按标签假设线性独占。macOS 使用 Chrome Task Manager/Activity Monitor 及可用进程指标；JS heap 仅辅助，不代替 RSS/内存压力。
 | 指标 | 初始验收目标 |
 |---|---|
-| 独立新标签首屏本地缓存可用 | p95 ≤ 300 ms（暖）；冷 p95 ≤ 800 ms |
-| 初始 JS gzip | 扩展 ≤ 150 KiB（含 React），独立 web ≤ 250 KiB；分块统计总下载量 |
+| 标准网页收藏首屏缓存可用 | p95 ≤ 300 ms（暖）；冷 p95 ≤ 800 ms |
+| 初始 JS gzip | 独立 web ≤ 250 KiB（历史扩展预算不再作为门禁）；分块统计总下载量 |
 | 渲染器增量 | 单页相对空白目标 ≤ 30 MiB，20 页整体增量目标 ≤ 600 MiB；记录共享进程，超预算需减重/重新评估，非保证 |
 | 隐藏页 | 0 周期业务轮询、0 动画/秒级时钟；60秒平均 CPU 目标 <1% 单核，记录唤醒/CPU 样本 |
 | 后端 | 本地读快照 p95 ≤ 200 ms、写入 p95 ≤ 300 ms（200条，20次）；1000条分页；DB pool 上限初始 5（后续按实测） |
@@ -78,10 +85,10 @@ P0 必须（按顺序，实际数据/安全门禁）
 - [ ] W2：页面分组、文件夹、图标、拖拽、搜索、壁纸、HTML/JSON 导入导出，独立网页 + 嵌入入口同源业务组件；用真实 PG 数据而非纯原型，深浅/四视口、键盘、空错忙态，原三个插件回归。
 - [ ] W3：跨设备经认证独立服务（HTTPS/LAN/VPN）真实测试，数据同步与冲突、断网/重启、停用/保留重装/备份恢复/显式清除；独立运行演练及当前首页收藏显式迁移选择；P0 性能基线实测、用户截图复核。通过后首版可日常使用，停止 P0 代码扩展。
 P1（主要）
-- [ ] W4：MV3 浏览器新标签页、离线只读缓存到安全重放、失联回退、1/5/10/20 页性能硬门禁，扩展安全/权限/撤销；本地书签导入授权可选。
+- W4：独立 WebDeck MV3 新标签页扩展已取消（2026-12-12 用户决定）。标准网页性能与缓存优化仍可按需进行。
 - [ ] W5：轻量小组件（日期、倒计时、时间进度，复用现有逻辑），自定义图标/尺寸及设置同步；按需要接入今日计划等数据，避免第二套生活模块。
 P2（暂停）
-- [ ] W6：Tauri 2 桌面独立客户端、Mac 打包签名及最小权限审核；更多平台、插件市场、复杂联动暂缓。
+- W6：独立 Tauri 客户端保持暂停；不得启动。
 
 窗口：WebDeck 专项持有 plugins/webdeck、专题文档及自有测试；Core 持有 Shell 注册、共享依赖和发布；D 只提供实际缺口的 DB/认证/生命周期安全；其他业务保持原状态。不需要多窗口同时重复实现。单一验收 PR 逐步提交，实际 CI/截图通过才合并。每轮保留真实证据/已知问题/必要下一步。
 
@@ -168,3 +175,6 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 - 操作者私有 shell 设置 LIFEOS_WEBDECK_MANAGED=1、匹配 LIFEOS_WEBDECK_ORIGIN/WEBDECK_ORIGIN、运行角色 URL、TLS key/cert、认证 secret（不得设置到公开仓库）；先执行冻结依赖安装、UI 构建、初始化与显式账户 provision，再启动 LifeOS。托管仅回环绑定和非特权端口，关闭 LifeOS 时停止其所属服务；独立服务不受管理器控制。
 
 - 补强候选：托管启动前核对冻结直接依赖版本、UI 构建、TLS 文件可读性、固定专用数据库 URL/角色及 Node 版本；控制面严格字节长度校验、重复停止不延长退出窗口。真实 Chromium 新增未安装启动/跨源/任意字段拒绝、占用端口的独立服务保护。新 CI 待验。
+
+## 2026-12-12 · P0 联合验收续接
+- #131 已合并 b8d7578：标准插件是最终交付形态，现有服务仅作安全迁移兼容层。A 7a8784f Foundation 475/475、Family、真实 PG17/HTTPS/Chromium 服务启停重启与数据保留成功；Business 48850837396 job150215495888 达15分钟作业上限取消，日志证明前三业务安装及 AI 收件箱通过，下一网络专项未结束，具体卡点尚未证实。B #132 2986167 核心476/476、Family、HTTPS通过，Business待；C #133 e1ded32 四项工作流均通过，Business job150223434005 实际网络/家谱/WebDeck回滚/HTTPS三插件和天气通过，部署预检和锁竞争修复通过。新主线联合CI仍待。P0：A→B→C 顺序集成，保护数据与认证；暂停新增功能与独立产品扩展。
