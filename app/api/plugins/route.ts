@@ -75,9 +75,11 @@ export async function POST(req:NextRequest){
      // Only a fixed, operator-controlled checkout package; no request-supplied path or command.
      const bytes=await readBoundedBody(req,1024,'application/json');
      let input:unknown;try{input=JSON.parse(bytes.toString('utf8'));}catch{throw new RequestError(400,'JSON 无效');}
-     if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==1||!Object.hasOwn(input,'id')||(input as {id?:unknown}).id!=='webdeck.bookmarks')throw new RequestError(400,'内置插件不可用');
+     if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==3||(input as {id?:unknown}).id!=='webdeck.bookmarks'||typeof (input as {token?:unknown}).token!=='string'||! /^[a-f0-9]{64}$/.test((input as {token:string}).token)||typeof (input as {sha256?:unknown}).sha256!=='string'||! /^[a-f0-9]{64}$/.test((input as {sha256:string}).sha256))throw new RequestError(400,'内置插件不可用');
      const p=await builtinWebdeck();
-     return response(await manager().install(p.bytes),201);
+     const v=input as Record<string,unknown>;
+     if(p.sha256!==v.sha256)throw new RequestError(409,'内置包已变化，请刷新');
+     return response(await manager().install(p.bytes,v.token as string),201);
    }
    if(action==='builtin-upgrade'||action==='builtin-rollback'){
      const bytes=await readBoundedBody(req,1024,'application/json');

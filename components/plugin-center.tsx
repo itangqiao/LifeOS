@@ -61,8 +61,8 @@ export default function PluginCenter(){
    const r=await request<{id:string;restoredData:boolean}>(endpoint+'?action=install',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-LifeOS-Package-SHA256':preview.sha256},body:file});
    clearFile();setNotice('已安装 '+r.id+(r.restoredData?'，已恢复保留的业务文件':'')+'；默认停用。');await load();
  });}
- async function installBuiltin(id:string){if(!activation||statusError||plan)return;await run('安装内置插件',async()=>{
-   const r=await request<{id:string;restoredData:boolean}>(endpoint+'?action=builtin-install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+ async function installBuiltin(p:{id:string;token:string;sha256:string}){if(!activation||statusError||plan)return;await run('安装内置插件',async()=>{
+   const r=await request<{id:string;restoredData:boolean}>(endpoint+'?action=builtin-install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
    setNotice('已安装 '+r.id+'；默认停用。请配置独立服务后启用。');await load();
  });}
  async function upgradeBuiltin(p:{id:string;token:string;sha256:string},rollback=false){if(!activation||statusError||plan)return;await run(rollback?'回滚内置插件注册包':'更新内置插件',async()=>{

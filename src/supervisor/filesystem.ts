@@ -257,11 +257,12 @@ export class FilesystemSupervisor{
       return snapshot(records.map(x=>x===r?next:x));
     });
   }
-  async install(bytes:Buffer){
+  async install(bytes:Buffer,expectedToken?:string){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     if(m.id.startsWith('managed.'))throw Error('unsupported runtime, capability or resource: managed namespace reserved');
     return this.mutate(async (root,all)=>{
       const records=await this.receipts(root);
+      if(expectedToken!==undefined&&snapshot(records).token!==expectedToken)throw Error('stale activation state; refresh plugin list');
       if(records.some(r=>r.manifest.id===m.id))throw Error('plugin already installed');
       validateManifestSet([...records.map(r=>r.manifest),m]);
       planCatalogWrite(all,{action:'install',source:'static',manifest:m});

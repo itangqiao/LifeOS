@@ -54,3 +54,19 @@ test('WebDeck registration upgrade preserves effective state, rejects stale and 
   assert.equal(webdeckEnabled(rolledDisabled),false);
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test('builtin install rejects stale plan without creating or replacing an installation',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'lifeos-install-plan-'));
+ try{
+  const manager=new FilesystemSupervisor(root),pkg=await packDirectory('plugins/webdeck/host-package');
+  const bytes=Buffer.from(JSON.stringify(pkg));
+  const initial=await manager.status();
+  await assert.rejects(manager.install(bytes,'0'.repeat(64)),/stale activation state/);
+  assert.deepEqual(await manager.status(),initial);
+  await manager.install(bytes,initial.token);
+  const installed=await manager.status();
+  await assert.rejects(manager.install(bytes,initial.token),/stale activation state/);
+  await assert.rejects(manager.install(bytes,installed.token),/plugin already installed/);
+  assert.deepEqual(await manager.status(),installed);
+ }finally{await rm(root,{recursive:true,force:true});}
+});
