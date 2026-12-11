@@ -11,6 +11,10 @@ try{
  assert.equal((await post({id:'../webdeck'})).status,400);
  assert.equal((await post({id:'webdeck.bookmarks',path:'plugins/example'})).status,400);
  assert.equal((await post({id:'webdeck.bookmarks'},'https://evil.example')).status,403);
+ const initial=catalog.entries.find(e=>e.id==='webdeck.bookmarks');
+ const initialPlan={id:initial.id,token:initial.token,sha256:initial.sha256};
+ assert.equal((await post({...initialPlan,sha256:'0'.repeat(64)})).status,409);
+ assert.equal((await post({...initialPlan,token:'0'.repeat(64)})).status,409);
  await manager.getByRole('button',{name:'一键安装网页收藏',exact:true}).click();
  const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();
  assert.equal(await home.getByRole('link',{name:'网页收藏',exact:true}).count(),0);
@@ -26,8 +30,9 @@ try{
  const legacy=JSON.parse(await readFile(process.argv[2],'utf8'));legacy.manifest.version='0.1.0';
  await manager.locator('input[type=file]').setInputFiles({name:'legacy.lifeos-plugin',mimeType:'application/octet-stream',buffer:Buffer.from(JSON.stringify(legacy))});await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
  await row.getByText('已停用',{exact:true}).waitFor();
- assert.equal((await post({id:'webdeck.bookmarks'})).status,409);
- const plan=await (await fetch(base+'/api/plugins?builtin=webdeck')).json();assert.equal(plan.installedVersion,'0.1.0');assert.equal(plan.availableVersion,'0.1.1');
+ assert.equal((await post(initialPlan)).status,409);
+ const plan=await (await fetch(base+'/api/plugins?builtin=webdeck')).json();
+ assert.equal((await post({id:plan.id,token:plan.token,sha256:plan.sha256})).status,409);assert.equal(plan.installedVersion,'0.1.0');assert.equal(plan.availableVersion,'0.1.1');
  const update=(body,origin=base)=>fetch(base+'/api/plugins?action=builtin-upgrade',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify(body)});
  const payload={id:plan.id,token:plan.token,sha256:plan.sha256};
  assert.equal((await update({...payload,sha256:'0'.repeat(64)})).status,409);
