@@ -7,6 +7,7 @@ import {resolve} from 'node:path';
 import {access,readFile} from 'node:fs/promises';
 import {constants} from 'node:fs';
 const required=['WEBDECK_ORIGIN','WEBDECK_DATABASE_URL','WEBDECK_AUTH_DATABASE_URL','WEBDECK_AUTH_SECRET','WEBDECK_TLS_KEY','WEBDECK_TLS_CERT'];
+/** @returns {{enabled:boolean,missing:string[],childEnv?:Record<string,string>}} */
 export function managedWebdeckConfig(env,shellPort){
  if(env.LIFEOS_WEBDECK_MANAGED!=='1')return {enabled:false,missing:[]};
  const missing=required.filter(k=>!env[k]);
