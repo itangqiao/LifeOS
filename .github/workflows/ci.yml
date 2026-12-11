@@ -70,6 +70,21 @@ jobs:
             echo "Live AI intelligence: collector failed; deterministic CI is separate." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+  delivery-live-probe:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual public GitHub delivery observation (external availability)
+        env:
+          DELIVERY_PR: ${{ github.event.pull_request.number }}
+          DELIVERY_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node --experimental-strip-types scripts/plugin-delivery-live-probe.ts
   oci-experiment:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
