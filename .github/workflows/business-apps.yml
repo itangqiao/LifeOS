@@ -9,6 +9,7 @@ on:
       - 'src/supervisor/**'
       - 'plugins/**'
       - 'scripts/business-apps-browser-smoke.mjs'
+      - 'scripts/webdeck-entry-browser-smoke.mjs'
       - 'scripts/home-weather-browser-smoke.mjs'
       - 'src/modules/home-dashboard.ts'
       - 'scripts/family-workspace-browser-smoke.mjs'
@@ -48,6 +49,8 @@ jobs:
           node --experimental-strip-types scripts/ai-intelligence-fixture.ts "$LIFEOS_DATA_DIR/ai.lifeos-plugin"
           node --experimental-strip-types plugins/network-diagnostics/tests/browser-fixture.ts "$LIFEOS_DATA_DIR/network.lifeos-plugin"
           node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json "$LIFEOS_DATA_DIR/family.lifeos-plugin"
+          export LIFEOS_WEBDECK_ORIGIN="https://127.0.0.1:3443"
+          node --experimental-strip-types scripts/plugin-package.ts pack plugins/webdeck/host-package "$LIFEOS_DATA_DIR/webdeck.lifeos-plugin"
           node scripts/lifeos.mjs start > /tmp/lifeos-business-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
@@ -59,6 +62,7 @@ jobs:
           LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/intelligence-inbox-browser-smoke.mjs "$LIFEOS_DATA_DIR/ai.lifeos-plugin"
           LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/network-workspace-browser-smoke.mjs "$LIFEOS_DATA_DIR/network.lifeos-plugin"
           LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/family-workspace-browser-smoke.mjs "$LIFEOS_DATA_DIR/family.lifeos-plugin"
+          LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node scripts/webdeck-entry-browser-smoke.mjs "$LIFEOS_DATA_DIR/webdeck.lifeos-plugin"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
           LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node scripts/home-weather-browser-smoke.mjs
       - name: Print server log on failure

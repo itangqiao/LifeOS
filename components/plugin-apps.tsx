@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
 import {useEffect,useState} from 'react';
-import {AppWindow,Package,RefreshCw,Rss,Network,Users,ChevronRight} from 'lucide-react';
+import {AppWindow,Package,RefreshCw,Rss,Network,Users,ChevronRight,Bookmark} from 'lucide-react';
 import type {KernelTaskSnapshot} from '@/src/supervisor/kernel-intelligence-task';
 import {AppInstallGuide} from './app-install-guide';
 import {ProductSkeleton,ProductStatus} from './product-ui';
 import type {ActivationSnapshot} from '@/src/supervisor/filesystem';
 import type {ServiceHealth} from '@/src/supervisor/service-health';
+import {WEBDECK_ID} from '@/src/modules/webdeck-entry';
 import {enabledPluginApps,pluginAppHref,businessAppRecipes,businessAppState} from '@/src/modules/plugin-apps';
 export type AppWorkspaceState={snapshot:ActivationSnapshot|null;health:ServiceHealth|null;loading:boolean;error:boolean};
 const initial:AppWorkspaceState={snapshot:null,health:null,loading:true,error:false};
@@ -36,10 +37,10 @@ export function usePluginWorkspace(){
  return {...state,refresh:()=>{setRevision(n=>n+1);}};
 }
 export function PluginAppLinks({snapshot,currentId,pending=false}:{snapshot:ActivationSnapshot|null;currentId?:string;pending?:boolean}){
- const apps=enabledPluginApps(snapshot);
+ const apps=enabledPluginApps(snapshot).filter(a=>a.manifest.id!==WEBDECK_ID);
  return <nav aria-label="已启用应用" className="app-navigation"><p className="nav-caption">应用</p>{apps.map(({manifest:m})=>{const Icon=appIcons[m.id as keyof typeof appIcons]??AppWindow;return <Link key={m.id} href={pluginAppHref(m.id)} className={'nav-item '+(currentId===m.id?'selected':'')} aria-current={currentId===m.id?'page':undefined} aria-label={m.name} title={m.name}><Icon size={18}/><span>{m.name}</span></Link>})}{!apps.length&&<p className="nav-caption app-nav-empty">{pending?'正在读取应用…':'暂无已启用应用'}</p>}</nav>;
 }
-const appIcons={ 'ai.intelligence':Rss, 'network.diagnostics':Network, 'family.graph':Users };
+const appIcons={ 'ai.intelligence':Rss, 'network.diagnostics':Network, 'family.graph':Users, 'webdeck.bookmarks':Bookmark };
 const states={unknown:'状态未知',missing:'未安装',disabled:'已停用',blocked:'依赖暂停',ready:'已启用',unsupported:'入口不可用'};
 function useIntelligenceSummary(enabled:boolean){
  const [result,setResult]=useState<{data:KernelTaskSnapshot|null;error:boolean}>({data:null,error:false});
