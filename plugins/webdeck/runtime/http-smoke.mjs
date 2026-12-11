@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {getMigrations} from 'better-auth/db/migration';
 import {authInstance,createAuthOptions,createPool,checkRuntime,repositoryDatabase} from './auth.mjs';
-import {createWebDeckHandler} from '../../plugins/webdeck/server/http.mjs';
+import {createWebDeckHandler} from '../server/http.mjs';
 const env=process.env;
 const admin=createPool(env.WEBDECK_ADMIN_DATABASE_URL,true),authPool=createPool(env.WEBDECK_AUTH_DATABASE_URL,true),business=createPool(env.WEBDECK_DATABASE_URL);
 let handler;const server=createServer({key:await readFile(env.WEBDECK_TLS_KEY),cert:await readFile(env.WEBDECK_TLS_CERT)},(req,res)=>handler(req,res));

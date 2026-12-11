@@ -17,7 +17,7 @@ pnpm dev
 
 ## WebDeck 正式部署
 
-WebDeck 已使用 LifeOS 原生界面、统一 HTTPS 与插件中心安装/启停。根工程使用 pnpm 冻结依赖，PG/Better Auth 使用保留的 services/webdeck 冻结依赖；独立 WebDeck UI 构建和生产启动入口已删除。已有账号与数据库按 [正式本机部署指南](docs/SETUP.md#webdeck-正式本机部署137-已合并) 保留，先备份、只读预检，再构建启动。
+WebDeck 已使用 LifeOS 原生界面、统一 HTTPS 与插件中心安装/启停。根工程使用 pnpm 冻结依赖，PG/Better Auth 使用保留的 plugins/webdeck/runtime 冻结依赖；独立 WebDeck UI 构建和生产启动入口已删除。已有账号与数据库按 [正式本机部署指南](docs/SETUP.md#webdeck-正式本机部署137-已合并) 保留，先备份、只读预检，再构建启动。
 
 ## 插件开发
 SDK API v1、独立打包、静态/受控 OCI 生命周期详见 [插件规范](docs/PLUGIN_SPEC.md) 与 [Supervisor](docs/SUPERVISOR.md)。当前进度以 HANDOFF、版本档案和实际 CI 为准。

@@ -37,7 +37,7 @@ try{
    // All three fixed existing migrations in one transaction; strip only their exact outer wrappers.
    const files=['0001-workspace.sql','0002-appearance.sql','0003-tile-size.sql'];
    for(const file of files){
-     const sql=await readFile(new URL('../../plugins/webdeck/server/migrations/'+file,import.meta.url),'utf8');
+     const sql=await readFile(new URL('../server/migrations/'+file,import.meta.url),'utf8');
      const match=sql.match(/^(?:--[^\n]*\n)*BEGIN;\s*([\s\S]*?)\s*COMMIT;\s*$/);
      if(!match)throw Error('unexpected migration wrapper');
      await client.query(match[1]);

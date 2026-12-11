@@ -1,7 +1,7 @@
 // Explicit offline operator tool. Admin URL is never read by the HTTP service.
 import {getMigrations} from 'better-auth/db/migration';
 import {authInstance,createAuthOptions,createPool,configuredOrigin} from './auth.mjs';
-import {uuid} from '../../plugins/webdeck/core/model.ts';
+import {uuid} from '../core/model.ts';
 
 const env=process.env,mode=process.argv[2];
 if(!['migrate','create-user'].includes(mode))throw Error('usage: provision.mjs migrate | create-user (JSON on stdin)');
