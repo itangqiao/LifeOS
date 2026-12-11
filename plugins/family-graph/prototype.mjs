@@ -43,7 +43,8 @@ const server=createServer(async(req,res)=>{
   if(data.op==='view'){
    const result=workbench.view(data.options);
    json(res,200,{revision:result.revision,members:workbench.members(),records:workbench.records(),history:result.history,graph:layoutCache.layout(result.graph),quality:workbench.quality(),route:result.graph.route,matched:result.graph.matched,total:result.graph.total,storage:storage(result.revision)});
-  }else if(data.op==='dictionary'){json(res,200,searchDialect(data.query,data.scope,data.region));}
+  }else if(data.op==='pedigree'){json(res,200,workbench.pedigree(data.focus,data.left,data.right,data.scope));}
+  else if(data.op==='dictionary'){json(res,200,searchDialect(data.query,data.scope,data.region));}
   else if(data.op==='dictionary-compare'){json(res,200,compareDialect(data.query,data.left,data.right,data.scope));}
   else if(data.op==='pair'){json(res,200,workbench.pair(data.from,data.to,data.regions));}
   else if(data.op==='preview'){const p=workbench.preview(data.revision,data.patch);json(res,200,{beforeRevision:p.beforeRevision,afterRevision:p.afterRevision,changed:p.changed,counts:p.counts,quality:p.quality});}

@@ -1,5 +1,6 @@
 import {parseFamily,queryPair,memoizeCalculator,type Family,type Calculator} from './model.ts';
 import {projectGraph,type GraphOptions} from './projection.ts';
+import {projectPedigree} from './pedigree.ts';
 import {dialectCandidates,compareRelationDialect,type Region} from './dialect.ts';
 import {siblingEvidence} from './siblings.ts';
 import {inspectQuality} from './quality.ts';
@@ -30,6 +31,7 @@ export function createWorkbench(input:Family,calculate:Calculator){
  }
  return {
   view(options:GraphOptions={}){return {revision:revision(),graph:projectGraph(family,options),history:history()};},
+  pedigree(focus:string,left:Region,right:Region,scope:'modern'|'historical'|'all'){return {revision:revision(),rows:projectPedigree(family,focus,cached,left,right,scope)};},
   quality(){return inspectQuality(family);},
   members(){return family.people.map(({localTitle,...p})=>({...p}));},
   records(){return {focus:family.focus,links:family.links.map(l=>({...l})),titles:(family.titles??[]).map(t=>({...t}))};},
