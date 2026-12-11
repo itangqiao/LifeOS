@@ -12,6 +12,20 @@ try{
  for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
   const page=await browser.newPage({viewport});
   await page.goto(url);
+  await page.locator('.pedigree-card').first().waitFor();
+  assert.equal(await page.locator('.pedigree-card').count(),5);
+  assert.match(await page.locator('.pedigree-table thead').innerText(),/父系.*本家.*母系.*姻亲/s);
+  assert.equal(await page.locator('.pedigree-couple').count(),1);
+  const father=page.locator('.pedigree-card[data-person="father"]');
+  assert.match(await father.innerText(),/老汉儿/);assert.match(await father.innerText(),/爹（历史）/);
+  await father.click();await page.locator('#pedigree-center').click();
+  await page.locator('.pedigree-card[data-person="father"]').getByText('本人',{exact:true}).waitFor();
+  await page.locator('#pedigree-home').click();
+  await page.locator('.pedigree-card[data-person="ego"]').getByText('本人',{exact:true}).waitFor();
+  await page.locator('#pedigree-right').selectOption('hejiang');
+  await page.locator('.pedigree-card[data-person="father"]').getByText(/合江：/).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.getByRole('button',{name:'家谱图谱',exact:true}).click();
   await page.locator('.node').first().waitFor();
   assert.equal(await page.locator('.node').count(),5);
   assert.equal((await page.request.post(url+'/api',{data:{op:'view'}})).status(),403);

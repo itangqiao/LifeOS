@@ -17,7 +17,7 @@ let browser;
 try{
  const url=await start(['--local-new','--save-dir',dir]);
  browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:390,height:844}});
- await page.goto(url);await page.locator('.node').first().waitFor();assert.equal(await page.locator('.node').count(),1);
+ await page.goto(url);await page.locator('.pedigree-card').first().waitFor();await page.getByRole('button',{name:'家谱图谱',exact:true}).click();await page.locator('.node').first().waitFor();assert.equal(await page.locator('.node').count(),1);
  await page.getByRole('button',{name:'成员目录',exact:true}).click();
  assert.equal(await page.locator('#directory-list button').count(),1);
  await page.locator('#directory-edit').click();
@@ -33,6 +33,6 @@ try{
  const token=await page.locator('meta[name=family-token]').getAttribute('content');
  assert.equal((await page.request.post(url+'/api',{headers:{origin:url,'x-family-token':token,'content-type':'application/json'},data:{op:'save',revision:'stale'}})).status(),409);
  assert.equal((await readdir(dir)).length,2);await page.close();
- const restored=await start(['--local-archive',path,'--save-dir',dir]);const next=await browser.newPage();await next.goto(restored);await next.locator('.node').first().waitFor();assert.equal(await next.locator('.node').first().getAttribute('aria-label'),'虚构本机成员');assert.equal(await next.locator('#save').isDisabled(),true);await next.getByRole('button',{name:'成员目录',exact:true}).click();await next.locator('#directory-search').fill('虚构本机成员');assert.equal(await next.locator('#directory-name').innerText(),'虚构本机成员');
+ const restored=await start(['--local-archive',path,'--save-dir',dir]);const next=await browser.newPage();await next.goto(restored);await next.locator('.pedigree-card').first().waitFor();assert.match(await next.locator('.pedigree-card').first().innerText(),/虚构本机成员/);await next.getByRole('button',{name:'家谱图谱',exact:true}).click();await next.locator('.node').first().waitFor();assert.equal(await next.locator('.node').first().getAttribute('aria-label'),'虚构本机成员');assert.equal(await next.locator('#save').isDisabled(),true);await next.getByRole('button',{name:'成员目录',exact:true}).click();await next.locator('#directory-search').fill('虚构本机成员');assert.equal(await next.locator('#directory-name').innerText(),'虚构本机成员');
  console.log('Local family editor: empty start, real browser edit, private save, immutable versions and reopen passed.');
 }finally{await browser?.close();for(const child of children)if(child.exitCode===null){child.kill();await once(child,'exit');}await rm(dir,{recursive:true,force:true});}
