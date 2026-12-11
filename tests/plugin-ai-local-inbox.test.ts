@@ -44,3 +44,17 @@ test('unified history view independently shows local publication and unreviewed 
  const view=await loadHistoryDashboard({products:p,inbox:i,ledger:l});assert.ok(view);assert.equal(view.inbox?.length,1);assert.equal(view.reviews?.[0].state,'pending');
  const html=renderHistoryDashboard(view);assert.match(html,/已写入本地收件箱 1 条/);assert.match(html,/待人工确认/);await assert.rejects(access(l),/ENOENT/);
 }));
+
+test('historical dates expose bounded real candidate details without altering archives',()=>fixture(async root=>{
+ const p=join(root,'products');await appendProductAttempt(p,first());await appendProductAttempt(p,second());
+ const third=fixtureWithChatGPT();third.checkedAt='2026-12-12T01:00:00.000Z';
+ if(third.chatgpt?.ok)third.chatgpt.value.notes[0].title='Third fixture';
+ await appendProductAttempt(p,third);
+ const view=await loadHistoryDashboard({products:p});assert.ok(view);
+ assert.equal(view.latest?.day,'2026-12-12');
+ assert.equal(view.archive?.[0].digest.day,'2026-12-11');
+ assert.equal(view.archive?.[0].totalCandidates,1);
+ assert.equal(view.archive?.[0].reviews[0].state,'pending');
+ const html=renderHistoryDashboard(view);assert.match(html,/2026-12-11 · 候选 1 条/);
+ assert.match(html,/New &lt;script&gt;fixture&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>/);
+}));
