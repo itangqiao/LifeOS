@@ -60,3 +60,9 @@
 - 新增可选 `Family.title`、`Family.generationWords` 和 `Person.note`；字辈以原始 `family.focus` 为基准的绝对辈分键保存，切换当前视角时只转换显示键，不改变归属。
 - 使用 archive v1 可选字段保持旧档案兼容；新增 `set-family-title`、`set-generation-word` 预检写操作，备注复用 `update-person`。
 - 下一阶段：复用上游 `g3d.js` 环形分代布局和 Three.js 本地资源，单独完成 WebGL/移动端/主题/插件卸载验收。
+
+## 3D 原版移植候选
+直接适配 Family Tree CN MIT src/g3d.js 固定上游 3cab69b：保留放射布局、圆环、节点/线绘制、投影标签、旋转缩放、自动旋转、选中路径。改为局部工厂和 React 懒加载，实际关系树由 projectGraph 见证路径生成，排除未知辈分并列出待核实成员；清理 RAF、ResizeObserver、GPU 资源与 WebGL context；本地 Three.js r128 固定源码仅调整 UMD 包装，完整许可证，旧版本需后续安全升级评估，不使用加载器/CDN。独立2D/辈分表保留，WebGL 失败可回退。补真实 Chromium 3D/移动/拖动/选择/重挂载/回退及数据不变断言；CI 未验证。#124 依赖需先合并。
+
+- #125 原版 3D 候选转 main 目标分支以触发常规 CI。静态审查发现 stage 内高 z-index 标签可能遮挡已有详情抽屉，补 isolation；WebGL context lost 时不覆盖失败状态。真实 Chromium 增加滚轮缩放、自动旋转开关及详情关闭按钮可点击命中断言。#124 最新联合任务取消已重跑，#125 仍需在 #124 之后合并。
+- #124 da63e5d 三项 CI 成功、独立 Business 两次网络阶段超时取消；#125 2c92655 为其直接后续（ahead 2/behind 0），四项 CI 成功，job149924001680 含完整元数据/视角回归、真实网络及3D操作；57 PNG artifact 16514235141。按联合树证据先合并 #124 567e20f。3D实际截图发现入场动画尚未完成、窄屏视口圆环裁切、初始背面标签偏淡；补稳定帧门禁、随宽高比例自动适配镜头、移动舞台高度及轻微提高默认可读性，保留选中路径效果。新增深色和无选中完整移动截图。新 head CI 尚未验收。
