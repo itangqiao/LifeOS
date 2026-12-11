@@ -1,9 +1,9 @@
 export type Sex = 'male' | 'female' | 'unknown';
-export type Person = { id: string; name: string; sex: Sex; birthYear?: number; localTitle?: string };
+export type Person = { id: string; name: string; sex: Sex; birthYear?: number; note?:string; localTitle?: string };
 export type ParentType = 'biological'|'adoptive'|'step'|'unspecified';
 export type Link = {from:string;to:string;kind:'parent';parentType?:ParentType}|{from:string;to:string;kind:'spouse';parentType?:never};
 export type FamilyTitle = {from:string;to:string;title:string};
-export type Family = { focus: string; people: Person[]; links: Link[]; titles?:FamilyTitle[] };
+export type Family = { focus: string; people: Person[]; links: Link[]; titles?:FamilyTitle[]; title?:string; generationWords?:Record<string,string> };
 export type Calculator = (options: {text: string; sex: number; type: 'default'}) => string[];
 const idPattern = /^[a-zA-Z0-9_-]{1,40}$/;
 function record(value: unknown): Record<string, unknown> {
@@ -29,9 +29,20 @@ export function parseFamily(value: unknown): Family {
     if (p.sex !== 'male' && p.sex !== 'female' && p.sex !== 'unknown') throw Error('invalid sex');
     const year=p.birthYear;
     if(year!==undefined&&(typeof year!=='number'||!Number.isInteger(year)||year<1||year>9999)) throw Error('invalid birth year');
-    return {id:key, ...(year===undefined?{}:{birthYear:year}), name:label(p.name,60), sex:p.sex, ...(p.localTitle === undefined ? {} : {localTitle:label(p.localTitle,60)})};
+    const note=p.note===undefined?undefined:label(p.note,120);
+    return {id:key, ...(year===undefined?{}:{birthYear:year}), name:label(p.name,60), sex:p.sex, ...(note===undefined?{}:{note}), ...(p.localTitle === undefined ? {} : {localTitle:label(p.localTitle,60)})};
   });
   const focus = id(raw.focus);
+  const familyTitle=raw.title===undefined?undefined:label(raw.title,40);
+  const generationWords:Record<string,string>={};
+  if(raw.generationWords!==undefined){
+    const words=record(raw.generationWords);
+    for(const [key,value] of Object.entries(words)){
+      const generation=Number(key);
+      if(!/^-?(?:0|[1-9]|1[0-2])$/.test(key)||!Number.isInteger(generation)||generation < -12||generation > 12)throw Error('invalid generation word key');
+      generationWords[key]=label(value,2);
+    }
+  }
   if (!ids.has(focus)) throw Error('unknown focus');
   const seen = new Set<string>();
   const links = raw.links.map((item): Link => {
@@ -77,7 +88,7 @@ export function parseFamily(value: unknown): Family {
     if(!existing) titles.set(key(focus,p.id),{from:focus,to:p.id,title:p.localTitle});
   }
   if(titles.size>640) throw Error('too many family titles');
-  return {focus,people:people.map(({localTitle,...p})=>{
+  return {focus,...(familyTitle===undefined?{}:{title:familyTitle}),...(Object.keys(generationWords).length?{generationWords}:{}),people:people.map(({localTitle,...p})=>{
     const title=titles.get(key(focus,p.id))?.title;
     return {...p,...(title===undefined?{}:{localTitle:title})};
   }),links,...(titles.size?{titles:[...titles.values()]}:{})};
