@@ -48,6 +48,12 @@ try{
   await workspace.getByRole('button',{name:'收件箱',exact:true}).click();
   const embedded=page.getByRole('region',{name:'本地情报收件箱'});await embedded.getByText(receipt.title,{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'embedded inbox overflow at '+width);
+  await workspace.getByRole('button',{name:'历史与日报',exact:true}).click();
+  const embeddedHistory=page.getByRole('region',{name:'原生 AI 情报工作区'});
+  const embeddedDate=embeddedHistory.getByLabel('日报观测日期');await embeddedDate.waitFor();
+  await embeddedDate.selectOption(dates.second);
+  await embeddedHistory.getByRole('article',{name:'情报详情'}).getByRole('heading',{name:/Native history fixture/}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'embedded history overflow at '+width);
   console.log('Native AI history and inbox same persisted candidate passed width '+width);
   await page.close();
  }
