@@ -1,5 +1,8 @@
 # LifeOS — 当前开发交接
 
+## WebDeck P0 注册包回滚候选（2026-12-12）
+- P0：基于 #128 479bf77 独立堆叠，#127 33f1cc0 实际 HTTPS job150205510817 完成 PG17 check、initialize-empty、重复拒绝、原登录及 Chromium。核对 main a95d667 的 0.1.0 与 0.1.1 注册包 HTML Git blob 均为 e2210d541653ac49a60c86c5c997ca65c18bd77f，清单仅版本变化。候选新增固定 0.1.1→0.1.0 注册元数据回滚，双锁、token、方向专属摘要、graph、相同载荷、无依赖/业务目录和原子收据，保留启用状态；增加 UI 与真实 Chromium 断言。仅注册包，不回滚独立服务代码、数据库 schema 或业务数据。新 CI 未执行确认，保持 Draft；#127/#128 优先验收合并，之后 retarget 本 PR；通用内容升级、环境检查和服务生命周期仍待完成。
+
 ## WebDeck P0 联合验收（2026-12-12）
 - #127 3e7e04c 五项 CI 通过，旧 HTTPS workflow 未运行新增初始化 CLI；33f1cc0 复用真实 PG17 空库 fixture 走 check / initialize-empty / 重复拒绝、原认证与浏览器，实际新 CI 待验。
 - #128 1933d80 Foundation core/OCI 通过，application 150204383266 旧空态文案超时（#127 已修），live 外部 probe 失败；Business 查询中。双亲整合 #127 与 #128，保留原升级/导航测试，最新联合 CI 待验，禁止提前合并。
