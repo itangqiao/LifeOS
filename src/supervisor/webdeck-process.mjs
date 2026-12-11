@@ -7,6 +7,7 @@ import {resolve} from 'node:path';
 import {access,readFile} from 'node:fs/promises';
 import {constants} from 'node:fs';
 const required=['WEBDECK_ORIGIN','WEBDECK_DATABASE_URL','WEBDECK_AUTH_DATABASE_URL','WEBDECK_AUTH_SECRET','WEBDECK_TLS_KEY','WEBDECK_TLS_CERT'];
+/** @returns {{enabled:boolean,missing:string[],childEnv?:Record<string,string>}} */
 export function managedWebdeckConfig(env,shellPort){
  if(env.LIFEOS_WEBDECK_MANAGED!=='1')return {enabled:false,missing:[]};
  const missing=required.filter(k=>!env[k]);
@@ -17,9 +18,14 @@ export function managedWebdeckConfig(env,shellPort){
   if(origin.protocol!=='https:'||origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash||origin.origin!==env.WEBDECK_ORIGIN||origin.origin!==env.LIFEOS_WEBDECK_ORIGIN||port<1024||port===shellPort||port===3001||
     (env.WEBDECK_PORT!==undefined&&env.WEBDECK_PORT!==String(port))||(env.WEBDECK_BIND!==undefined&&env.WEBDECK_BIND!=='127.0.0.1'))throw Error();
  }catch{missing.push('HTTPS_ORIGIN_OR_PORT');}
+ try{
+  const parent=new URL(env.LIFEOS_WEBDECK_PARENT_ORIGIN);
+  if(parent.protocol!=='https:'||parent.username||parent.password||parent.origin!==env.LIFEOS_WEBDECK_PARENT_ORIGIN||parent.origin!==env.WEBDECK_EMBED_PARENT_ORIGIN||parent.hostname===origin?.hostname)throw Error();
+ }catch{missing.push('HTTPS_HOST_PARENT');}
  if(env.WEBDECK_AUTH_SECRET&&env.WEBDECK_AUTH_SECRET.length<32)missing.push('AUTH_SECRET_LENGTH');
  const childEnv={};
  for(const key of [...required,'WEBDECK_EMBED_PARENT_ORIGIN','PATH','HOME','TMPDIR','TEMP','TMP','SystemRoot','LANG','NODE_EXTRA_CA_CERTS'])if(env[key]!==undefined)childEnv[key]=env[key];
+ childEnv.LIFEOS_PLUGIN_HOME=resolve(env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
  childEnv.WEBDECK_BIND='127.0.0.1';childEnv.WEBDECK_PORT=String(port);
  return {enabled:true,missing,childEnv};
 }

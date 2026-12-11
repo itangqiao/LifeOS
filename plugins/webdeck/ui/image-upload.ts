@@ -1,4 +1,4 @@
-import {validateImage,imageLimits,type ImageKind} from '../../../plugins/webdeck/core/images.ts';
+import {validateImage,imageLimits,type ImageKind} from '../core/images.ts';
 export async function compressImage(file:File,kind:ImageKind):Promise<string>{
  if(file.size>10*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('请选择 10 MiB 以下的 PNG/JPEG/WebP 图片');
  const bitmap=await createImageBitmap(file);try{

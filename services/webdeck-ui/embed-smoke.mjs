@@ -46,23 +46,27 @@ try{
  assert.equal(await iframe.evaluate(el=>{try{return !!el.contentDocument?.body;}catch{return false;}}),false);
  const bounds=await iframe.boundingBox();assert.ok(bounds&&bounds.width>1000&&bounds.height>650);
  await mkdir('services/webdeck-ui/evidence',{recursive:true});await p.screenshot({path:'services/webdeck-ui/evidence/embedded-lifeos.png'});
- // Same session in standalone and embedded mode; edit through actual iframe, then read from standalone.
- const standalone=await context.newPage();await standalone.goto(deck);await standalone.getByRole('heading',{name:'网页收藏',exact:true}).waitFor();
+ // Two LifeOS pages use the same authenticated database; no independent entry.
+ assert.equal(await p.getByRole('link',{name:'独立打开'}).count(),0);
+ const second=await context.newPage();await second.goto(parent+'/apps/webdeck.bookmarks');
+ const secondFrame=second.frameLocator('iframe[title="WebDeck 收藏桌面"]');await secondFrame.getByRole('heading',{name:'网页收藏',exact:true}).waitFor();
  await frame.getByRole('button',{name:'编辑桌面'}).click();await frame.getByRole('button',{name:/新建桌面/}).click();await frame.getByLabel('名称').fill('内嵌验收');await frame.getByRole('button',{name:'保存',exact:true}).click();await frame.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
- await standalone.getByRole('button',{name:'同步',exact:true}).click();await standalone.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
+ await secondFrame.getByRole('button',{name:'同步',exact:true}).click();await secondFrame.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
  // CSP denies an untrusted same-site sibling despite browser SameSite cookies.
  const bad=await context.newPage();const blocked=bad.waitForEvent('console',{predicate:m=>/frame-ancestors|Refused to frame/i.test(m.text()),timeout:10000});await bad.goto(evil);await blocked;
  assert.equal(await bad.frameLocator('iframe').getByRole('heading',{name:'网页收藏',exact:true}).count(),0);
- const rootResponse=await standalone.reload();assert.equal(rootResponse.headers()['x-frame-options'],'DENY');
- const direct=await standalone.evaluate(async()=> (await fetch('/embed')).status);assert.equal(direct,403);
+ const directPage=await context.newPage();const rootResponse=await directPage.goto(deck);assert.equal(rootResponse.status(),403);assert.equal(rootResponse.headers()['x-frame-options'],'DENY');
+ assert.equal(await directPage.evaluate(async()=> (await fetch('/embed')).status),403);
  // Reject sibling requests before forwarding to existing local HTTP shell.
  const rejected=bad.waitForResponse(r=>r.url()===parent+'/api/plugins');await bad.evaluate(async url=>{await fetch(url,{mode:'no-cors'});},parent+'/api/plugins');assert.equal((await rejected).status(),403);
  await row.getByRole('button',{name:'停用',exact:true}).click();await iframe.waitFor({state:'detached'});await p.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
- await standalone.getByRole('button',{name:'同步',exact:true}).click();await standalone.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
+ await second.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
+ assert.equal(await directPage.evaluate(async()=> (await fetch('/api/webdeck/workspace')).status),403);
+ assert.equal(await directPage.evaluate(async()=> (await fetch('/app.js')).status),403);
  await manager.getByRole('button',{name:'停止网页收藏服务',exact:true}).click();await manager.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});
  await assert.rejects(fetch('https://127.0.0.1:3443/')); // the actual listener closed
  await row.getByRole('button',{name:'启用',exact:true}).click();await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await manager.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
- await standalone.reload();await standalone.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
+ await second.reload();await secondFrame.getByRole('heading',{name:'网页收藏',exact:true}).waitFor();await secondFrame.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
  await manager.getByRole('button',{name:'停止网页收藏服务',exact:true}).click();await manager.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});
  const occupied=createServer({key,cert},(req,res)=>res.end('independent fixture'));
  await listen(occupied,3443);
@@ -72,5 +76,5 @@ try{
   await serviceAction('stop');assert.equal(await (await fetch('https://127.0.0.1:3443/')).text(),'independent fixture');
  }finally{await new Promise(r=>occupied.close(r));}
  console.log('Actual managed WebDeck start, stop, restart, persisted data and independent listener protection passed');
- console.log('Real LifeOS HTTPS shell + cross-origin same-site embedded WebDeck: login, host-only cookie, iframe CRUD, independent page sync, untrusted framing denied, lifecycle gate passed');
+ console.log('Real LifeOS HTTPS shell + cross-origin same-site embedded WebDeck: login, host-only cookie, iframe CRUD, two host pages sync, direct entry denied, untrusted framing denied, disabled API/assets denied');
 }finally{await browser?.close();for(const s of [attacker,gateway,service])if(s)await new Promise(r=>s.close(r));shell.kill('SIGTERM');await new Promise(r=>{if(shell.exitCode!==null||shell.signalCode!==null)r();else shell.once('exit',r);});await Promise.allSettled([authPool.end(),business.end()]);await rm(root,{recursive:true,force:true});}
