@@ -16,11 +16,13 @@ try{
  shell=spawn(process.execPath,['--experimental-strip-types','scripts/lifeos.mjs','start'],{env,stdio:'inherit'});
  for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/plugins')).ok)break;}catch{}if(i===99)throw Error('native launcher readiness timeout');await new Promise(r=>setTimeout(r,300));}
  browser=await chromium.launch({headless:true});const ctx=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+ console.log('Native launcher: HTTPS ready');
  const manager=await ctx.newPage();await manager.goto(origin+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
  await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
  const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
  await row.getByRole('button',{name:'启用',exact:true}).click();await row.getByText('已启用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,503);
  await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await manager.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
+ console.log('Native launcher: service running');
  const page=await ctx.newPage();await page.goto(origin+'/apps/webdeck.bookmarks');const region=page.getByRole('region',{name:'网页收藏工作区'});
  await region.getByLabel('邮箱').fill('second@example.invalid');await region.getByLabel('密码').fill('fixture-Long-password-2026');await region.getByRole('button',{name:'登录',exact:true}).click();
  await region.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();assert.equal(await region.locator('iframe').count(),0);

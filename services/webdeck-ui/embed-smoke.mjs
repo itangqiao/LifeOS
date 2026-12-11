@@ -81,17 +81,24 @@ try{
  console.log('Real LifeOS HTTPS shell + cross-origin same-site embedded WebDeck: login, host-only cookie, iframe CRUD, two host pages sync, direct entry denied, untrusted framing denied, disabled API/assets denied');
 
  // Integrated native UI candidate: same real Next shell, existing PG data, no WebDeck listener.
- await new Promise((ok,fail)=>gateway.close(e=>e?fail(e):ok()));
+ console.log('Native migration: closing legacy HTTPS fixture connections');
+ await new Promise((ok,fail)=>{
+  const timer=setTimeout(()=>fail(Error('legacy HTTPS fixture close timeout')),10000);
+  gateway.close(e=>{clearTimeout(timer);e?fail(e):ok();});
+  gateway.closeAllConnections();
+ });
+ console.log('Native migration: legacy HTTPS fixture closed');
  const supervisor=new FilesystemSupervisor(store,undefined,undefined,500);
  const nativeHandler=createWebDeckHandler({baseURL:parent,auth:authInstance({baseURL:parent,secret:runtimeEnv.WEBDECK_AUTH_SECRET,database:authPool,nativeHost:true}),db:repositoryDatabase(business),assets:await loadWebDeckAssets(),nativeHost:true,hostActivation:async()=>webdeckEnabled(await supervisor.status())});
  gateway=createShellHttps({origin:parent,deckOrigin:deck,port:3000,key,cert,nativeHandler});await listen(gateway,3444);
+ console.log('Native migration: same-origin HTTPS fixture ready');
  // Old deck cookie must not authenticate on the new LifeOS origin.
  const native=await context.newPage();await native.goto(parent+'/apps/webdeck.bookmarks');
- const region=native.getByRole('region',{name:'网页收藏工作区'});await region.getByLabel('邮箱').waitFor();
+ const region=native.getByRole('region',{name:'网页收藏工作区'});await region.getByLabel('邮箱').waitFor({timeout:15000});console.log('Native migration: native login rendered');
  assert.equal(await region.locator('iframe').count(),0);
  assert.equal(await native.evaluate(async()=> (await fetch('/api/webdeck/workspace')).status),401);
  await region.getByLabel('邮箱').fill('second@example.invalid');await region.getByLabel('密码').fill('fixture-Long-password-2026');await region.getByRole('button',{name:'登录',exact:true}).click();
- await region.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
+ await region.getByRole('button',{name:'内嵌验收',exact:true}).waitFor({timeout:15000});console.log('Native migration: existing workspace authenticated');
  assert.ok((await context.cookies(parent)).some(c=>c.name.includes('lifeos-webdeck')&&c.httpOnly&&c.secure&&c.sameSite==='Lax'&&c.domain==='lifeos.webdeck.test'));
  assert.equal(await region.locator('iframe').count(),0);
  assert.equal(await native.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'网页收藏',exact:true}).count(),1);
@@ -109,6 +116,6 @@ try{
  await row.getByText('已停用',{exact:true}).waitFor();await row.getByRole('button',{name:'启用',exact:true}).click();
  await native.reload();await native.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
  console.log('Native LifeOS browser: real same-origin HTTPS login, existing PG data, native React mount, no iframe, two pages, sibling rejection, disable and keep-data reinstall passed');
-}finally{await browser?.close();for(const s of [attacker,gateway,service])if(s)await new Promise(r=>s.close(r));shell.kill('SIGTERM');await new Promise(r=>{if(shell.exitCode!==null||shell.signalCode!==null)r();else shell.once('exit',r);});await Promise.allSettled([authPool.end(),business.end()]);await rm(root,{recursive:true,force:true});}
+}finally{await browser?.close();for(const s of [attacker,gateway,service])if(s)await new Promise((ok,fail)=>{const timer=setTimeout(()=>fail(Error('fixture teardown timeout')),10000);s.close(e=>{clearTimeout(timer);e?fail(e):ok();});s.closeAllConnections();});shell.kill('SIGTERM');await new Promise(r=>{if(shell.exitCode!==null||shell.signalCode!==null)r();else shell.once('exit',r);});await Promise.allSettled([authPool.end(),business.end()]);await rm(root,{recursive:true,force:true});}
 
 await import('./native-launcher-smoke.mjs');

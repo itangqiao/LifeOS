@@ -1,5 +1,8 @@
 # LifeOS — 当前开发交接
 
+## WebDeck 原生迁移实际 CI 故障修复（P0）
+- 5a90e9a HTTPS Job 150230926356 的最终日志：真实 PG17、预检、旧认证与新同源认证策略、独立 Chromium、旧宿主生命周期全部通过；19:11:41 输出旧宿主通过后直到 19:25:58 超时取消，未出现原生 Chromium 完成日志。首个无界等待为旧 gateway.close，修复 fixture 显式关闭连接、10 秒关闭上限及阶段日志，保留旧会话隔离/登录和全部断言。79d71d4 的 HTTPS 尚未返回最终结果及截图。生产模式保留，待新 CI 证实原生 launcher 和真实浏览器通过后再删除兼容层。未修改用户数据。
+
 ## WebDeck 生产宿主收敛候选（P0）
 - #137 5a90e9a：实际主构建、PG17、core、OCI、家谱、四插件生命周期回归通过；Foundation browser tool apt Microsoft 403、Business Open-Meteo 503 已针对原 Job 重跑。外部 AI 来源 HTTP403 保留。原生 HTTPS Job 尚未确认完成。
 - 新切片：LifeOS launcher 原生模式 LIFEOS_WEBDECK_NATIVE=1 + LIFEOS_HTTPS_ORIGIN/KEY/CERT，固定同源 HTTPS handler，无独立 WebDeck 监听；复用原随机凭证控制面、有效启用、专用 DB 角色、真实健康、停止/重启、停用自动停止及原账号数据。只读预检可检查单一宿主 TLS/PG17。新增真实生产 launcher Chromium 迁移验收候选，未经新 CI 禁止切默认或移除旧隔离兼容路径。无需独立 UI 产物的原生 runtime 保留现有固定 auth 依赖和许可。用户本机未访问，未修改用户数据。
