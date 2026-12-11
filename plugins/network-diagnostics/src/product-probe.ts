@@ -11,7 +11,7 @@ export type ProductRequest =
  | {kind:'route';tool:TraceMode;family:TraceFamily;remote:boolean;asn:boolean};
 export type ProductStage = 'local'|'egress'|'samples'|'trace'|'remote'|'asn';
 export type StageEvent = {stage:ProductStage;state:'running'|'completed'|'failed';at:string};
-export type ProductResult = {request:ProductRequest;report:NetworkReport|null;events:StageEvent[];state:'completed'|'partial'|'failed'};
+export type ProductResult = {request:ProductRequest;report:NetworkReport|null;events:StageEvent[];state:'completed'|'partial'|'failed'|'cancelled'};
 const exact=(x:Record<string,unknown>,keys:string[])=>Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 /** Only fixed manual operations. The trusted host must separately authorize the exact request,
  * check plugin activation and own concurrency, receipts and private delivery. No HTTP handler here. */
@@ -29,19 +29,27 @@ const production={local:collectNetwork,egress:collectQuality,samples:collectSeri
 export type ProductCollectors=typeof production;
 /** Call only after host authorization. Completion refers to collector return, never to probe success.
  * Failed collectors keep earlier evidence. No writes, retries, arbitrary targets, or credentials. */
-export async function collectProductNetwork(raw:unknown,onEvent:(event:StageEvent)=>void=()=>{},deps:ProductCollectors=production):Promise<ProductResult>{
+export async function collectProductNetwork(raw:unknown,onEvent:(event:StageEvent)=>void=()=>{},deps:ProductCollectors=production,shouldStop:()=>boolean|Promise<boolean>=()=>false):Promise<ProductResult>{
  const request=parseProductRequest(raw),events:StageEvent[]=[];
  let report:NetworkReport|null=null;
+ let cancelled=false;
+ async function stop(){if(cancelled)return true;cancelled=await shouldStop();return cancelled;}
+ const cancelledResult=():ProductResult=>({request,report:null,events,state:'cancelled'});
  const emit=(stage:ProductStage,state:StageEvent['state'])=>{const event={stage,state,at:new Date().toISOString()};events.push(event);onEvent({...event});};
  async function step<T>(stage:ProductStage,work:()=>Promise<T>):Promise<T|undefined>{
+  if(await stop())return undefined;
   emit(stage,'running');
+  if(await stop())return undefined;
   let value:T;
   try{value=await work();}catch{emit(stage,'failed');return undefined;}
-  emit(stage,'completed');return value;
+  emit(stage,'completed');
+  if(await stop())return undefined;
+  return value;
  }
  const http=request.kind==='proxy'&&request.protocol==='http'?request.port:undefined;
  const socks=request.kind==='proxy'&&request.protocol==='socks5h'?request.port:undefined;
  const local=await step('local',()=>deps.local(http));
+ if(await stop())return cancelledResult();
  if(!local)return {request,report,events,state:'failed'};
  report=local;
  const quality=await step('egress',()=>deps.egress(local,{egress:true,httpPort:http,socksPort:socks}));
@@ -54,5 +62,6 @@ export async function collectProductNetwork(raw:unknown,onEvent:(event:StageEven
   if(request.remote){const remote=await step('remote',()=>deps.remote({type:'traceroute',locations:parseLocations('HK,SG,JP')}));if(remote)local.globalping=remote;}
   if(local.traces||local.globalping){const asn=await step('asn',()=>deps.asn(local,request.asn));if(asn)local.asn=asn;}
  }
+ if(await stop())return cancelledResult();
  return {request,report,events,state:events.some(e=>e.state==='failed')?'partial':'completed'};
 }
