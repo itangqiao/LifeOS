@@ -31,5 +31,5 @@ try{
  console.log('WebDeck HTTPS API listening');report(true);
  process.on('message',async m=>{if(m?.type!=='webdeck-check'||checking||stopping)return;checking=true;try{await verify();report(server.listening);}catch{report(false);}finally{checking=false;}});
 }catch{
- await Promise.allSettled([authPool?.end(),businessPool?.end()]);console.error('WebDeck startup failed; verify operator configuration');process.exitCode=1;if(process.connected)process.disconnect();
+ await Promise.allSettled([authPool?.end(),businessPool?.end()]);console.error('WebDeck startup failed; verify operator configuration');process.exitCode=1;if(process.connected){process.removeListener('disconnect',stop);process.disconnect();}
 }

@@ -28,6 +28,11 @@ try{
  browser=await chromium.launch({headless:true,args:['--host-resolver-rules=MAP *.webdeck.test 127.0.0.1','--no-proxy-server']});
  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
  const manager=await context.newPage();await manager.goto(parent+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
+ const shellBase='http://127.0.0.1:3000';
+ const serviceAction=(action,body={id:'webdeck.bookmarks'},origin=shellBase)=>fetch(shellBase+'/api/plugins?action=webdeck-'+action,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await serviceAction('start')).status,409);
+ assert.equal((await serviceAction('start',{id:'webdeck.bookmarks',command:'bad'})).status,400);
+ assert.equal((await serviceAction('start',{id:'webdeck.bookmarks'},'https://evil.invalid')).status,403);
  await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
  const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();await row.getByRole('button',{name:'启用',exact:true}).click();
  await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();
@@ -59,6 +64,13 @@ try{
  await row.getByRole('button',{name:'启用',exact:true}).click();await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await manager.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
  await standalone.reload();await standalone.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
  await manager.getByRole('button',{name:'停止网页收藏服务',exact:true}).click();await manager.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});
- console.log('Actual managed WebDeck start, stop, restart and persisted data passed');
+ const occupied=createServer({key,cert},(req,res)=>res.end('independent fixture'));
+ await listen(occupied,3443);
+ try{
+  await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await manager.getByText('服务启动或运行失败',{exact:true}).waitFor({timeout:30000});
+  assert.equal(await (await fetch('https://127.0.0.1:3443/')).text(),'independent fixture');
+  await serviceAction('stop');assert.equal(await (await fetch('https://127.0.0.1:3443/')).text(),'independent fixture');
+ }finally{await new Promise(r=>occupied.close(r));}
+ console.log('Actual managed WebDeck start, stop, restart, persisted data and independent listener protection passed');
  console.log('Real LifeOS HTTPS shell + cross-origin same-site embedded WebDeck: login, host-only cookie, iframe CRUD, independent page sync, untrusted framing denied, lifecycle gate passed');
 }finally{await browser?.close();for(const s of [attacker,gateway,service])if(s)await new Promise(r=>s.close(r));shell.kill('SIGTERM');await new Promise(r=>{if(shell.exitCode!==null||shell.signalCode!==null)r();else shell.once('exit',r);});await Promise.allSettled([authPool.end(),business.end()]);await rm(root,{recursive:true,force:true});}

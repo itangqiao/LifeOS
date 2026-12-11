@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
-import { FilesystemSupervisor } from '@/src/supervisor/filesystem';
+import { FilesystemSupervisor,type ActivationSnapshot } from '@/src/supervisor/filesystem';
 import { decodePackage, packDirectory, LIMITS } from '@/packages/plugin-sdk/src/package';
 import { RequestError, checkLocalRequest, readBoundedBody, parseDecision, parseActivation } from '@/src/supervisor/web-policy';
 import { checkStaticHealth, storeIdentity } from '@/src/supervisor/service-health';
@@ -20,6 +20,10 @@ async function builtinWebdeck(rollback=false){
  const bytes=Buffer.from(JSON.stringify({...pkg,manifest}));
  return {manifest,bytes,sha256:createHash('sha256').update(bytes).digest('hex')};
 }
+async function builtinDetails(s:ActivationSnapshot){
+ const p=await builtinWebdeck(),installed=s.plugins.find(m=>m.id===p.manifest.id);
+ return {id:p.manifest.id,availableVersion:p.manifest.version,installedVersion:installed?.version??null,canUpgrade:installed?.version==='0.1.0',canRollback:installed?.version==='0.1.1',rollbackSha256:installed?.version==='0.1.1'?(await builtinWebdeck(true)).sha256:null,token:s.token,sha256:p.sha256};
+}
 function failure(e:unknown){
  if(e instanceof RequestError)return response({error:e.message},e.status);
  // Only expose expected domain errors; filesystem details stay in the server log.
@@ -34,14 +38,10 @@ export async function GET(req:NextRequest){
    if(req.nextUrl.searchParams.get('health')==='static')return response(await checkStaticHealth(await storeIdentity(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'))));
    if(req.nextUrl.searchParams.get('health')==='webdeck')return response(await webdeckControl());
    if(req.nextUrl.searchParams.get('builtin')==='catalog'){
-     const s=await manager().status(),p=await builtinWebdeck();
-     const installed=s.plugins.find(m=>m.id===p.manifest.id);
-     return response({token:s.token,entries:businessAppRecipes.map(r=>({id:r.id,name:r.name,mode:r.id===p.manifest.id?'trusted-local-package':'operator-generated',installedVersion:s.plugins.find(m=>m.id===r.id)?.version??null,...(r.id===p.manifest.id?{availableVersion:p.manifest.version,canUpgrade:installed?.version==='0.1.0',canRollback:installed?.version==='0.1.1',rollbackSha256:installed?.version==='0.1.1'?createHash('sha256').update(JSON.stringify({...JSON.parse(p.bytes.toString('utf8')),manifest:{...p.manifest,version:'0.1.0'}})).digest('hex'):null,token:s.token,sha256:p.sha256}:{})}))});
+     const s=await manager().status(),detail=await builtinDetails(s);
+     return response({token:s.token,entries:businessAppRecipes.map(r=>r.id===detail.id?{...detail,name:r.name,mode:'trusted-local-package'}:{id:r.id,name:r.name,mode:'operator-generated',installedVersion:s.plugins.find(m=>m.id===r.id)?.version??null})});
    }
-   if(req.nextUrl.searchParams.get('builtin')==='webdeck'){
-     const p=await builtinWebdeck(),s=await manager().status(),installed=s.plugins.find(m=>m.id===p.manifest.id);
-     return response({id:p.manifest.id,availableVersion:p.manifest.version,installedVersion:installed?.version??null,canUpgrade:installed?.version==='0.1.0',canRollback:installed?.version==='0.1.1',rollbackSha256:installed?.version==='0.1.1'?(await builtinWebdeck(true)).sha256:null,token:s.token,sha256:p.sha256});
-   }
+   if(req.nextUrl.searchParams.get('builtin')==='webdeck')return response(await builtinDetails(await manager().status()));
    const id=req.nextUrl.searchParams.get('plan');
    if(id!==null){if(id.length>96)throw new RequestError(400,'插件 ID 无效');return response(await manager().plan(id));}
    const view=req.nextUrl.searchParams.get('view');
@@ -67,7 +67,9 @@ export async function POST(req:NextRequest){
      let v;try{v=JSON.parse(bytes.toString('utf8'));}catch{throw new RequestError(400,'JSON 无效');}
      if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==1||v.id!=='webdeck.bookmarks')throw new RequestError(400,'服务操作参数无效');
      if(action==='webdeck-start'&&!webdeckEnabled(await manager().status()))throw new RequestError(409,'请先安装并启用网页收藏');
-     return response(await webdeckControl(action==='webdeck-start'?'start':'stop'));
+     const result=await webdeckControl(action==='webdeck-start'?'start':'stop');
+     if(['unmanaged','configuration-required','unavailable'].includes(result.state))return response({error:'服务托管未就绪，请检查运行配置'},409);
+     return response(result);
    }
    if(action==='builtin-install'){
      // Only a fixed, operator-controlled checkout package; no request-supplied path or command.

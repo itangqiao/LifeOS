@@ -163,3 +163,5 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 - 候选：固定 WebDeck 0.1.0→0.1.1 注册元数据升级，现有锁/graph preflight/原子收据替换，校验旧 token、源码包摘要、相同载荷/契约、无资源/依赖/业务目录；保留启用及独立数据库。其他内容升级仍禁止。新增实际浏览器回归候选，未验。
 
 - 并行合并：#126 cef6245 已合并 a95d667，旧 CI application 失败证据保留。后续代码走新 PR。PG17 首次初始化 CLI `services/webdeck/initialize.mjs`：显式 check/initialize-empty、专用库 owner/角色检查、固定三个迁移单事务、拒绝已有 schema；原 auth provision/HTTPS 不变。新 PG workflow 修改受工具限制，未取得真实初始化测试，服务管理与本机部署仍待完成。
+
+- 补强候选：托管启动前核对冻结直接依赖版本、UI 构建、TLS 文件可读性、固定专用数据库 URL/角色及 Node 版本；控制面严格字节长度校验、重复停止不延长退出窗口。真实 Chromium 新增未安装启动/跨源/任意字段拒绝、占用端口的独立服务保护。新 CI 待验。

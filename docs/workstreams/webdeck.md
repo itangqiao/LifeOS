@@ -166,3 +166,5 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ### P0 可信目录与服务生命周期候选
 - P0：#129 5801e41 的 Foundation 474/474、Business 48849029605 实际注册回滚/重新升级及 HTTPS 三插件回归通过，合并 main 0ee82f4。新候选增加可信固定目录（仅 WebDeck 可直接安装，其余三个明确操作者生成），由 LifeOS 启动器显式 opt-in 管理固定 WebDeck HTTPS 子进程；仅 IPC 所属子进程，随机凭证回环控制面、固定命令、禁止任意 PID/URL/路径、子进程最小环境且不传 admin URL，真实数据库角色/schema 读取健康、启动/停止/异常及重启状态；保持独立运行和既有认证。注册启用与服务状态分开；停用入口不自动停止独立服务。新增核心和既有真实 PG17/HTTPS Chromium 生命周期回归候选，尚未执行确认；本机真实部署、完整内容升级和自动化依赖安装仍待。
 - 操作者私有 shell 设置 LIFEOS_WEBDECK_MANAGED=1、匹配 LIFEOS_WEBDECK_ORIGIN/WEBDECK_ORIGIN、运行角色 URL、TLS key/cert、认证 secret（不得设置到公开仓库）；先执行冻结依赖安装、UI 构建、初始化与显式账户 provision，再启动 LifeOS。托管仅回环绑定和非特权端口，关闭 LifeOS 时停止其所属服务；独立服务不受管理器控制。
+
+- 补强候选：托管启动前核对冻结直接依赖版本、UI 构建、TLS 文件可读性、固定专用数据库 URL/角色及 Node 版本；控制面严格字节长度校验、重复停止不延长退出窗口。真实 Chromium 新增未安装启动/跨源/任意字段拒绝、占用端口的独立服务保护。新 CI 待验。
