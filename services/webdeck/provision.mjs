@@ -5,7 +5,7 @@ import {uuid} from '../../plugins/webdeck/core/model.ts';
 
 const env=process.env,mode=process.argv[2];
 if(!['migrate','create-user'].includes(mode))throw Error('usage: provision.mjs migrate | create-user (JSON on stdin)');
-const baseURL=configuredOrigin(env.WEBDECK_ORIGIN),secret=env.WEBDECK_AUTH_SECRET,pool=createPool(env.WEBDECK_ADMIN_DATABASE_URL,true);
+const baseURL=configuredOrigin(env.LIFEOS_HTTPS_ORIGIN),secret=env.WEBDECK_AUTH_SECRET,pool=createPool(env.WEBDECK_ADMIN_DATABASE_URL,true);
 let stage='database_identity';
 try{
  const identity=(await pool.query('SELECT current_database() AS db,current_user AS role')).rows[0];

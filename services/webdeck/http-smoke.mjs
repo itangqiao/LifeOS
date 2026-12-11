@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {getMigrations} from 'better-auth/db/migration';
 import {authInstance,createAuthOptions,createPool,checkRuntime,repositoryDatabase} from './auth.mjs';
-import {createWebDeckHandler} from './http.mjs';
+import {createWebDeckHandler} from '../../plugins/webdeck/server/http.mjs';
 const env=process.env;
 const admin=createPool(env.WEBDECK_ADMIN_DATABASE_URL,true),authPool=createPool(env.WEBDECK_AUTH_DATABASE_URL,true),business=createPool(env.WEBDECK_DATABASE_URL);
 let handler;const server=createServer({key:await readFile(env.WEBDECK_TLS_KEY),cert:await readFile(env.WEBDECK_TLS_CERT)},(req,res)=>handler(req,res));
@@ -15,21 +15,21 @@ const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
 const workspace=name=>({boards:[{id:id(1),name,position:0}],folders:[],bookmarks:[{id:id(2),boardId:id(1),folderId:null,title:'Example',url:'https://example.invalid/',position:0}]});
 try{
  // Exercise the actual operator CLI separately, never expose bootstrap over HTTP.
- const provisionEnv={...env,WEBDECK_ORIGIN:baseURL,WEBDECK_AUTH_SECRET:secret};
+ const provisionEnv={...env,LIFEOS_HTTPS_ORIGIN:baseURL,WEBDECK_AUTH_SECRET:secret};
  for(const [mode,input] of [['migrate',undefined],...emails.map((email,i)=>['create-user',JSON.stringify({email,name:'Fixture '+i,password})])]){
   const result=spawnSync(process.execPath,['--experimental-strip-types',new URL('./provision.mjs',import.meta.url).pathname,mode],{env:provisionEnv,input,encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);console.log(result.stdout.trim());
  }
  // Real read-only preflight after fixture provisioning; do not hand the operator admin URL to it.
- const preflightEnv={...env,WEBDECK_ORIGIN:baseURL,LIFEOS_WEBDECK_ORIGIN:baseURL,LIFEOS_WEBDECK_MANAGED:'1',LIFEOS_WEBDECK_PARENT_ORIGIN:'https://lifeos.webdeck.test:3444',WEBDECK_EMBED_PARENT_ORIGIN:'https://lifeos.webdeck.test:3444',WEBDECK_AUTH_SECRET:secret};
+ const preflightEnv={...env,LIFEOS_HTTPS_ORIGIN:baseURL,LIFEOS_HTTPS_KEY:env.WEBDECK_TLS_KEY,LIFEOS_HTTPS_CERT:env.WEBDECK_TLS_CERT,WEBDECK_AUTH_SECRET:secret};
  delete preflightEnv.WEBDECK_ADMIN_DATABASE_URL;
  const preflight=spawnSync(process.execPath,['--experimental-strip-types',new URL('./check-deployment.mjs',import.meta.url).pathname],{env:preflightEnv,encoding:'utf8',timeout:15000});
- assert.equal(preflight.status,0,preflight.stderr);assert.match(preflight.stdout,/deployment preflight passed/);console.log(preflight.stdout.trim());
- const invalid=spawnSync(process.execPath,['--experimental-strip-types',new URL('./check-deployment.mjs',import.meta.url).pathname],{env:{...preflightEnv,WEBDECK_TLS_CERT:'/nonexistent-webdeck-fixture.pem'},encoding:'utf8',timeout:15000});
- assert.equal(invalid.status,1);assert.match(invalid.stderr,/WEBDECK_TLS_CERT_UNREADABLE/);assert.ok(!invalid.stderr.includes(password));
+ assert.equal(preflight.status,0,preflight.stderr);assert.match(preflight.stdout,/native deployment preflight passed/);console.log(preflight.stdout.trim());
+ const invalid=spawnSync(process.execPath,['--experimental-strip-types',new URL('./check-deployment.mjs',import.meta.url).pathname],{env:{...preflightEnv,LIFEOS_HTTPS_CERT:'/nonexistent-webdeck-fixture.pem'},encoding:'utf8',timeout:15000});
+ assert.equal(invalid.status,1);assert.match(invalid.stderr,/preflight blocked/);assert.ok(!invalid.stderr.includes(password));
  const mismatchOrigin='https://mismatch.invalid:'+server.address().port;
- const mismatch=spawnSync(process.execPath,['--experimental-strip-types',new URL('./check-deployment.mjs',import.meta.url).pathname],{env:{...preflightEnv,WEBDECK_ORIGIN:mismatchOrigin,LIFEOS_WEBDECK_ORIGIN:mismatchOrigin},encoding:'utf8',timeout:15000});
- assert.equal(mismatch.status,1);assert.match(mismatch.stderr,/blocked at certificate/);
+ const mismatch=spawnSync(process.execPath,['--experimental-strip-types',new URL('./check-deployment.mjs',import.meta.url).pathname],{env:{...preflightEnv,LIFEOS_HTTPS_ORIGIN:mismatchOrigin},encoding:'utf8',timeout:15000});
+ assert.equal(mismatch.status,1);assert.match(mismatch.stderr,/preflight blocked/);
  console.log('Read-only deployment preflight, missing certificate and mismatched hostname rejection passed');
  await checkRuntime(authPool,'webdeck_auth_runtime');await checkRuntime(business,'webdeck_runtime');
  await assert.rejects(authPool.query('SELECT * FROM webdeck.workspace'),e=>e.code==='42501');

@@ -1,6 +1,6 @@
 import {readWorkspace,mutateWorkspace,WorkspaceUnavailable,OperationReuse,WorkspaceCommitUncertain} from './repository.ts';
 import {validateMutation,InvalidWorkspace,limits} from '../core/model.ts';
-import {webdeckEmbedParent,webdeckOrigin} from '../../../src/modules/webdeck-entry.ts';
+import {webdeckOrigin} from '../../../src/modules/webdeck-entry.ts';
 const authMethods=[['sign-in/email','POST'],['sign-out','POST'],['get-session','GET']];
 const etag=rev=>'"wd-'+rev+'"';
 function headers(res){res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Cross-Origin-Resource-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');}
@@ -18,13 +18,11 @@ function authHeaders(req,origin){
  // Never trust client-supplied forwarded/real-IP headers.
  h.set('x-real-ip',req.socket.remoteAddress||'127.0.0.1');h.set('host',new URL(origin).host);return h;
 }
-export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin,hostActivation,nativeHost=false}){
+export function createWebDeckHandler({baseURL,auth,db,assets,hostActivation,nativeHost=false}){
  const origin=webdeckOrigin(baseURL);if(!origin)throw Error('WebDeck requires a fixed HTTPS origin');
  const host=new URL(origin).host;
- const parent=webdeckEmbedParent(origin,embedParentOrigin);
- if(embedParentOrigin&&!parent)throw Error('invalid WebDeck embed parent');
- if(nativeHost&&(typeof hostActivation!=='function'||embedParentOrigin))throw Error('native host requires activation and no embed origin');
- if(!nativeHost&&hostActivation&&(typeof hostActivation!=='function'||!parent))throw Error('host activation requires an exact embed parent');
+ // Non-native auth paths are retained only for the isolated migration fixture; no production launcher exposes them.
+ if(nativeHost&&typeof hostActivation!=='function')throw Error('native host requires activation');
  const authPrefix=nativeHost?'/api/webdeck/auth/':'/api/auth/';
  const authRoutes=new Map(authMethods.map(([path,method])=>[authPrefix+path,method]));
  const assertActive=async()=>{if(hostActivation&&!await hostActivation())throw new HttpError(403,'plugin_inactive');};
@@ -39,7 +37,7 @@ export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin,h
    const url=new URL(target,origin);const path=url.pathname,method=req.method;
    if(url.search||url.hash)throw new HttpError(400,'unexpected_query');
    if(method==='POST'&&req.headers.origin!==origin)throw new HttpError(403,'origin_required');
-   // The production child is a plugin-owned transport, not a second application.
+   // The host owns every production plugin request.
    // Read the authoritative activation snapshot for every request; no cached enable grant.
    if(hostActivation){
     await assertActive();
@@ -55,20 +53,6 @@ export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin,h
     res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});res.end(asset.body);return;
    }
    if(nativeHost&&!authRoutes.has(path)&&path!=='/api/webdeck/workspace'&&path!=='/api/webdeck/mutations')throw new HttpError(404,'not_found');
-   if(path==='/embed'){
-    if(!parent||method!=='GET'||req.headers['sec-fetch-dest']!=='iframe'||req.headers['sec-fetch-site']!=='same-site'||!assets?.has('/'))throw new HttpError(403,'embed_denied');
-    const asset=assets.get('/');
-    // Only the explicitly opted-in document can be framed. Its API and normal entry retain default headers.
-    res.removeHeader('X-Frame-Options');
-    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self' https://www.google.com; base-uri 'none'; frame-ancestors "+parent);
-    res.writeHead(200,{'Content-Type':asset.type});res.end(asset.body);return;
-   }
-   if(assets?.has(path)){
-    if(method!=='GET')throw new HttpError(405,'method_not_allowed');
-    const asset=assets.get(path);
-    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self' https://www.google.com; base-uri 'none'; frame-ancestors 'none'");
-    res.writeHead(200,{'Content-Type':asset.type});res.end(asset.body);return;
-   }
    if(authRoutes.has(path)){
     if(method!==authRoutes.get(path))throw new HttpError(405,'method_not_allowed');
     const body=method==='POST'?await readBody(req,16384):undefined;

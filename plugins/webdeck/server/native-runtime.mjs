@@ -6,8 +6,8 @@ import {isIP} from 'node:net';
 import {resolve} from 'node:path';
 import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 import {webdeckEnabled,webdeckOrigin} from '../../../src/modules/webdeck-entry.ts';
-import {createWebdeckControlServer} from '../../../src/supervisor/webdeck-process.mjs';
-import {createShellHttps} from '../../../scripts/webdeck-shell-https.mjs';
+import {createWebdeckControlServer} from '../../../src/supervisor/webdeck-control-server.mjs';
+import {createShellHttps} from '../../../src/supervisor/https-host.mjs';
 import {createWebDeckHandler} from './http.mjs';
 
 export async function nativeHostTLS(env,shellPort){
@@ -91,7 +91,7 @@ export async function createNativeWebdeckController(env,shellPort){
   try{if(!await installed())return reject(403);if(state!=='running'||!runtime)return reject(503);await runtime.handler(req,res);}
   catch{if(!res.headersSent)reject(503);else res.destroy();}
  };
- const gateway=createShellHttps({...tls,port:shellPort,nativeHandler,nativeOnly:true});
+ const gateway=createShellHttps({...tls,port:shellPort,nativeHandler});
  await new Promise((ok,fail)=>{gateway.once('error',fail);gateway.listen(tls.port,'127.0.0.1',ok);});
  let control;
  try{control=await createWebdeckControlServer({snapshot,start,stop});}catch(e){gateway.close();throw e;}

@@ -12,6 +12,6 @@ export function WebdeckServiceControls({enabled,locked}:{enabled:boolean;locked:
  }
  return <section aria-label="网页收藏服务"><p role="status" className="muted">{status?labels[status.state]:'服务状态检查中或不可用'}</p>
  {status?.missing.length? <details><summary>查看缺少的运行配置</summary><p>{status.missing.join('、')}</p></details>:null}
- {status?.state==='unmanaged'&&<details><summary>服务托管配置</summary><p>在本机启动 LifeOS 前配置 LIFEOS_WEBDECK_NATIVE=1、LIFEOS_HTTPS_ORIGIN、LIFEOS_HTTPS_KEY、LIFEOS_HTTPS_CERT 和专用数据库运行角色；迁移兼容配置仍可使用。通过 LifeOS 统一启动并管理网页收藏服务。</p></details>}
+ {status?.state==='unmanaged'&&<details><summary>服务托管配置</summary><p>在本机启动 LifeOS 前配置 LIFEOS_HTTPS_ORIGIN、LIFEOS_HTTPS_KEY、LIFEOS_HTTPS_CERT 和专用数据库运行角色。通过 LifeOS 统一启动并管理网页收藏服务。</p></details>}
  <div className="actions"><button className="btn" disabled={locked||busy||!enabled||!status||!['stopped','failed'].includes(status.state)} onClick={()=>void act('start')}>启动网页收藏服务</button><button className="btn" disabled={locked||busy||!status||!['running','degraded','starting'].includes(status.state)} onClick={()=>void act('stop')}>停止网页收藏服务</button></div>{error&&<p role="alert">{error}</p>}</section>;
 }

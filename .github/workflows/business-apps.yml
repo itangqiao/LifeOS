@@ -11,7 +11,7 @@ on:
       - 'scripts/business-apps-browser-smoke.mjs'
       - 'scripts/webdeck-entry-browser-smoke.mjs'
       - 'scripts/webdeck-https-compat-smoke.mjs'
-      - 'scripts/webdeck-shell-https.mjs'
+      - 'src/supervisor/https-host.mjs'
       - 'scripts/home-weather-browser-smoke.mjs'
       - 'src/modules/home-dashboard.ts'
       - 'scripts/family-workspace-browser-smoke.mjs'
@@ -51,8 +51,6 @@ jobs:
           node --experimental-strip-types scripts/ai-intelligence-fixture.ts "$LIFEOS_DATA_DIR/ai.lifeos-plugin"
           node --experimental-strip-types plugins/network-diagnostics/tests/browser-fixture.ts "$LIFEOS_DATA_DIR/network.lifeos-plugin"
           node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json "$LIFEOS_DATA_DIR/family.lifeos-plugin"
-          export LIFEOS_WEBDECK_ORIGIN="https://127.0.0.1:3443"
-          export LIFEOS_WEBDECK_PARENT_ORIGIN="https://lifeos.webdeck.test:3444"
           node --experimental-strip-types scripts/plugin-package.ts pack plugins/webdeck/host-package "$LIFEOS_DATA_DIR/webdeck.lifeos-plugin"
           node scripts/lifeos.mjs start > /tmp/lifeos-business-server.log 2>&1 &
           pid=$!
@@ -66,6 +64,7 @@ jobs:
           LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" timeout --signal=TERM --kill-after=10s 300s node --experimental-strip-types scripts/network-workspace-browser-smoke.mjs "$LIFEOS_DATA_DIR/network.lifeos-plugin"
           LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/family-workspace-browser-smoke.mjs "$LIFEOS_DATA_DIR/family.lifeos-plugin"
           LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node scripts/webdeck-entry-browser-smoke.mjs "$LIFEOS_DATA_DIR/webdeck.lifeos-plugin"
+          export LIFEOS_HTTPS_ORIGIN="https://lifeos.webdeck.test:3444"
           export LIFEOS_HTTPS_KEY="$LIFEOS_DATA_DIR/shell-key.pem" LIFEOS_HTTPS_CERT="$LIFEOS_DATA_DIR/shell-cert.pem"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=lifeos.webdeck.test" -addext "subjectAltName=DNS:lifeos.webdeck.test,DNS:other.webdeck.test" -keyout "$LIFEOS_HTTPS_KEY" -out "$LIFEOS_HTTPS_CERT" >/dev/null 2>&1
           LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/webdeck-https-compat-smoke.mjs "$LIFEOS_DATA_DIR/ai.lifeos-plugin" "$LIFEOS_DATA_DIR/network.lifeos-plugin" "$LIFEOS_DATA_DIR/family.lifeos-plugin"

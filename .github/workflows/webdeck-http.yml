@@ -2,7 +2,7 @@ name: WebDeck W1 authenticated HTTPS
 on:
   pull_request:
     branches: [main]
-    paths: ['plugins/webdeck/**','services/webdeck/**','services/webdeck-ui/**','scripts/webdeck-shell-https.mjs','components/webdeck-entry.tsx','src/modules/webdeck-entry.ts','app/api/webdeck/entry/route.ts','.github/workflows/webdeck-http.yml']
+    paths: ['plugins/webdeck/**','services/webdeck/**','tests/fixtures/webdeck-browser/**','src/supervisor/https-host.mjs','scripts/lifeos.mjs','src/supervisor/webdeck-control-server.mjs','components/webdeck-entry.tsx','src/modules/webdeck-entry.ts','app/api/webdeck/entry/route.ts','.github/workflows/webdeck-http.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,16 +20,13 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npm audit --omit=dev --audit-level=high
-      - name: Build independent React UI candidate
-        working-directory: services/webdeck-ui
+      - name: Install pinned browser test tooling
+        working-directory: tests/fixtures/webdeck-browser
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
-          npm audit --omit=dev --audit-level=high
-          npm run typecheck
-          npm run build
           npx playwright install --with-deps chromium
       - uses: pnpm/action-setup@v4
-      - name: Build actual LifeOS shell for embedded browser test
+      - name: Build actual LifeOS native workspace
         run: |
           pnpm install --frozen-lockfile
           pnpm build
@@ -67,13 +64,12 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$WEBDECK_TLS_KEY" -out "$WEBDECK_TLS_CERT" >/dev/null 2>&1
           export NODE_EXTRA_CA_CERTS="$WEBDECK_TLS_CERT"
           node --experimental-strip-types services/webdeck/http-smoke.mjs
-          node --experimental-strip-types services/webdeck-ui/browser-smoke.mjs
-          node --experimental-strip-types services/webdeck-ui/embed-smoke.mjs
+          node --experimental-strip-types tests/fixtures/webdeck-browser/native-launcher-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: webdeck-auth-driver-lock
           path: |
             services/webdeck/package-lock.json
-            services/webdeck-ui/package-lock.json
-            services/webdeck-ui/evidence/
+            tests/fixtures/webdeck-browser/package-lock.json
+            tests/fixtures/webdeck-browser/evidence/
