@@ -4,11 +4,11 @@ import { once } from 'node:events';
 import { request } from 'node:http';
 import { createStaticOrigin } from '../src/supervisor/static-origin.ts';
 const html='<h1>Independent page</h1><script>throw Error("must not run")</script>';
-async function fixture(fn:(base:string,port:number)=>Promise<void>,shellPort?:string){
+async function fixture(fn:(base:string,port:number)=>Promise<void>,shellPort?:string,httpsParent?:string){
  const server=createStaticOrigin({preview:async id=>{
   if(id!=='demo.notes')throw Error('internal store path');
   return {id,html};
- }},'',shellPort);
+ }},'',shellPort,httpsParent);
  server.listen(0,'127.0.0.1');await once(server,'listening');
  const address=server.address();if(!address||typeof address==='string')throw Error('unexpected address');
  try{await fn('http://127.0.0.1:'+address.port,address.port);}finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}
@@ -47,3 +47,8 @@ test('static origin rejects foreign Host headers and exposes only basic health',
  });
  assert.equal(status,403);const health=await fetch(base+'/health');assert.equal(health.status,200);assert.equal(await health.text(),'LifeOS static origin ready');
 }));
+
+test('optional exact HTTPS shell ancestor retains static origin sandbox and existing HTTP parents',()=>fixture(async base=>{
+ const r=await fetch(base+'/view/demo.notes');const csp=r.headers.get('content-security-policy')??'';assert.equal(r.status,200);assert.equal(csp.split('; ').at(-1),'frame-ancestors http://127.0.0.1:3002 http://localhost:3002 https://lifeos.webdeck.test:3444');assert.match(csp,/\bsandbox;/);assert.match(csp,/script-src 'none'/);assert.match(csp,/connect-src 'none'/);await r.text();
+},'3002','https://lifeos.webdeck.test:3444'));
+test('HTTPS static ancestor rejects insecure or injected values',()=>{for(const value of ['http://other.test','https://other.test/path','https://other.test; frame-ancestors *','https://u:p@other.test'])assert.throws(()=>createStaticOrigin({preview:async id=>({id,html})},'','3000',value),/Invalid HTTPS shell ancestor/);});

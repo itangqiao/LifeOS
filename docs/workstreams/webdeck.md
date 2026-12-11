@@ -142,3 +142,5 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 - 用 HTTPS LifeOS 地址进入已启用的网页收藏。独立 HTTPS WebDeck 保持可访问。HTTPS gateway 不代理 WebDeck 数据或凭证；不配置 parent 时继续独立打开。浏览器必须信任证书，不应关闭证书验证。其它插件在 HTTPS shell 下的混合内容兼容性仍待验；HTTP shell 原有模式保持。
 
 嵌入候选浏览器验收统一使用真实 Chromium 请求（浏览器 host-resolver 映射仅 fixture；Node Playwright APIRequestContext 不继承该 DNS）。独立页拒绝 iframe/header、直接 /embed 拒绝及恶意 sibling 对宿主 API 的真实跨源请求均通过浏览器发起，保留安全断言，最新 CI 待验。
+
+79bd00d 最终五项CI实际成功，Foundation471/471、HTTPS48788167219/job149993849864 完整安全内嵌与真实鼠标 resize、artifact16524601945已复核；Business48788167179 attempt2/job149996386057 原插件及天气HTTP200，首次503系瞬时失败，未改验收。合并前发现原静态报告 frame-ancestors 仅HTTP shell，HTTPS宿主必然被拒；仅添加显式配置且验证过的精确HTTPS父origin（保持原HTTP、独立静态origin、sandbox、script/connect/form限制）。新增三插件真实HTTPS Chromium回归：静态报告、AI历史/收件箱/任务、网络预览取消、虚构家谱创建编辑与3D、启停、恶意同站来源拒绝及截图。实际新CI待验；不开发新业务、不加依赖/迁移。正式本机证书/DNS/数据库部署待执行，停止新增功能。

@@ -1,12 +1,15 @@
 import { resolve } from 'node:path';
 import { FilesystemSupervisor } from '../src/supervisor/filesystem.ts';
 import { createStaticOrigin, STATIC_PORT, STATIC_ORIGIN } from '../src/supervisor/static-origin.ts';
+import { webdeckOrigin,webdeckEmbedParent } from '../src/modules/webdeck-entry.ts';
 import { mkdir } from 'node:fs/promises';
 import { storeIdentity } from '../src/supervisor/service-health.ts';
 const home=resolve(process.env.LIFEOS_PLUGIN_HOME??'.lifeos/plugin-store');
 await mkdir(home,{recursive:true,mode:0o700});
 const manager=new FilesystemSupervisor(home,undefined,undefined,500);
-const server=createStaticOrigin(manager,await storeIdentity(home),process.env.LIFEOS_SHELL_PORT);
+const parent=webdeckEmbedParent(webdeckOrigin(process.env.LIFEOS_WEBDECK_ORIGIN),process.env.LIFEOS_WEBDECK_PARENT_ORIGIN);
+if(process.env.LIFEOS_WEBDECK_PARENT_ORIGIN&&!parent)throw Error('Invalid configured HTTPS shell ancestor');
+const server=createStaticOrigin(manager,await storeIdentity(home),process.env.LIFEOS_SHELL_PORT,parent??undefined);
 server.on('error',e=>{console.error('Static origin failed:',e.message);process.exitCode=1;});
 server.listen(STATIC_PORT,'127.0.0.1',()=>console.log('LifeOS static origin: '+STATIC_ORIGIN));
 for(const signal of ['SIGINT','SIGTERM'] as const)process.on(signal,()=>server.close());
