@@ -12,4 +12,4 @@ const a=fixtureWithChatGPT(),b=fixtureWithChatGPT();a.checkedAt='2026-12-10T01:0
 if(b.chatgpt?.ok)b.chatgpt.value.notes[0].title='Fixture <script>document.body.dataset.executed="yes"</script> '+ 'x'.repeat(200);
 b.models={ok:true,value:parseModelNotes('<h1>Model Release Notes</h1><h1>December 9, 2026</h1><h2>GPT-6 in ChatGPT '+ 'x'.repeat(200)+'</h2>',new Date(b.checkedAt))};
 const products=[a,b].map(makeProductAttempt),days=historyIndex(products,[]),latest=buildDailyDigest(days[0].day,products);
-await writeFile(output,renderReport(b,undefined,undefined,summarizeChanges(b,rememberSources(a)),{days,totalDays:days.length,latest,reviews:latest.candidates.map(candidate=>({candidate,state:'pending'}))}),{flag:'wx',mode:0o600});
+await writeFile(output,renderReport(b,undefined,undefined,summarizeChanges(b,rememberSources(a)),{days,totalDays:days.length,latest,reviews:latest.candidates.map(candidate=>({candidate,state:'pending'})),archive:days.slice(1).map(day=>({digest:buildDailyDigest(day.day,products),reviews:[],totalCandidates:0})),inbox:[]}),{flag:'wx',mode:0o600});

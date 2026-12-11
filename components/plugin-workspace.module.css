@@ -1,0 +1,10 @@
+.breadcrumb{min-width:0}.breadcrumb svg{flex:none}.actions:empty{display:none}
+@media(max-width:820px){
+ .header.header{height:auto;min-height:54px;flex-wrap:wrap;align-items:center;gap:7px;padding:9px 12px}
+ .header.header .breadcrumb{flex:1 1 100%;gap:6px}
+ .header.header .breadcrumb strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+ .header.header .breadcrumb a,.header.header .breadcrumb svg{display:none}
+ .header.header .actions{max-width:100%;flex:1 1 100%;justify-content:flex-start}
+ .views.views :global(.tabs){flex-wrap:wrap;overflow:visible;gap:4px;max-width:100%}
+ .views.views :global(.tabs) button{padding:7px 6px;white-space:normal}
+}

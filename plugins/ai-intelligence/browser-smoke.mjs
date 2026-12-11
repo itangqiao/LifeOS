@@ -11,6 +11,15 @@ try{
   await page.goto(pathToFileURL(resolve(file)).href);
   await page.getByRole('heading',{name:'AI 产品情报',exact:true}).waitFor();
   await page.getByRole('heading',{name:'OpenAI 模型动态',exact:true}).waitFor();
+  const timeline=page.getByRole('region',{name:'情报变化时间线'});
+  await timeline.getByLabel('ChatGPT',{exact:true}).check();
+  assert.equal(await timeline.locator('tr[data-category="chatgpt"]:visible').count(),1);
+  await timeline.getByLabel('Codex',{exact:true}).check();
+  await timeline.locator('tr.filter-empty[data-category="codex"]:visible').waitFor();
+  await timeline.getByLabel('全部',{exact:true}).check();
+  await page.locator('.archive-day summary').first().click();
+  await page.getByText('本归档日无可列出的候选。',{exact:true}).first().waitFor();
+  await page.getByText('暂无已入箱情报。',{exact:true}).waitFor();
   const summary=page.locator('summary').filter({hasText:'查看历史日期索引'});
   await summary.focus();await page.keyboard.press('Enter');
   assert.equal(await summary.evaluate(el=>el.parentElement.open),true);

@@ -9,6 +9,7 @@ on:
       - 'src/supervisor/**'
       - 'plugins/**'
       - 'scripts/business-apps-browser-smoke.mjs'
+      - 'scripts/family-workspace-browser-smoke.mjs'
       - '.github/workflows/business-apps.yml'
   workflow_dispatch:
 permissions:
@@ -52,8 +53,19 @@ jobs:
             if curl -fsS http://127.0.0.1:3001/health && curl -fsS http://127.0.0.1:3000/api/plugins >/dev/null; then break; fi
             sleep 1
           done
-          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node scripts/business-apps-browser-smoke.mjs "$LIFEOS_DATA_DIR/ai.lifeos-plugin" "$LIFEOS_DATA_DIR/network.lifeos-plugin" "$LIFEOS_DATA_DIR/family.lifeos-plugin"
+          LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node scripts/business-apps-browser-smoke.mjs "$LIFEOS_DATA_DIR/ai.lifeos-plugin" "$LIFEOS_DATA_DIR/network.lifeos-plugin" "$LIFEOS_DATA_DIR/family.lifeos-plugin"
+          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/intelligence-inbox-browser-smoke.mjs "$LIFEOS_DATA_DIR/ai.lifeos-plugin"
+          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/network-workspace-browser-smoke.mjs "$LIFEOS_DATA_DIR/network.lifeos-plugin"
+          LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/family-workspace-browser-smoke.mjs "$LIFEOS_DATA_DIR/family.lifeos-plugin"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
       - name: Print server log on failure
         if: failure()
         run: cat /tmp/lifeos-business-server.log 2>/dev/null || true
+      - name: Upload fixture-only visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifeos-core-ui-fixture-screenshots
+          path: ${{ runner.temp }}/lifeos-visual/*.png
+          if-no-files-found: warn
+          retention-days: 7
