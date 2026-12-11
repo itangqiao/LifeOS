@@ -1,0 +1,97 @@
+name: Intelligence scheduler runtime
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/intelligence-scheduler/**'
+      - 'src/supervisor/kernel-schedule*.ts'
+      - 'src/supervisor/kernel-intelligence-task.ts'
+      - '.github/workflows/intelligence-scheduler-runtime.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/intelligence-scheduler/**'
+      - 'src/supervisor/kernel-schedule*.ts'
+      - 'src/supervisor/kernel-intelligence-task.ts'
+      - '.github/workflows/intelligence-scheduler-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated-ci-fixture
+          POSTGRES_DB: lifeos_scheduler
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lifeos_scheduler"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Locked runtime and advisory gate
+        run: |
+          npm ci --prefix tools/intelligence-scheduler --ignore-scripts
+          node tools/intelligence-scheduler/check-lock.mjs
+          npm audit --prefix tools/intelligence-scheduler --omit=dev --audit-level=high
+      - name: Actual worker process start, stop, restart and revoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -p 54329 -U postgres -d lifeos_scheduler -v ON_ERROR_STOP=1 -c "CREATE ROLE lifeos_scheduler LOGIN PASSWORD 'isolated-worker-fixture' NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; GRANT CREATE,CONNECT ON DATABASE lifeos_scheduler TO lifeos_scheduler;"
+          temp=$(mktemp -d)
+          pid=
+          trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$temp"' EXIT
+          export LIFEOS_PLUGIN_HOME="$temp/plugins" LIFEOS_MANAGED_HOME="$temp/managed" LIFEOS_RUNTIME_HOME="$temp/runtime" LIFEOS_APPROVAL_HOME="$temp/approvals" LIFEOS_DATA_DIR="$temp"
+          export LIFEOS_SCHEDULER_PORT=54329 LIFEOS_SCHEDULER_PASSWORD=isolated-worker-fixture
+          node --experimental-strip-types scripts/ai-intelligence-fixture.ts "$temp/initial.lifeos-plugin"
+          node --experimental-strip-types scripts/plugin-supervisor.ts install "$temp/initial.lifeos-plugin"
+          token=$(node --experimental-strip-types scripts/plugin-supervisor.ts status | node -e 'process.stdin.on("data",b=>process.stdout.write(JSON.parse(b).token))')
+          node --experimental-strip-types scripts/plugin-supervisor.ts enable ai.intelligence "$token"
+          run_worker() { NODE_OPTIONS="--import=$PWD/scripts/kernel-task-web-fetch-fixture.mjs" node --experimental-strip-types tools/intelligence-scheduler/worker.mjs --confirm-local-refresh-worker; }
+          run_worker > "$temp/idle.log"
+          grep -q 'Scheduler idle' "$temp/idle.log"
+          node --experimental-strip-types scripts/kernel-task.ts schedule-preview > "$temp/plan.json"
+          revision=$(node -p "require('$temp/plan.json').revision")
+          node --experimental-strip-types scripts/kernel-task.ts schedule-approve "$revision" --confirm-daily-refresh > "$temp/grant.json"
+          grant=$(node -p "require('$temp/grant.json').id")
+          start_worker() {
+            NODE_OPTIONS="--import=$PWD/scripts/kernel-task-web-fetch-fixture.mjs" node --experimental-strip-types tools/intelligence-scheduler/worker.mjs --confirm-local-refresh-worker > "$temp/worker.log" 2>&1 &
+            pid=$!
+            for i in $(seq 1 30); do
+              if grep -q 'Scheduler ready' "$temp/worker.log"; then return; fi
+              kill -0 "$pid" || { cat "$temp/worker.log"; return 1; }
+              sleep 1
+            done
+            cat "$temp/worker.log"; return 1
+          }
+          wait_worker() {
+            for i in $(seq 1 45); do
+              if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; pid=; return; fi
+              sleep 1
+            done
+            cat "$temp/worker.log"; return 1
+          }
+          start_worker
+          kill -TERM "$pid"
+          wait_worker
+          grep -q 'Scheduler stopped: signal' "$temp/worker.log"
+          start_worker
+          node --experimental-strip-types scripts/kernel-task.ts schedule-revoke "$grant" --confirm-revoke-schedule
+          wait_worker
+          grep -q 'Scheduler stopped: authorization changed' "$temp/worker.log"
+          run_worker > "$temp/idle.log"
+          grep -q 'Scheduler idle' "$temp/idle.log"
+          echo 'Frozen dependency runtime: no-grant idle, authorized startup, signal stop, restart, revocation and idle passed'
+        env:
+          PGPASSWORD: isolated-ci-fixture
