@@ -124,3 +124,5 @@ W2 b4714fc Foundation core job149968865847 462通过/1失败，真实 ERR_MODULE
 3554e6b 五项 CI 全成功，Foundation464/464，HTTPS48781158774/job149969642667 真实浏览器与登录、同步、拖拽、移动、刷新、注销、零外联通过；bundle gzip82837B，auth/ui audit 0。实际 artifact16521481530 下载，UI lock 21101B/42依赖条目（含平台可选）原始 blob fc1bb29dea3caa1ec927e456049898396ba7af80 精确一致，现入库，UI CI 改 npm ci，冻结版待复验。
 
 W2 产品化数据候选：增量 migration0002 仅新增 board.wallpaper/bookmark.icon；旧记录无图片字段保持兼容、同一用户版本CAS持久化及备份。为首版限制数据成本，图标48KiB/128px、壁纸500KiB/1920×1080、全快照2MiB，静态PNG/JPEG data URL，仅格式/头部尺寸与PNG静态结构检查（不是完整解码器），客户端上传将 canvas 重编码，不接受SVG/URL抓取。JSON v1完整导出及受限 Netscape HTML 书签转换（保留两层文件夹、无HTML DOM、拒绝超限、跳过危险URL），导入全部新增桌面和重新分配ID，预览后才保存，无覆盖；HTML仅收藏层级，图片走JSON。最新CI待验，用户数据库尚未迁移。
+
+W2 UI 产品化候选：基于用户参考的紧凑 CSS Grid、图标化网站入口、3×3 文件夹预览、右侧窄栏、按桌面自定义壁纸及半透明面板，移动端密度；上传 PNG/JPEG/WebP 后 canvas 重编码且同一PG工作区保存。编辑模式提供 JSON/HTML 导入预览（数量、跳过危险URL、追加新桌面）、导出及图片移除。新增真实 Chromium 双会话图片持久化、九图文件夹、HTML导入/JSON与HTML下载、截图、零外联验收候选。首版仍仅支持同容器拖拽、两层文件夹、总2MiB；无真实favicon自动获取/尺寸自由布局，独立模式尚未挂载LifeOS。最新CI待验，无本机或生产数据改动。

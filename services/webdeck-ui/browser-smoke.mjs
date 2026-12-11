@@ -31,8 +31,25 @@ try{
  await q.getByLabel('搜索收藏').fill('示例');await q.getByRole('link',{name:/示例站点/}).waitFor();await q.getByLabel('搜索收藏').fill('');
  await p.getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'desktop-light.png'});await q.screenshot({path:evidence+'mobile-dark.png'});
  for(const width of [320,390]){await q.setViewportSize({width,height:844});assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
- await p.reload();await waitRev(p,6);await p.getByRole('link',{name:/示例站点/}).waitFor();
- await p.getByRole('button',{name:'退出',exact:true}).click();await p.getByRole('button',{name:'登录',exact:true}).waitFor();await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,6);
+ // Real file upload, image encoding, DB sync and safe import/export.
+ await p.getByRole('button',{name:'编辑桌面'}).click();
+ await p.getByRole('button',{name:'编辑 示例站点'}).click();
+ const png=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=96;c.height=96;const x=c.getContext('2d');x.fillStyle='#3675ba';x.fillRect(0,0,96,96);x.fillStyle='#fff';x.font='bold 46px sans-serif';x.fillText('W',20,64);return c.toDataURL('image/png').split(',')[1];});
+ await p.getByLabel('自定义图标').setInputFiles({name:'icon.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await p.getByAltText('图标预览').waitFor();await p.getByRole('button',{name:'保存',exact:true}).click();await waitRev(p,7);
+ await p.getByRole('button',{name:'桌面设置'}).click();
+ const wallpaper=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=960;c.height=540;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,960,540);g.addColorStop(0,'#25466a');g.addColorStop(1,'#855a6e');x.fillStyle=g;x.fillRect(0,0,960,540);return c.toDataURL('image/png').split(',')[1];});
+ await p.getByLabel('桌面壁纸').setInputFiles({name:'wall.png',mimeType:'image/png',buffer:Buffer.from(wallpaper,'base64')});await p.getByAltText('壁纸预览').waitFor();await p.getByRole('button',{name:'保存',exact:true}).click();await waitRev(p,8);
+ await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,8);assert.equal(await q.locator('.desktop.has-wallpaper').count(),1);assert.equal(await q.locator('.tile-link img[src^="data:image/"]').count(),1);assert.ok(await q.locator('.folder-preview .glyph').count()>0);
+ const importHtml='<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>学习</H3><DL><p><DT><H3>英语</H3><DL><p>'+Array.from({length:9},(_,i)=>'<DT><A HREF="https://example.invalid/'+i+'">学习 '+i+'</A>').join('')+'</DL><p><DT><A HREF="https://example.invalid/main">课程</A><DT><A HREF="javascript:alert(1)">危险链接</A></DL><p></DL><p>';
+ await p.getByLabel('选择收藏导入文件').setInputFiles({name:'bookmarks.html',mimeType:'text/html',buffer:Buffer.from(importHtml)});await p.getByRole('region',{name:'导入预览'}).waitFor();assert.match(await p.getByRole('region',{name:'导入预览'}).innerText(),/10 个收藏/);await p.getByRole('button',{name:'确认导入'}).click();await waitRev(p,9);
+ await p.getByRole('button',{name:'学习',exact:true}).click();await p.getByRole('button',{name:/英语.*文件夹/}).waitFor();assert.equal(await p.locator('.folder-preview .glyph').count(),9);
+ for(const format of ['JSON','HTML']){const dl=p.waitForEvent('download');await p.getByRole('button',{name:'导出 '+format}).click();const file=await dl;assert.equal(file.suggestedFilename(),'webdeck-bookmarks.'+format.toLowerCase());const bytes=await readFile(await file.path());assert.ok(bytes.length>100);if(format==='JSON'){const json=JSON.parse(bytes.toString());assert.equal(json.format,'webdeck');assert.equal(json.workspace.boards.length,2);assert.ok(json.workspace.boards.some(b=>b.wallpaper));}else assert.match(bytes.toString(),/NETSCAPE-Bookmark-file-1/);}
+ await p.getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'dense-folder.png'});
+ await p.getByRole('button',{name:'工作',exact:true}).click();await p.screenshot({path:evidence+'wallpaper-desktop.png'});
+ await p.reload();await waitRev(p,9);await p.getByRole('link',{name:/示例站点/}).waitFor();assert.equal(await p.locator('.desktop.has-wallpaper').count(),1);
+ await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,9);await q.screenshot({path:evidence+'wallpaper-mobile.png'});
+
+ await p.getByRole('button',{name:'退出',exact:true}).click();await p.getByRole('button',{name:'登录',exact:true}).waitFor();await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,9);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('W2 actual Chromium: login, board/folder/bookmark creation, drag, move, cross-session sync, search, reload, logout, mobile and zero external requests passed');
+ console.log('W2 actual Chromium: login, board/folder/bookmark creation, drag, move, cross-session sync, search, reload, logout, mobile, appearance, import preview, export and zero external requests passed');
 }finally{await browser.close();await new Promise(r=>server.close(r));await Promise.allSettled([authPool.end(),business.end()]);}
