@@ -52,16 +52,17 @@ jobs:
           CREATE ROLE webdeck_runtime LOGIN PASSWORD 'webdeck-runtime-ci-fixture' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
           CREATE ROLE webdeck_auth_runtime LOGIN PASSWORD 'webdeck-auth-ci-fixture' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
           GRANT CONNECT ON DATABASE webdeck TO webdeck_runtime,webdeck_auth_runtime;
-          CREATE SCHEMA webdeck_auth AUTHORIZATION CURRENT_USER;
-          REVOKE ALL ON SCHEMA webdeck_auth FROM PUBLIC;
           SQL
-          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0001-workspace.sql
-          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0002-appearance.sql
-          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0003-tile-size.sql
           port=$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')
           export WEBDECK_ADMIN_DATABASE_URL="postgresql://postgres:webdeck-admin-ci-fixture@127.0.0.1:$port/webdeck"
           export WEBDECK_DATABASE_URL="postgresql://webdeck_runtime:webdeck-runtime-ci-fixture@127.0.0.1:$port/webdeck"
           export WEBDECK_AUTH_DATABASE_URL="postgresql://webdeck_auth_runtime:webdeck-auth-ci-fixture@127.0.0.1:$port/webdeck"
+          npm run --prefix services/webdeck initialize -- check
+          npm run --prefix services/webdeck initialize -- initialize-empty
+          if npm run --prefix services/webdeck initialize -- initialize-empty; then
+            echo 'Initialization unexpectedly accepted an existing database' >&2
+            exit 1
+          fi
           export WEBDECK_TLS_KEY="$RUNNER_TEMP/webdeck-key.pem" WEBDECK_TLS_CERT="$RUNNER_TEMP/webdeck-cert.pem"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$WEBDECK_TLS_KEY" -out "$WEBDECK_TLS_CERT" >/dev/null 2>&1
           export NODE_EXTRA_CA_CERTS="$WEBDECK_TLS_CERT"

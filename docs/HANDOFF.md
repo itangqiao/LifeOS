@@ -1,8 +1,9 @@
 # LifeOS — 当前开发交接
 
-## WebDeck 导航位置整改（2026-12-12，候选）
-- 用户截图反馈：独立顶部入口位置异常、右侧提示未配置 HTTPS。基线 main a95d667。将 WebDeck 纳入统一应用导航末尾，仍由原有效启用门禁控制；同步原 Chromium 几何断言和产品文档。未执行 CI/本机测试。
-- #127 正在独立处理内置更新与 PG 初始化；服务管理、有效 HTTPS origin、可信证书、认证与实际登录/嵌入仍待正式部署。勿重复实现或放宽授权。P0：两 PR 协调回归与本机实际配置；P1/P2 暂停。
+## WebDeck P0 联合验收（2026-12-12）
+- #127 3e7e04c 五项 CI 通过，旧 HTTPS workflow 未运行新增初始化 CLI；33f1cc0 复用真实 PG17 空库 fixture 走 check / initialize-empty / 重复拒绝、原认证与浏览器，实际新 CI 待验。
+- #128 1933d80 Foundation core/OCI 通过，application 150204383266 旧空态文案超时（#127 已修），live 外部 probe 失败；Business 查询中。双亲整合 #127 与 #128，保留原升级/导航测试，最新联合 CI 待验，禁止提前合并。
+- 当前 Linux 容器无 Mac 工作区、无 PostgreSQL/Docker，GitHub DNS 失败；仅 GitHub API 可用。未修改用户数据库或启动生产服务。P0：核验 #127 初始化真实日志与全部 CI，先合并 #127；核验 #128 联合 CI 与截图再合并；本机按专用 PG17、可信双 HTTPS origin 及独立角色部署并登录验收。P1/P2 停止。
 
 ## 首页专项（2026-12-11，PR #120 方案变更）
 - 用户确认首页独立生活仪表盘：时间与日历、天气、今日计划、重要倒计时、时间进度、便签、快捷收藏。隐藏插件业务摘要及重复管理入口，侧栏和正式业务页保留。个人记录保存在当前浏览器 localStorage（有界、验证、保存失败明确；暂不跨设备同步）；天气由用户主动选城市后通过固定 Open-Meteo 服务查询，不使用定位，默认未选择，失败明确。七项排除保持。无新增依赖，拖拽/布局编辑/同步暂缓。
@@ -149,3 +150,10 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ## P0 插件交付续接（2026-12-12）
 - 基线 main 1a212a0；#123 已合并。独立 product/builtin-webdeck-delivery 候选：固定可信 WebDeck 包一键安装，沿用本机安全门禁、SDK 打包、事务 Supervisor、默认停用及导航；外部包上传保留。实际测试、构建、本机 PG/HTTPS 和浏览器未执行（运行环境 GitHub DNS 不通，无法访问用户本机）；CI 先验，禁止宣称完成。
 - P0：核验一键安装候选 CI/浏览器，随后实现安全版本发现/升级事务、授权依赖检查及 WebDeck 专用 PG/TLS 初始化和服务管理，真实本机验收后停止。其他业务包的私有数据及联网授权保持原样。P1/P2 暂停。详见 workstreams/webdeck.md。
+
+
+## P0 #126 第二轮
+- cef6245 Foundation core 473/473、OCI、Web API 通过；application 150157770716 因空状态提示文案断言超时；live probe 150157770611 外部403；Business 48834585929 查询中。同步旧文案断言。
+- 候选：固定 WebDeck 0.1.0→0.1.1 注册元数据升级，现有锁/graph preflight/原子收据替换，校验旧 token、源码包摘要、相同载荷/契约、无资源/依赖/业务目录；保留启用及独立数据库。其他内容升级仍禁止。新增实际浏览器回归候选，未验。
+
+- 并行合并：#126 cef6245 已合并 a95d667，旧 CI application 失败证据保留。后续代码走新 PR。PG17 首次初始化 CLI `services/webdeck/initialize.mjs`：显式 check/initialize-empty、专用库 owner/角色检查、固定三个迁移单事务、拒绝已有 schema；原 auth provision/HTTPS 不变。新 PG workflow 修改受工具限制，未取得真实初始化测试，服务管理与本机部署仍待完成。

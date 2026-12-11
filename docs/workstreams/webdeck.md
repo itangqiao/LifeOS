@@ -150,3 +150,12 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 - 固定 main 1a212a0，#123 已合并。复用业务插件引导、原本机请求门禁、SDK packDirectory 与事务安装；网页收藏固定可信源码目录一键安装，默认停用，原上传安装及独立数据库保留。
 - 新真实 Chromium 候选覆盖一键安装、拒绝任意 ID/路径和跨源、启停入口、重复安装拒绝、手工上传回归、保留数据卸载。当前执行环境 GitHub DNS 不通，未运行构建、测试或用户本机部署，等待实际 CI。
 - 其余业务包需要授权采集、网络探测或私人数据/生成依赖，继续原显式流程。现有 Supervisor 只允许安装新 ID 和受限同清单刷新；通用安全升级、依赖检查、独立 PG/TLS 初始化及服务生命周期未完成。禁止覆盖安装、自动读取凭据、降低 HTTPS/认证门禁或删除数据库。
+
+### P0 #126 第二轮：有界版本更新与首次数据库初始化
+- #126 旧 head cef6245 已由其他操作合并 a95d667；Foundation 473/473，application 旧空态文案断言失败、live probe 外部403，Business 查询时仍运行。本轮独立分支保留后续修复，待新 PR 验收。
+- 内置 0.1.0→0.1.1 仅相同载荷与清单契约的原子收据更新，沿用原锁及目录图检查，校验 package SHA/activation token、拒绝依赖/资源/业务目录，保留启用状态与独立数据库。通用内容升级仍关闭。
+- 操作者预建专用 PG17 webdeck 空库、独立低权限 NOINHERIT runtime 角色及 CONNECT、撤销 PUBLIC 和 runtime 对 public schema 的权限。私有 shell 设置三个 WEBDECK_*_DATABASE_URL，安装冻结依赖后运行 `npm run --prefix services/webdeck initialize -- check`，然后明确执行 `npm run --prefix services/webdeck initialize -- initialize-empty`。仅空库、DB owner、PG17；固定三迁移同一事务，创建空 auth schema，已有 schema 或 public 对象拒绝。随后原 provision migrate、create-user 和 HTTPS，运行时禁止携带 admin URL。现有数据库迁移与服务管理待交付；新初始化 CLI 未接入实际新 PG CI，未在用户环境执行。
+
+### P0 #127/#128 联合验收候选
+- #127 3e7e04c 五项 CI 全过，但旧 HTTPS workflow 直接执行 SQL，未验证 initialize CLI；33f1cc0 将真实 PG17 fixture 改为先 check / initialize-empty / 重复初始化拒绝，再运行既有 HTTPS 与实际 Chromium。新 CI 待验。
+- #128 1933d80 Foundation application 因旧空态文案断言失败（job 150204383266）；已在 #127 修复。本联合候选双亲整合 #127 的全部更新和 #128 导航/测试，保留升级、卸载、认证与数据保护；新 CI 待验。未访问用户 Mac，未初始化真实数据库、启动生产服务或进行本机验收。
