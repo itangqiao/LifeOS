@@ -1,5 +1,11 @@
 # 窗口 D · 插件引擎交接
 
+## D-11d：P0 #83 完成；P1 本机 Worker 正式启动/部署入口
+- #83 2dd7c4d 已合并，main 8fb6e17；PG-boss 48634454525 job149466912364 授权 worker、单日 claim、撤销/移除通过；Foundation core 408/408、OCI/application 成功，旧独立 live probe 失败（外部来源可用性），真实任务 48634454481、三业务48634454465、Family48634454754 成功；合并后 main 48634937213/216/264 成功。#84 独立复用验收不修改其文件。
+- 新增明确本机 worker check/run/reconcile，严格私有配置、专用固定 lifeos_queue DB/role、Unix socket、实际 DB oid/cluster/当前主体与受限角色核验、拒绝 PG 环境覆盖，使用已安装的 pg-boss 12.41.0 / 受审 lockfile，不自动安装。前台运行、独立进程锁、SIGTERM 停止、撤销观察后移除 schedule，复用现有授权/收据，不自动重启/授予权限；故障保守退出。可信宿主/socket/DB 管理员仍是边界。
+- 独立 worker package.json（无共享 pnpm lock 改动），CI 解析 lock、npm ci、npm audit high gate、上传 lock artifact；新 PG17 network none + Unix socket 真实进程 check/错误身份/重复启动/优雅退出/重启/撤销与定时定义移除。两项核心 config/identity tests；部署文档含 peer auth、批准、运维及限制。最新 CI 待核实；传递依赖 lock 正式采纳和许可证审核仍需集成协调，CI socket fixture 不等于实际生产 peer 验收。未访问用户本机、未启动真实用户定时任务；P1 日报归档/通知待 A 复用，P2 暂缓。
+
+
 ## D-11c：P0 候选验收完成；P1 每日调度持久授权与实际 worker 适配
 - #83 92098db：pg-boss 48633499238 job149463454726 实际 PostgreSQL17、cron、队列重启、排队取消、失效/replay 拒绝全部通过；Foundation48633499010 四job成功、405/405，application149463452420 typecheck/build/Chromium成功。main 1e10cbd，#82 开源复用原则已入主线。继续独立 #83，不变根 lockfile。
 - 持久本机明确审批：schedule-preview/approve/revoke/status CLI，绑定 static installation:state revision 和独立 grantId；私有 approval.json，严格字段/文件权限/短锁，只有显式审批可启用，撤销不依赖队列可用。每天北京时间08:00–08:59只允许一个持久 claim（失败/崩溃同样消耗，不自动补跑），跨撤销/重批保留当天 claim。拒绝旧 grant、旧安装及窗口外投递。用户选择08:00为现有日报方向的默认值，未启用实际用户日程。

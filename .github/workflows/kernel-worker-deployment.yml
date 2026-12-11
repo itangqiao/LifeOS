@@ -1,0 +1,71 @@
+name: Kernel local worker deployment
+on:
+  push:
+    branches: ['feat/**', main]
+    paths:
+      - 'src/supervisor/kernel-worker-config.ts'
+      - 'src/supervisor/kernel-schedule-authority.ts'
+      - 'scripts/kernel-intelligence-worker.mjs'
+      - 'scripts/kernel-worker-smoke.mjs'
+      - 'tests/kernel-worker-config.test.ts'
+      - 'workers/intelligence-scheduler/**'
+      - '.github/workflows/kernel-worker-deployment.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/supervisor/kernel-worker-config.ts'
+      - 'src/supervisor/kernel-schedule-authority.ts'
+      - 'scripts/kernel-intelligence-worker.mjs'
+      - 'scripts/kernel-worker-smoke.mjs'
+      - 'tests/kernel-worker-config.test.ts'
+      - 'workers/intelligence-scheduler/**'
+      - '.github/workflows/kernel-worker-deployment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve isolated dependency lock and audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/lifeos-worker-deps"
+          cp workers/intelligence-scheduler/package.json "$RUNNER_TEMP/lifeos-worker-deps/"
+          cd "$RUNNER_TEMP/lifeos-worker-deps"
+          npm install --package-lock-only --ignore-scripts
+          npm ci --ignore-scripts
+          npm audit --omit=dev --audit-level=high
+          npm ls --all
+      - name: Actual socket-only local worker lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="lifeos-worker-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          tmp=$(mktemp -d)
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+          mkdir -m 700 "$tmp/store"
+          mkdir -m 777 "$tmp/pg"
+          docker pull docker.io/library/postgres:17-alpine
+          digest=$(docker image inspect docker.io/library/postgres:17-alpine --format '{{index .RepoDigests 0}}')
+          docker run -d --name "$name" --network none -v "$tmp/pg:/var/run/postgresql" -e POSTGRES_PASSWORD=isolated-ci-fixture -e POSTGRES_DB=lifeos_queue "$digest"
+          for i in $(seq 1 45); do
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d lifeos_queue >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d lifeos_queue -c "CREATE ROLE lifeos_queue LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; REVOKE ALL ON DATABASE lifeos_queue FROM PUBLIC; GRANT CONNECT,CREATE ON DATABASE lifeos_queue TO lifeos_queue; GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO lifeos_queue;"
+          identity=$(docker exec "$name" psql -X -At -F '|' -U postgres -d lifeos_queue -c "SELECT oid,(pg_control_system()).system_identifier FROM pg_database WHERE datname='lifeos_queue'")
+          IFS='|' read -r oid cluster <<< "$identity"
+          node -e 'const fs=require("node:fs");const [path,pluginRoot,dependencyDirectory,socketDirectory,databaseOid,systemIdentifier]=process.argv.slice(1);fs.writeFileSync(path,JSON.stringify({schema:1,pluginRoot,dependencyDirectory,socketDirectory,port:5432,databaseOid,systemIdentifier}),{mode:0o600,flag:"wx"})' "$tmp/worker.json" "$tmp/store" "$RUNNER_TEMP/lifeos-worker-deps" "$tmp/pg" "$oid" "$cluster"
+          node --experimental-strip-types scripts/kernel-worker-smoke.mjs "$tmp/worker.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intelligence-worker-resolved-lock
+          path: ${{ runner.temp }}/lifeos-worker-deps/package-lock.json
