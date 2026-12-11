@@ -70,3 +70,7 @@ D #114 f9a4e19 → 4c46594，Foundation 48736249985、Business 48736250103、Fam
 ## WebDeck #122 立项验收（用户新增，2026-12-11）
 用户批准 #122 WebDeck 独立网页收藏桌面，左侧顶部可启停入口、右侧页面分组、文件夹/图标/搜索/壁纸/导入导出。统一 React/Next.js/TypeScript/PostgreSQL17；首版权威 DB、认证、跨设备共享、独立网页及 LifeOS 嵌入；P1 MV3，P2 Tauri。共享业务组件、同一权威 API，独立运行可脱离 LifeOS；七项排除继续，收藏服务器网址不等于恢复服务器管理。
 W0 实际候选选型/许可；W1 真实 PG17、认证与权限负例、事务及恢复；W2 完整业务与四视口、原插件联合回归；W3 真实双客户端同步、独立部署/剥离、共享引用 keep/purge 与性能。指标与操作见 [专题](workstreams/webdeck.md)。全部 M（计划），尚无运行代码；#120 CI 与真实天气通过、合并 cd8dca5，用户本机 V 仍待确认。
+
+## WebDeck W0 通过 / W1 待验
+W0 6453ce8 已通过：Foundation 48766994729（455/455、类型/构建/application/OCI 成功；独立 AI probe HTTP403 保留），W0 48766994706/job149921131863 六组真实 Chromium pointer/keyboard、390px无横溢出、零外联；artifact16513677948（23文件、12截图）。gzip 76050/78160/78388 B，1000收藏/100当前渲染首屏中位42.4/55.8/42.1ms、JS heap 18.0/28.0/14.8MiB；Homarr 200/1000项 p95 2.253/6.927ms。仅实验切片，5次首屏、单次JS heap非RSS，Mac多标签、完整产品预算待验。选定 dnd-kit@6.3.1/sortable@10.0.0/utilities@3.2.2 + CSS Grid，Homarr c2a11834 三纯算法文件为 W2 局部复用范围（移植保留 Apache-2.0、上游来源和许可；未 vendor），Mue 仅参考。
+W1 第一切片已提交：纯TS有界 workspace 模型，独立 webdeck DB/schema 固定迁移，规范化 board/folder/bookmark/receipt，owner RLS、固定 runtime role、参数化批量快照、CAS行锁、幂等收据、事务回滚及未知提交重试语义；复用既有 DatabaseSession 与 pg@8.16.3 候选，未加入生产依赖锁。新增真实PG17 CI 双连接、权限负例、回滚、重启及独立库备份恢复。尚未取得新CI，未创建用户数据库、开放API、实现认证、布局/资产/增量接口或生产生命周期。当前内部 owner 必须来自未来可信认证适配器；RLS依赖可信服务设置主体，禁止暴露任意SQL。首切片全量有界CAS替换，后续W2按需增量；当前 receipt 无自动清除，保留幂等历史，后续明确配额/保留策略。W1 必须继续验收实际PG、冻结驱动、身份与安全API，禁止提前开放网络。

@@ -1,5 +1,10 @@
 # LifeOS — 当前开发交接
 
+## WebDeck #122 W0 已验收 / W1 候选
+- W0 6453ce8 已通过：Foundation 48766994729（455/455、类型/构建/application/OCI 成功；独立 AI probe HTTP403 保留），W0 48766994706/job149921131863 六组真实 Chromium pointer/keyboard、390px无横溢出、零外联；artifact16513677948（23文件、12截图）。gzip 76050/78160/78388 B，1000收藏/100当前渲染首屏中位42.4/55.8/42.1ms、JS heap 18.0/28.0/14.8MiB；Homarr 200/1000项 p95 2.253/6.927ms。仅实验切片，5次首屏、单次JS heap非RSS，Mac多标签、完整产品预算待验。选定 dnd-kit@6.3.1/sortable@10.0.0/utilities@3.2.2 + CSS Grid，Homarr c2a11834 三纯算法文件为 W2 局部复用范围（移植保留 Apache-2.0、上游来源和许可；未 vendor），Mue 仅参考。
+- W1 第一切片已提交：纯TS有界 workspace 模型，独立 webdeck DB/schema 固定迁移，规范化 board/folder/bookmark/receipt，owner RLS、固定 runtime role、参数化批量快照、CAS行锁、幂等收据、事务回滚及未知提交重试语义；复用既有 DatabaseSession 与 pg@8.16.3 候选，未加入生产依赖锁。新增真实PG17 CI 双连接、权限负例、回滚、重启及独立库备份恢复。尚未取得新CI，未创建用户数据库、开放API、实现认证、布局/资产/增量接口或生产生命周期。当前内部 owner 必须来自未来可信认证适配器；RLS依赖可信服务设置主体，禁止暴露任意SQL。首切片全量有界CAS替换，后续W2按需增量；当前 receipt 无自动清除，保留幂等历史，后续明确配额/保留策略。W1 必须继续验收实际PG、冻结驱动、身份与安全API，禁止提前开放网络。
+- 下一轮 P0：核验 W1 实际 CI、必要修复，随后接成熟认证与双客户端HTTP；W2 UI待W1门禁，P1/P2暂停。
+
 ## WebDeck #122 W0 源码审查/实测候选（2026-12-11）
 - W0 ebc9706 实际验收失败：Foundation 48763268532/application149908385744 TS2307/TS7006，根 tsconfig 纳入隔离实验尚未下载的 upstream；W0 48763268360/job149908384483 键盘落点公告等待超时（run.mjs:9:883），无完整 browser 结果。两次三种 bundle gzip 均 76050/78160/78388 B，原始 Homarr 算法再次通过，200/1000 项 p95 1.887/5.159ms。修复：根 tsconfig 仅排除隔离实验目录，专用 CI 仍执行上游算法与 bundle；pointer 与 keyboard 分开以干净 document 实际执行，等待激活和两帧再按方向/提交，断言最终顺序并记录实际公告、失败截图。保留真实 CI 门槛；W1 尚未启动。
 - W0 第一轮 39b54b8：实际 workflow 48762890978/job149907080953，8 个固定上游文件哈希、依赖安装成功；artifact16511402226 已下载复核，npm audit 0 漏洞，锁元数据 MIT/Apache-2.0/0BSD（react-icons 子图标仍需来源许可确认）。esbuild 三个 bundle gzip direct 76050 B、Mue 78160 B、Homarr 78388 B；原始 Homarr 算法跨容器/取消/循环/resize 通过，20次基准 200项 p95 2.215ms，1000项 p95 6.058ms。真实浏览器首组 pointer 已过，键盘复位等待超时（run.mjs:9:611），整体 CI 失败、无浏览器结果/截图。仅修复拖拽结束动画/焦点/键盘激活及落点公告的实际等待，保留排序断言；移动窄屏补可读 CSS。新 head 仍待实际验收。锁证据仅实验，未写生产依赖、W1 未启动。

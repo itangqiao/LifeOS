@@ -1,7 +1,7 @@
 # 路线图
 
 ## WebDeck #122（用户批准新增）
-- [ ] P0 W0：实际源码分离审查完成，三切片隔离构建/浏览器/依赖证据候选已提交，CI 待确认。
+- [x] P0 W0：6453ce8 三切片真实 CI/浏览器通过；Homarr Grid Engine + dnd-kit + CSS Grid 选型。
 - [ ] P0 W1–W3：真实 PG17/认证/版本 → 独立及嵌入桌面 → 跨设备与生命周期/性能验收。
 - [ ] P1 MV3 与组件；P2 Tauri 暂缓。详见 [WebDeck](docs/workstreams/webdeck.md)。
 

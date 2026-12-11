@@ -73,7 +73,7 @@ C. 同一 React 19、TS、Next 16 主栈生产构建及静态 extension bundle�
 ## 交付计划及停止条件
 
 P0 必须（按顺序，实际数据/安全门禁）
-- [ ] W0：上游固定 tag/文件 import graph、许可证/传递依赖、Homarr 局部与 Mue/成熟拖拽对照 POC，记录实际构建、性能、选定复用范围；没有源码复用许可就只依赖合规库。
+- [x] W0：上游固定 tag/文件 import graph、许可证/传递依赖、Homarr 局部与 Mue/成熟拖拽对照 POC，记录实际构建、性能、选定复用范围；没有源码复用许可就只依赖合规库。
 - [ ] W1：独立领域包、PG17 业务数据库最小迁移、auth/owner/transaction/版本/导入安全，真实隔离 PostgreSQL 两客户端并发、重启、备份恢复和越权/回滚。Core/D 审核固定可信入口与最小生命周期授权，保护 Worker。先独立 API 冒烟，避免完整泛化 broker。
 - [ ] W2：页面分组、文件夹、图标、拖拽、搜索、壁纸、HTML/JSON 导入导出，独立网页 + 嵌入入口同源业务组件；用真实 PG 数据而非纯原型，深浅/四视口、键盘、空错忙态，原三个插件回归。
 - [ ] W3：跨设备经认证独立服务（HTTPS/LAN/VPN）真实测试，数据同步与冲突、断网/重启、停用/保留重装/备份恢复/显式清除；独立运行演练及当前首页收藏显式迁移选择；P0 性能基线实测、用户截图复核。通过后首版可日常使用，停止 P0 代码扩展。
@@ -97,3 +97,7 @@ W0 第一轮 39b54b8：实际 workflow 48762890978/job149907080953，8 个固定
 
 ### W0 第二次 CI 与修复
 W0 ebc9706 实际验收失败：Foundation 48763268532/application149908385744 TS2307/TS7006，根 tsconfig 纳入隔离实验尚未下载的 upstream；W0 48763268360/job149908384483 键盘落点公告等待超时（run.mjs:9:883），无完整 browser 结果。两次三种 bundle gzip 均 76050/78160/78388 B，原始 Homarr 算法再次通过，200/1000 项 p95 1.887/5.159ms。修复：根 tsconfig 仅排除隔离实验目录，专用 CI 仍执行上游算法与 bundle；pointer 与 keyboard 分开以干净 document 实际执行，等待激活和两帧再按方向/提交，断言最终顺序并记录实际公告、失败截图。保留真实 CI 门槛；W1 尚未启动。
+
+## W0 最终证据与 W1 第一切片（2026-12-11）
+W0 6453ce8 已通过：Foundation 48766994729（455/455、类型/构建/application/OCI 成功；独立 AI probe HTTP403 保留），W0 48766994706/job149921131863 六组真实 Chromium pointer/keyboard、390px无横溢出、零外联；artifact16513677948（23文件、12截图）。gzip 76050/78160/78388 B，1000收藏/100当前渲染首屏中位42.4/55.8/42.1ms、JS heap 18.0/28.0/14.8MiB；Homarr 200/1000项 p95 2.253/6.927ms。仅实验切片，5次首屏、单次JS heap非RSS，Mac多标签、完整产品预算待验。选定 dnd-kit@6.3.1/sortable@10.0.0/utilities@3.2.2 + CSS Grid，Homarr c2a11834 三纯算法文件为 W2 局部复用范围（移植保留 Apache-2.0、上游来源和许可；未 vendor），Mue 仅参考。
+W1 第一切片已提交：纯TS有界 workspace 模型，独立 webdeck DB/schema 固定迁移，规范化 board/folder/bookmark/receipt，owner RLS、固定 runtime role、参数化批量快照、CAS行锁、幂等收据、事务回滚及未知提交重试语义；复用既有 DatabaseSession 与 pg@8.16.3 候选，未加入生产依赖锁。新增真实PG17 CI 双连接、权限负例、回滚、重启及独立库备份恢复。尚未取得新CI，未创建用户数据库、开放API、实现认证、布局/资产/增量接口或生产生命周期。当前内部 owner 必须来自未来可信认证适配器；RLS依赖可信服务设置主体，禁止暴露任意SQL。首切片全量有界CAS替换，后续W2按需增量；当前 receipt 无自动清除，保留幂等历史，后续明确配额/保留策略。W1 必须继续验收实际PG、冻结驱动、身份与安全API，禁止提前开放网络。

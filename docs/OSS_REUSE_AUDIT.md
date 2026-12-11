@@ -72,3 +72,6 @@ I-28 收尾：#90 固定0c604dd 五工作流通过，Foundation48719013830 core1
 
 ## WebDeck #122（2026-12-11 新授权）
 详细初审见 [WebDeck 专项](workstreams/webdeck.md)：Homarr v2.16.0 Apache-2.0（实际 LICENSE/package catalog 核查）、Mue BSD-3-Clause React 19（实际 package.json）、dnd-kit/RGL MIT 为主要候选；Homepage/nightTab/Tabliss GPL、Linkwarden/Karakeep AGPL 只做参考；Dashy/Sun-Panel 技术栈不同；Tabset NewTab 未确认许可不复制。固定源码 import graph、依赖/许可证、真实 POC/性能对照尚待；不添加依赖、不整站 fork。LifeOS 根目录暂无可见 LICENSE/NOTICE，正式分发或代码移植前确认许可与归属。
+
+## WebDeck W0 实测选型
+W0 6453ce8 已通过：Foundation 48766994729（455/455、类型/构建/application/OCI 成功；独立 AI probe HTTP403 保留），W0 48766994706/job149921131863 六组真实 Chromium pointer/keyboard、390px无横溢出、零外联；artifact16513677948（23文件、12截图）。gzip 76050/78160/78388 B，1000收藏/100当前渲染首屏中位42.4/55.8/42.1ms、JS heap 18.0/28.0/14.8MiB；Homarr 200/1000项 p95 2.253/6.927ms。仅实验切片，5次首屏、单次JS heap非RSS，Mac多标签、完整产品预算待验。选定 dnd-kit@6.3.1/sortable@10.0.0/utilities@3.2.2 + CSS Grid，Homarr c2a11834 三纯算法文件为 W2 局部复用范围（移植保留 Apache-2.0、上游来源和许可；未 vendor），Mue 仅参考。
