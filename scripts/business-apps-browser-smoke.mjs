@@ -54,6 +54,10 @@ try{
    if(a.id==='ai.intelligence'){await noOverflow(page);await capture(page,'home-'+size.width+'-dark');await page.getByRole('button',{name:'切换浅色主题'}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'home-'+size.width+'-light');await page.getByRole('button',{name:'切换深色主题'}).click();}
    await appLink.click();
    await page.waitForURL(base+'/apps/'+a.id);
+   if(a.id==='family.graph'){
+    const native=page.getByRole('region',{name:'家族辈分谱工作区'});await native.getByRole('button',{name:'新建我的家谱'}).waitFor();await noOverflow(page);
+    assert.equal(await page.locator('iframe').count(),0);await page.getByRole('button',{name:'已保存报告',exact:true}).click();
+   }
    const iframe=page.locator('iframe[title="'+a.name+' 应用页面"]');
    await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');assert.equal(await iframe.getAttribute('src'),origin+'/view/'+a.id);
    const frame=page.frameLocator('iframe[title="'+a.name+' 应用页面"]');
@@ -86,7 +90,12 @@ try{
   await page.goto(base+'/plugins');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await noOverflow(page);const healthCopy=page.locator('.plugin-health-copy');assert.ok((await healthCopy.boundingBox()).width>=120,'health text crushed at '+size.width);if(size.width<=390){await page.getByText('横向滑动查看完整状态及操作。',{exact:true}).waitFor();assert.ok(await page.locator('.manager-table-scroll').evaluate(e=>e.scrollWidth>e.clientWidth));assert.ok((await page.locator('#installed-plugins').boundingBox()).y<(await page.locator('#install-guide').boundingBox()).y);}await capture(page,'manager-'+size.width+'-dark');
   const filter=page.getByRole('combobox',{name:'筛选插件状态'});await filter.selectOption('disabled');await page.getByText('没有匹配插件',{exact:true}).waitFor();await filter.selectOption('enabled');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await filter.selectOption('all');
   await page.getByRole('button',{name:'切换浅色主题'}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'manager-'+size.width+'-light');await page.reload();await page.getByRole('button',{name:'切换深色主题'}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
-  await filter.focus();await page.keyboard.press('Tab');assert.ok(await page.evaluate(()=>document.activeElement instanceof HTMLInputElement&&document.activeElement.getAttribute('aria-label')==='搜索插件'));await noOverflow(page);await page.close();
+  // Reload initially renders the status filter disabled until the real catalog read.
+  // Wait for readiness and prove focus was acquired before pressing the single Tab.
+  await page.waitForFunction(()=>{const e=document.querySelector('select[aria-label="筛选插件状态"]');return e instanceof HTMLSelectElement&&!e.disabled;});
+  await filter.focus();assert.ok(await filter.evaluate(e=>document.activeElement===e),'status filter did not receive keyboard focus at '+size.width);
+  await page.keyboard.press('Tab');
+  assert.ok(await page.evaluate(()=>document.activeElement instanceof HTMLInputElement&&document.activeElement.getAttribute('aria-label')==='搜索插件'),'filter-to-search Tab order at '+size.width);await noOverflow(page);await page.close();
  }
  await home.getByRole('button',{name:'规划目录',exact:true}).click();
  await home.getByText('历史规划目录仅供查阅',{exact:false}).waitFor();
