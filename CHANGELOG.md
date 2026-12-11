@@ -218,3 +218,7 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 嵌入候选浏览器验收统一使用真实 Chromium 请求（浏览器 host-resolver 映射仅 fixture；Node Playwright APIRequestContext 不继承该 DNS）。独立页拒绝 iframe/header、直接 /embed 拒绝及恶意 sibling 对宿主 API 的真实跨源请求均通过浏览器发起，保留安全断言，最新 CI 待验。
 
 79bd00d 最终五项CI实际成功，Foundation471/471、HTTPS48788167219/job149993849864 完整安全内嵌与真实鼠标 resize、artifact16524601945已复核；Business48788167179 attempt2/job149996386057 原插件及天气HTTP200，首次503系瞬时失败，未改验收。合并前发现原静态报告 frame-ancestors 仅HTTP shell，HTTPS宿主必然被拒；仅添加显式配置且验证过的精确HTTPS父origin（保持原HTTP、独立静态origin、sandbox、script/connect/form限制）。新增三插件真实HTTPS Chromium回归：静态报告、AI历史/收件箱/任务、网络预览取消、虚构家谱创建编辑与3D、启停、恶意同站来源拒绝及截图。实际新CI待验；不开发新业务、不加依赖/迁移。正式本机证书/DNS/数据库部署待执行，停止新增功能。
+
+
+### P0 内置 WebDeck 安装候选（2026-12-12）
+- 插件管理可从固定可信仓库源码直接安装 WebDeck 注册包；复用原本机安全与事务安装，默认停用。保留手工上传与独立数据库，禁止重复覆盖。新增真实 Chromium 回归候选；CI、本机部署、通用升级及独立服务初始化仍待验。

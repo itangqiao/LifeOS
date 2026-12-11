@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
 import { FilesystemSupervisor } from '@/src/supervisor/filesystem';
-import { decodePackage, LIMITS } from '@/packages/plugin-sdk/src/package';
+import { decodePackage, packDirectory, LIMITS } from '@/packages/plugin-sdk/src/package';
 import { RequestError, checkLocalRequest, readBoundedBody, parseDecision, parseActivation } from '@/src/supervisor/web-policy';
 import { checkStaticHealth, storeIdentity } from '@/src/supervisor/service-health';
 export const runtime='nodejs';
@@ -40,6 +40,16 @@ export async function POST(req:NextRequest){
      }
      if(req.headers.get('x-lifeos-package-sha256')!==sha256)throw new RequestError(409,'安装包与预览不一致，请重新检查');
      return response(await manager().install(bytes),201);
+   }
+   if(action==='builtin-install'){
+     // Only a fixed, operator-controlled checkout package; no request-supplied path or command.
+     const bytes=await readBoundedBody(req,1024,'application/json');
+     let input:unknown;try{input=JSON.parse(bytes.toString('utf8'));}catch{throw new RequestError(400,'JSON 无效');}
+     if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==1||!Object.hasOwn(input,'id')||(input as {id?:unknown}).id!=='webdeck.bookmarks')throw new RequestError(400,'内置插件不可用');
+     const pkg=await packDirectory(resolve('plugins/webdeck/host-package'));
+     const m=pkg.manifest;
+     if(m.id!=='webdeck.bookmarks'||m.kind!=='native'||m.parent||m.dependencies.length||m.capabilities.length||m.resources.length||Object.keys(m.entrypoints).length!==1||m.entrypoints.ui!=='dist/index.html')throw new RequestError(409,'内置插件清单与可信入口契约不符');
+     return response(await manager().install(Buffer.from(JSON.stringify(pkg))),201);
    }
    if(action==='activate'){
      const {id,enabled,token}=parseActivation(await readBoundedBody(req,16*1024,'application/json'));

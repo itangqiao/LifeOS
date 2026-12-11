@@ -144,3 +144,9 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 嵌入候选浏览器验收统一使用真实 Chromium 请求（浏览器 host-resolver 映射仅 fixture；Node Playwright APIRequestContext 不继承该 DNS）。独立页拒绝 iframe/header、直接 /embed 拒绝及恶意 sibling 对宿主 API 的真实跨源请求均通过浏览器发起，保留安全断言，最新 CI 待验。
 
 79bd00d 最终五项CI实际成功，Foundation471/471、HTTPS48788167219/job149993849864 完整安全内嵌与真实鼠标 resize、artifact16524601945已复核；Business48788167179 attempt2/job149996386057 原插件及天气HTTP200，首次503系瞬时失败，未改验收。合并前发现原静态报告 frame-ancestors 仅HTTP shell，HTTPS宿主必然被拒；仅添加显式配置且验证过的精确HTTPS父origin（保持原HTTP、独立静态origin、sandbox、script/connect/form限制）。新增三插件真实HTTPS Chromium回归：静态报告、AI历史/收件箱/任务、网络预览取消、虚构家谱创建编辑与3D、启停、恶意同站来源拒绝及截图。实际新CI待验；不开发新业务、不加依赖/迁移。正式本机证书/DNS/数据库部署待执行，停止新增功能。
+
+
+### P0 内置插件交付候选（2026-12-12）
+- 固定 main 1a212a0，#123 已合并。复用业务插件引导、原本机请求门禁、SDK packDirectory 与事务安装；网页收藏固定可信源码目录一键安装，默认停用，原上传安装及独立数据库保留。
+- 新真实 Chromium 候选覆盖一键安装、拒绝任意 ID/路径和跨源、启停入口、重复安装拒绝、手工上传回归、保留数据卸载。当前执行环境 GitHub DNS 不通，未运行构建、测试或用户本机部署，等待实际 CI。
+- 其余业务包需要授权采集、网络探测或私人数据/生成依赖，继续原显式流程。现有 Supervisor 只允许安装新 ID 和受限同清单刷新；通用安全升级、依赖检查、独立 PG/TLS 初始化及服务生命周期未完成。禁止覆盖安装、自动读取凭据、降低 HTTPS/认证门禁或删除数据库。
