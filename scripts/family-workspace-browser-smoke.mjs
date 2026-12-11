@@ -36,6 +36,9 @@ try{
  await w.getByText(/成员 1 → 2；关系 0 → 1/).waitFor();await save(w);
  const before=await snap(page);assert.equal(before.family.people.length,2);assert.equal(before.family.links.length,1);assert.equal(before.family.links[0].to,'ego');
  await w.locator('[data-person]').filter({hasText:'虚构父亲'}).waitFor();await w.getByRole('button',{name:'查看双向称谓'}).click();await w.getByText(/A → B · 虚构父亲/).waitFor();
+ await w.getByRole('button',{name:'四川泸州',exact:true}).click();assert.equal(await w.getByRole('button',{name:'四川泸州',exact:true}).getAttribute('aria-pressed'),'true');await w.locator('[data-person]').filter({hasText:'虚构父亲'}).getByText(/老汉儿/).first().waitFor();
+ await w.getByRole('button',{name:'重庆永川',exact:true}).click();await w.locator('[data-person]').filter({hasText:'虚构父亲'}).getByText(/历史记载/).waitFor();
+ await w.getByRole('button',{name:'地区对照',exact:true}).click();await w.getByLabel('地区 A').waitFor();await w.getByLabel('地区 B').waitFor();await w.getByRole('button',{name:'标准称谓',exact:true}).click();
  await w.getByRole('button',{name:'切换为此人视角'}).click();assert.equal(await w.getByLabel('当前视角').inputValue(),before.family.links[0].from);await w.getByRole('button',{name:'回到我的视角'}).click();
  await capture(page,'family-native-pedigree-1280');
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await capture(page,'family-native-pedigree-'+width);}
@@ -45,7 +48,7 @@ try{
  await edit(w,'虚构更新本人');await save(w);
  await ow.getByRole('button',{name:'确认保存',exact:true}).click();await ow.getByRole('alert').filter({hasText:'档案版本冲突'}).waitFor();await ow.locator('[data-person="ego"]').filter({hasText:'虚构更新本人'}).waitFor();assert.equal(await ow.getByRole('button',{name:'确认保存',exact:true}).count(),0);
  const password='fictional-test-passphrase-2026',backup=join(tmp,'encrypted.json');
- await w.getByLabel('备份口令').fill(password);const download=page.waitForEvent('download');await w.getByRole('button',{name:'下载加密备份'}).click();await (await download).saveAs(backup);
+ await w.getByRole('button',{name:'设置与备份',exact:true}).click();await w.getByLabel('备份口令').fill(password);const download=page.waitForEvent('download');await w.getByRole('button',{name:'下载加密备份'}).click();await (await download).saveAs(backup);
  await w.getByText(/加密备份已生成/).waitFor();
  await edit(w,'虚构恢复前');await save(w);
  await w.getByLabel('恢复文件').setInputFiles(backup);await w.getByLabel('备份口令').fill(password);await w.getByRole('button',{name:'预检恢复'}).click();await w.getByRole('button',{name:'确认覆盖恢复'}).waitFor();await w.getByRole('button',{name:'确认覆盖恢复'}).click();await w.getByText('加密档案已恢复并重新读取。',{exact:true}).waitFor();
