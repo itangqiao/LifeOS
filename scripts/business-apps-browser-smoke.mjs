@@ -54,6 +54,10 @@ try{
    if(a.id==='ai.intelligence'){await noOverflow(page);await capture(page,'home-'+size.width+'-dark');await page.getByRole('button',{name:'切换浅色主题'}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'home-'+size.width+'-light');await page.getByRole('button',{name:'切换深色主题'}).click();}
    await appLink.click();
    await page.waitForURL(base+'/apps/'+a.id);
+   if(a.id==='family.graph'){
+    const native=page.getByRole('region',{name:'家族辈分谱工作区'});await native.getByRole('button',{name:'新建我的家谱'}).waitFor();await noOverflow(page);
+    assert.equal(await page.locator('iframe').count(),0);await page.getByRole('button',{name:'已保存报告',exact:true}).click();
+   }
    const iframe=page.locator('iframe[title="'+a.name+' 应用页面"]');
    await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');assert.equal(await iframe.getAttribute('src'),origin+'/view/'+a.id);
    const frame=page.frameLocator('iframe[title="'+a.name+' 应用页面"]');

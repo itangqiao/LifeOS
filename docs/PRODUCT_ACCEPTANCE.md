@@ -58,3 +58,6 @@ D #114 f9a4e19 → 4c46594，Foundation 48736249985、Business 48736250103、Fam
 | P1 项 | 保留原状态 | P0 后按真实需求处理；P2 停止 |
 
 以上为隔离 CI/fixture 及 CI runner 真实探测证据，未完成用户本机 V。正式页面仅在已启用状态挂载，保留静态 sandbox 和数据边界。
+
+## 家谱正式入口候选（2026-12-11）
+#116 ecc7e5e 三 PR workflow 48738662906/48738662893/48738662887 成功，449/449 core、61/61 family；已合并 c24fe4b。Core 复用 FamilyProductWorkspace 默认导出，启用的 /apps/family.graph 默认辈分谱，静态报告独立 Tab 保留沙箱。接通 C 实际 HTTP/Chromium 脚本，补四视口 fixture 截图与真实管理 UI 二次确认 purge；此候选 CI/浏览器未执行确认，仍不标 V。用户本机保持待验收。
