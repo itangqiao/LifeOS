@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fixtureWithChatGPT } from './fixtures/ai-release-fixture.ts';
 import { appendProductAttempt,makeProductAttempt } from '../plugins/ai-intelligence/src/product-history.ts';
-import { buildDailyDigest } from '../plugins/ai-intelligence/src/daily-digest.ts';
+import { buildDailyDigest,renderDailyDigest } from '../plugins/ai-intelligence/src/daily-digest.ts';
 import { publishLocalInbox,readLocalInbox,renderLocalInbox } from '../plugins/ai-intelligence/src/local-inbox.ts';
 import { loadHistoryDashboard,historyOptions,renderHistoryDashboard } from '../plugins/ai-intelligence/src/history-dashboard.ts';
 const first=()=>{const r=fixtureWithChatGPT();r.checkedAt='2026-12-10T01:00:00.000Z';return r;};
@@ -58,3 +58,8 @@ test('historical dates expose bounded real candidate details without altering ar
  const html=renderHistoryDashboard(view);assert.match(html,/2026-12-11 · 候选 1 条/);
  assert.match(html,/New &lt;script&gt;fixture&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>/);
 }));
+
+test('standalone digest includes the category filter styles',()=>{
+ const html=renderDailyDigest(digest());assert.match(html,/#intel-filter-chatgpt:checked/);
+ assert.match(html,/name="intelligence-topic"/);assert.match(html,/data-category="chatgpt"/);
+});

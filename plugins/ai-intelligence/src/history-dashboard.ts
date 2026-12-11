@@ -49,7 +49,7 @@ export async function loadHistoryDashboard(options:HistoryOptions={}):Promise<Hi
 }
 const sourceLabels={first:'首次有效观测',changed:'索引变化',unchanged:'未发现索引变化',unavailable:'采集失败','not-collected':'未采集'};
 function archiveDetails(view:HistoryDashboard){
- return (view.archive??[]).map(({digest:d,reviews,totalCandidates})=>'<details class="archive-day"><summary>'+esc(d.day)+' · 候选 '+totalCandidates+' 条</summary><p class="muted">产品采集 '+d.productAttempts+' 次 · 会员采集 '+d.membershipAttempts+' 次</p>'+
+ return (view.archive??[]).map(({digest:d,reviews,totalCandidates})=>'<details class="archive-day"><summary>'+esc(d.day)+' · 候选 '+totalCandidates+ (d.truncated?' 条（范围有限）':' 条')+'</summary><p class="muted">产品采集 '+d.productAttempts+' 次 · 会员采集 '+d.membershipAttempts+' 次</p>'+
   (reviews.length?'<ul>'+reviews.map(r=>'<li><strong>'+esc(r.candidate.event.source)+' · '+esc(r.candidate.event.title)+'</strong><p>'+ (r.state==='reviewed'?'已人工确认':'待人工确认')+' · 观测时间 '+esc(r.candidate.observedAt)+'</p><small>'+esc(r.candidate.event.date)+' · '+(r.candidate.event.precision==='day'?'公告日期':r.candidate.event.precision==='observation'?'观测时间':'发布时间')+'</small></li>').join('')+'</ul>':'<p class="muted">本归档日无可列出的候选。</p>')+
   (totalCandidates>20||d.truncated?'<p class="muted">索引存在截断或仅展示前 20 条历史候选；完整结果使用离线日报核查。</p>':'')+
   '<h4>各来源状态</h4><ul>'+d.sources.map(s=>'<li>'+esc(s.source)+' · '+sourceLabels[s.state]+'</li>').join('')+'</ul></details>').join('');
