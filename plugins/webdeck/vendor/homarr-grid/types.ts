@@ -1,4 +1,4 @@
-import type { GridPlacement } from "./placement";
+import type { GridPlacement } from "./placement.ts";
 
 /** A positioned grid with optional ownership metadata for nested containers. */
 export interface TransactionalGrid<TPlacement extends GridPlacement = GridPlacement> {

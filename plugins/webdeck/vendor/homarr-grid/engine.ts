@@ -1,5 +1,5 @@
-import { doGridPlacementsOverlap, getLayoutRowCount, normalizeGridPlacement } from "./placement";
-import type { GridPlacement } from "./placement";
+import { doGridPlacementsOverlap, getLayoutRowCount, normalizeGridPlacement } from "./placement.ts";
+import type { GridPlacement } from "./placement.ts";
 import type {
   BeginGridTransactionInput,
   GridMoveGuard,
@@ -12,7 +12,7 @@ import type {
   GridTransaction,
   TransactionalGrid,
   TransactionalGridState,
-} from "./types";
+} from "./types.ts";
 
 /**
  * Starts an immutable interaction transaction. The returned snapshot is the
