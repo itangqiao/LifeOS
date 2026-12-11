@@ -183,3 +183,5 @@
 ## 2026-12-11 · WebDeck #122 W0 候选
 - W0 源码边界已核查：Homarr v2.16.0 精确 c2a11834 的 packages/boards/src/grid/{engine,placement,types}.ts 仅相互引用，具备跨容器、碰撞、resize、事务取消；完整 section-grid / icon-picker 耦合 Mantine、Homarr context/API/auth/translation，不搬整套。Mue 精确 678e1d7 SortableList/SortableItem/DragHandle 使用 dnd-kit + react-icons；QuickLinks 依赖 localStorage/EventBus、默认 icon.horse 外联，禁止直接复用此存储/图标行为。暂定 CSS Grid+dnd-kit，Homarr 纯算法可选、Mue 交互参考；最终以 W0 真实 CI 为准。
 W1 f44405c 实际 PG17 job149924364552：迁移、两客户端、嵌套收藏、CAS/幂等、RLS/权限负例、输入拒绝与真实回滚全部通过；pg_dump 已执行，docker restart 后旧随机映射端口 32768 返回 ECONNREFUSED，备份恢复未执行。仅修复 CI 连接就绪：每次重启/恢复重新读取 Docker 映射端口，并用真实受限 pg 客户端 SELECT 1 进行有界探测，保留原持久化/恢复断言。新 CI 待验。驱动锁 artifact16512039864。
+
+W1 HTTPS 4c746ef CI48770740734/job149933910447：Better Auth 1.7.30 + pg 8.16.3 实际安装35包、npm audit 0、auth schema 迁移成功；操作者创建账户失败（原错误仅脱敏通用消息，HTTPS登录尚未执行）。定位候选为 fs/promises.readFile(0) 不支持数字文件描述符；改为有界 stdin 流读取，记录固定阶段而不泄露凭据/邮件/SQL。保留全部认证负例。同步 main567e20f 的家谱成果，PR已可合并；新CI待验。锁产物16515756972，待冻结。W2 尚未启动。
