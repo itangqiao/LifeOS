@@ -7,3 +7,5 @@
 ## 第二轮：宿主认证传输候选
 - 将无依赖认证策略迁入插件 server/auth-options.mjs，原依赖适配器保持兼容；固定原生宿主路径 /api/webdeck/auth，单独 host-only secure cookie namespace，使用既有 Better Auth 表及 owner UUID，迁移需用户重新登录，不复制旧 Cookie 或重新创建账号。
 - HTTP handler 原生模式仅允许固定认证/业务/许可路径，拒绝旧入口和同站非同源请求，必须接入有效启用门禁。原隔离生产路径暂保持。真实 PG17 HTTPS smoke 增加同一旧账户/数据读取、新旧 Cookie 隔离、禁注册/CSRF/停用/撤销。尚未连接 LifeOS 网关/Next 路由；旧服务不能删除，需与 B 原生 UI 合并后真实同源浏览器验收。未修改数据库 schema、数据或凭据。
+
+- 2026-12-12 复核：该精确候选未返回 CI runs，补记本轮验证门禁并触发分支检查；#131 已合并，#130—#133 更新中的最新安装/预检改动由独立集成候选保留，禁止提前合并。
