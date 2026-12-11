@@ -19,7 +19,7 @@ const meta=JSON.parse(await readFile(join(tools,'node_modules/pg-boss/package.js
 assert.equal(meta.version,'12.41.0');assert.equal(meta.license,'MIT');
 const {PgBoss}=await import(pathToFileURL(require.resolve('pg-boss')).href);
 const root=await mkdtemp(join(tmpdir(),'lifeos-queue-fixture-')),manifest=JSON.parse(await readFile(new URL('../plugins/ai-intelligence/manifest.json',import.meta.url),'utf8'));
-const config={host:'127.0.0.1',port,database:'lifeos_queue',user:'lifeos_queue',password:'isolated-queue-fixture',schema:'lifeos_jobs',max:4,cronMonitorIntervalSeconds:1};
+const config={host:'127.0.0.1',port,database:'lifeos_queue_fixture',user:'lifeos_queue',password:'isolated-queue-fixture',schema:'lifeos_jobs',max:4,cronMonitorIntervalSeconds:1};
 const queue=INTELLIGENCE_QUEUE,cronQueue='lifeos-cron-fixture';
 let boss;
 async function connect(){

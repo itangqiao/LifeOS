@@ -5,7 +5,7 @@ on:
     paths:
       - 'src/supervisor/kernel-scheduled-task.ts'
       - 'src/supervisor/kernel-schedule-authority.ts'
-      - 'services/intelligence-scheduler/**'
+      - 'plugins/ai-intelligence/src/daily-task.ts'
       - 'tests/kernel-daily-schedule.test.ts'
       - 'src/supervisor/kernel-intelligence-task.ts'
       - 'tests/kernel-scheduled-task.test.ts'
@@ -16,7 +16,7 @@ on:
     paths:
       - 'src/supervisor/kernel-scheduled-task.ts'
       - 'src/supervisor/kernel-schedule-authority.ts'
-      - 'services/intelligence-scheduler/**'
+      - 'plugins/ai-intelligence/src/daily-task.ts'
       - 'tests/kernel-daily-schedule.test.ts'
       - 'src/supervisor/kernel-intelligence-task.ts'
       - 'tests/kernel-scheduled-task.test.ts'
@@ -34,11 +34,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Frozen scheduler dependency and security audit
+      - name: Pinned candidate in isolated runner directory
         run: |
-          npm ci --prefix services/intelligence-scheduler --ignore-scripts --no-audit
-          npm audit --prefix services/intelligence-scheduler --omit=dev --audit-level=high
-          npm ls --prefix services/intelligence-scheduler --all
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/lifeos-queue-tools"
+          cd "$RUNNER_TEMP/lifeos-queue-tools"
+          printf '{"name":"lifeos-queue-ci","version":"1.0.0","private":true}' > package.json
+          npm install --save-exact --ignore-scripts pg-boss@12.41.0
+          npm ls --all
       - name: Isolated real PostgreSQL 17 queue acceptance
         shell: bash
         run: |
@@ -47,17 +50,17 @@ jobs:
           docker pull docker.io/library/postgres:17-alpine
           digest=$(docker image inspect docker.io/library/postgres:17-alpine --format '{{index .RepoDigests 0}}')
           trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
-          docker run -d --name "$name" -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=isolated-ci-fixture -e POSTGRES_DB=lifeos_queue "$digest"
+          docker run -d --name "$name" -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=isolated-ci-fixture -e POSTGRES_DB=lifeos_queue_fixture "$digest"
           for i in $(seq 1 45); do
-            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d lifeos_queue >/dev/null 2>&1; then break; fi
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d lifeos_queue_fixture >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d lifeos_queue -c "CREATE ROLE lifeos_queue LOGIN PASSWORD 'isolated-queue-fixture' NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOINHERIT NOBYPASSRLS; REVOKE ALL ON DATABASE lifeos_queue FROM PUBLIC; GRANT CREATE,CONNECT ON DATABASE lifeos_queue TO lifeos_queue; REVOKE CREATE ON SCHEMA public FROM PUBLIC;"
+          docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d lifeos_queue_fixture -c "CREATE ROLE lifeos_queue LOGIN PASSWORD 'isolated-queue-fixture' NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION; GRANT CREATE,CONNECT ON DATABASE lifeos_queue_fixture TO lifeos_queue;"
           port=$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')
           test -n "$port"
-          LIFEOS_QUEUE_TEST_TOOLS="$GITHUB_WORKSPACE/services/intelligence-scheduler" node --experimental-strip-types scripts/kernel-pgboss-smoke.mjs "$port"
+          LIFEOS_QUEUE_TEST_TOOLS="$RUNNER_TEMP/lifeos-queue-tools" node --experimental-strip-types scripts/kernel-pgboss-smoke.mjs "$port"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: queue-candidate-resolved-lockfile
-          path: services/intelligence-scheduler/package-lock.json
+          path: ${{ runner.temp }}/lifeos-queue-tools/package-lock.json

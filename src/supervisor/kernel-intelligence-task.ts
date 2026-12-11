@@ -3,7 +3,7 @@ import {mkdir,lstat,realpath,readdir,readFile,writeFile,rename,rmdir,rm} from 'n
 import {join,resolve} from 'node:path';
 import {FilesystemSupervisor} from './filesystem.ts';
 import {withCatalogWriteLock} from './catalog-write-lock.ts';
-import {runDailyTask} from '../../plugins/ai-intelligence/src/daily-task.ts';
+import {collectDailyObservations,publishDailyObservations} from '../../plugins/ai-intelligence/src/daily-task.ts';
 import {collectMembership} from '../../plugins/ai-intelligence/src/membership.ts';
 import {requireDay} from '../../plugins/ai-intelligence/src/daily-digest.ts';
 import {refreshIntelligenceResilient} from '../../plugins/ai-intelligence/src/refresh.ts';
@@ -221,20 +221,19 @@ export async function runIntelligenceTask(staticRoot:string,expected:Plan,collec
    if(daily){
     // Collect exactly once outside the authority/lifecycle locks. Cancel or
     // revoke before the commit boundary prevents every archive/inbox/page write.
-    const [product,member]=await Promise.all([(collect??collectFullIntelligence)(),(daily.membership??collectMembership)()]);
+    const observations=await collectDailyObservations({products:collect??collectFullIntelligence,membership:daily.membership??collectMembership});
+    const {product}=observations;
     result=await publicationGate!(async()=>{
      await beginPublication();
      const root=join(await realpath(resolve(staticRoot)),'.kernel-daily');
-     const report=await withCatalogWriteLock(staticRoot,async()=>{
+     const report=await publishDailyObservations({root,publishInbox:true,gate:commit=>withCatalogWriteLock(staticRoot,async()=>{
       await manager.staticRefreshPlan(plugin);
-      await mkdir(root,{mode:0o700}).catch(e=>{if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;});
-      await privateDirectory(root);
-      for(const name of ['product-history','membership-history','reports','inbox','review']){
-       try{await privateDirectory(join(root,name));}catch(e){if(!missing(e))throw e;}
+      // Check any retained paths before the existing gated A writer enters.
+      for(const path of [root,...['product-history','membership-history','reports','inbox','review'].map(n=>join(root,n))]){
+       try{await privateDirectory(path);}catch(e){if(!missing(e))throw e;}
       }
-      // Existing daily handler owns archive/report/inbox semantics and lock.
-      return runDailyTask({root,confirmed:true,publishInbox:true},{products:async()=>product,membership:async()=>member});
-     });
+      return commit();
+     })},observations);
      if(report.status==='unavailable'||!report.inbox||report.inbox.some(i=>i.status!=='complete'))throw Error('daily collection or inbox incomplete; retained artifacts require inspection');
      const inbox=report.inbox.filter(i=>i.status==='complete');
      summary={day:report.day,status:report.status,successes:report.successes,total:report.total,published:inbox.reduce((n,i)=>n+i.published,0),existing:inbox.reduce((n,i)=>n+i.existing,0)};

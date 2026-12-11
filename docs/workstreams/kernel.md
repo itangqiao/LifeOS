@@ -219,6 +219,3 @@
 2. 持久停用与收据观察已接入，真实 OCI 停用/恢复测试已扩展，按最新 CI 验收。
 3. 静态父级→managed 离线叶节点已开放首个切片；待真实 OCI 混合关系验收与联合事务。其他 mixed edge 与动态运行 profile 暂保持关闭。
 4. 资源归属、数据库隔离、升级/回滚、权限与任务调度。
-
-## I-28 正式调度部署候选
-仅推进 #83 的单一队列与完整日报。独立 worker npm lock 从真实 CI artifact16450787951 提取（SHA256 fe46ea7867d88113cc73b6a08fd1f7e315f71823ca37fe223a941bae1513b674），pg-boss/pg 直接版本固定，保留根 pnpm 锁。固定 loopback PG17 专用DB/非管理员角色、私有秘密文件、显式前台启停/撤销、保留卷。旧 refresh grant 不扩权，新 scope daily-local-inbox。单次采集复用 A runDailyTask 在授权与生命周期锁内归档/报告/入箱，释放 catalog lock 后原页面CAS；跨文件失败留存且标未确认，零重试。不开放外部通知、真实用户任务或公网权限。新增三项核心回归与专项待验。
