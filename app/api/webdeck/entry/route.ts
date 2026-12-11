@@ -12,5 +12,5 @@ export async function GET(req:NextRequest){try{
  if(!webdeckEnabled(snapshot))return reply({error:'插件未有效启用'},403);
  const origin=webdeckOrigin(process.env.LIFEOS_WEBDECK_ORIGIN);
  const parent=webdeckEmbedParent(origin,process.env.LIFEOS_WEBDECK_PARENT_ORIGIN);
- return reply({origin,parent,mode:parent?'https-embed':'standalone'});
+ return reply({origin:parent?origin:null,parent,mode:parent?'https-embed':'configuration-required'});
 }catch(e){return reply({error:'网页收藏入口不可用'},e instanceof RequestError?e.status:503);}}

@@ -19,10 +19,11 @@ function authHeaders(req,origin){
  // Never trust client-supplied forwarded/real-IP headers.
  h.set('x-real-ip',req.socket.remoteAddress||'127.0.0.1');h.set('host',new URL(origin).host);return h;
 }
-export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin}){
+export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin,hostActivation}){
  const origin=configuredOrigin(baseURL),host=new URL(origin).host;
  const parent=webdeckEmbedParent(origin,embedParentOrigin);
  if(embedParentOrigin&&!parent)throw Error('invalid WebDeck embed parent');
+ if(hostActivation&&(typeof hostActivation!=='function'||!parent))throw Error('host activation requires an exact embed parent');
  return async(req,res)=>{
   headers(res);
   try{
@@ -33,6 +34,12 @@ export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin})
    const url=new URL(target,origin);const path=url.pathname,method=req.method;
    if(url.search||url.hash)throw new HttpError(400,'unexpected_query');
    if(method==='POST'&&req.headers.origin!==origin)throw new HttpError(403,'origin_required');
+   // The production child is a plugin-owned transport, not a second application.
+   // Read the authoritative activation snapshot for every request; no cached enable grant.
+   if(hostActivation){
+    if(!await hostActivation())throw new HttpError(403,'plugin_inactive');
+    if(path==='/')throw new HttpError(403,'lifeos_host_required');
+   }
    if(path==='/embed'){
     if(!parent||method!=='GET'||req.headers['sec-fetch-dest']!=='iframe'||req.headers['sec-fetch-site']!=='same-site'||!assets?.has('/'))throw new HttpError(403,'embed_denied');
     const asset=assets.get('/');

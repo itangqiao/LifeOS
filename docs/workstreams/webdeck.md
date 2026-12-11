@@ -1,5 +1,9 @@
 # WebDeck #122 — 独立网页收藏桌面
 
+## WebDeck 标准插件实际重构（P0）
+2026-12-12 WebDeck 标准插件重构第一切片（#122）：基于 #130/#132 固定头 4a0d34d，保留现有注册包载荷、认证、PG schema、数据和 SDK 安全。生产 WebDeck 启动仅接受 LifeOS launcher IPC、固定回环、明确 HTTPS parent 和实际有效安装；每次 HTTP 请求重新读取同一 Supervisor activation，停用/卸载后拒绝新的 API/资源请求；移除独立页面根入口、工作台外链回退和 npm 独立 start。隔离 HTTP/浏览器 fixture 保留以验证历史安全与业务行为。尚未完成原生组件/宿主认证迁移、统一依赖构建、资源归属和完整服务删除；本切片不能称标准插件完整交付。新增真实联合 Chromium 候选检查两宿主页同步、直接入口拒绝、停用 API/资源拒绝、重启持久化。实际 CI 待验；本环境 GitHub DNS 不通、无用户本机权限，不宣称测试通过。P0 下一步核验依赖 PR、真实 CI、修复，随后迁移 UI 与认证/API，待安全等价验证后删除冗余网关、进程、配置和锁；P1/P2 暂停。
+
+
 2026-12-11；设计候选，尚无 WebDeck 运行代码。审查基线 LifeOS cd8dca5095f945dc779b1079003f9ddff9349e89。用户明确批准统一 React/Next.js/TypeScript/PostgreSQL，首版数据库持久化和跨设备共享；独立运行、嵌入、浏览器标签页及未来 Tauri 桌面共用业务实现。
 
 ## 产品与视觉

@@ -1,5 +1,7 @@
 import {createServer} from 'node:https';
-import {readFile} from 'node:fs/promises';
+import {readFile,realpath} from 'node:fs/promises';
+import {FilesystemSupervisor} from '../../src/supervisor/filesystem.ts';
+import {webdeckEnabled,webdeckEmbedParent} from '../../src/modules/webdeck-entry.ts';
 import {authInstance,createPool,checkRuntime,repositoryDatabase,configuredOrigin} from './auth.mjs';
 import {createWebDeckHandler} from './http.mjs';
 import {loadWebDeckAssets} from './assets.mjs';
@@ -19,12 +21,18 @@ async function verify(){
 }
 function report(ready){if(process.connected&&process.send)process.send({type:'webdeck-health',ready},()=>{});}
 try{
+ if(!process.send||!process.connected||!env.LIFEOS_PLUGIN_HOME||!env.WEBDECK_EMBED_PARENT_ORIGIN||env.WEBDECK_BIND!=='127.0.0.1')throw Error('LifeOS launcher required');
  const baseURL=configuredOrigin(env.WEBDECK_ORIGIN);
+ if(!webdeckEmbedParent(baseURL,env.WEBDECK_EMBED_PARENT_ORIGIN))throw Error('LifeOS HTTPS parent required');
+ const store=await realpath(env.LIFEOS_PLUGIN_HOME);
+ const supervisor=new FilesystemSupervisor(store,undefined,undefined,500);
+ const hostActivation=async()=>webdeckEnabled(await supervisor.status());
+ if(!await hostActivation())throw Error('WebDeck plugin inactive');
  authPool=createPool(env.WEBDECK_AUTH_DATABASE_URL,true);businessPool=createPool(env.WEBDECK_DATABASE_URL);
  await verify();
  const auth=authInstance({baseURL,secret:env.WEBDECK_AUTH_SECRET,database:authPool});
  const assets=await loadWebDeckAssets();
- server=createServer({key:await readFile(env.WEBDECK_TLS_KEY),cert:await readFile(env.WEBDECK_TLS_CERT),minVersion:'TLSv1.2'},createWebDeckHandler({baseURL,auth,db:repositoryDatabase(businessPool),assets,embedParentOrigin:env.WEBDECK_EMBED_PARENT_ORIGIN}));
+ server=createServer({key:await readFile(env.WEBDECK_TLS_KEY),cert:await readFile(env.WEBDECK_TLS_CERT),minVersion:'TLSv1.2'},createWebDeckHandler({baseURL,auth,db:repositoryDatabase(businessPool),assets,embedParentOrigin:env.WEBDECK_EMBED_PARENT_ORIGIN,hostActivation}));
  server.requestTimeout=15000;server.headersTimeout=10000;server.maxHeadersCount=50;
  const port=Number(env.WEBDECK_PORT||new URL(baseURL).port||443);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid port');
  await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,env.WEBDECK_BIND||'127.0.0.1',ok);});
