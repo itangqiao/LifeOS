@@ -1,6 +1,7 @@
 'use client';
 import { useEffect,useState,useRef } from 'react';
 import Link from 'next/link';
+import ThemeSwitch from './theme-switch';
 import {PluginAppLinks} from './plugin-apps';
 import {AppInstallGuide} from './app-install-guide';
 import {pluginAppHref} from '@/src/modules/plugin-apps';
@@ -71,7 +72,7 @@ export default function PluginCenter(){
  const locked=!!busy||loading;
  const stateLocked=locked||statusError||!activation;
  return <div className="shell"><aside className="sidebar"><div className="brand"><span className="brand-mark"><Blocks size={23}/></span><div className="brand-copy"><strong>LifeOS</strong><small>个人工作台</small></div></div><p className="nav-caption">工作空间</p><Link href="/" className="nav-item"><ArrowLeft size={18}/><span>工作台</span></Link><Link href="/plugins" className="nav-item selected" aria-current="page"><Package size={18}/><span>插件管理</span></Link><PluginAppLinks snapshot={activation}/><div className="sidebar-bottom">本地开发 · v0.1.0</div></aside>
- <main className="main"><header className="topbar"><div><Link href="/" className="muted">工作台</Link><ChevronRight size={14}/><strong>插件管理</strong></div><span className="local-label">本地文件 Supervisor</span></header>
+ <main className="main"><header className="topbar"><div><Link href="/" className="muted">工作台</Link><ChevronRight size={14}/><strong>插件管理</strong></div><div className="header-end"><span className="local-label">本地文件 Supervisor</span><ThemeSwitch/></div></header>
  <div className="content"><div className="page-head"><div><h1>插件管理</h1><p className="muted">独立安装包 · 物理卸载 · 业务文件归属</p></div><button className="btn" disabled={locked} onClick={()=>run('刷新列表',load)}><RefreshCw size={15}/>刷新</button></div>
  <div className="alert info">仅可信本机开发。支持静态文件安装、启停、应用入口与开发者预览；动态执行、权限授予、升级和数据库清理尚未开放。安装包完整性校验不代表发布者可信。</div>
  <section className="panel plugin-health"><div><strong>独立页面服务</strong><p className="muted">127.0.0.1:3001 · {health?.checkedAt?new Date(health.checkedAt).toLocaleTimeString('zh-CN'):'检查中'}</p></div><span className={'status '+(health?.state==='ready'?'on':'')} role="status">{health?.state==='ready'?'页面服务就绪':health?.state==='mismatch'?'服务或存储不匹配':health?.state==='unavailable'?'页面服务不可用':'检查中'}</span><button className="btn" onClick={refreshHealth}>检测服务</button></section>

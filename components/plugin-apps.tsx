@@ -40,7 +40,7 @@ export function PluginAppLinks({snapshot,currentId}:{snapshot:ActivationSnapshot
 export function PluginAppOverview({state}:{state:AppWorkspaceState&{refresh:()=>void}}){
  const apps=enabledPluginApps(state.snapshot);
  return <section className="panel" aria-label="我的应用"><div className="plugin-view-head"><h2>我的应用</h2><button className="btn" onClick={state.refresh}><RefreshCw size={15}/>刷新应用</button></div>
- {state.loading?<div aria-label="加载应用" aria-busy="true" className="plugin-skeleton"><div/><div/></div>:state.error?<div role="alert" className="alert error">应用状态读取失败，请刷新后重试。</div>:apps.length?<div className="app-grid">{apps.map(({manifest:m})=><Link className="app-tile" href={pluginAppHref(m.id)} key={m.id}><span className="module-icon"><AppWindow size={22}/></span><div><strong>{m.name}</strong><small>{m.version} · 静态应用</small></div></Link>)}</div>:<p className="muted">请在插件管理中安装并启用应用，应用入口会显示在这里。</p>}
+ {state.loading?<div aria-label="加载应用" aria-busy="true" className="plugin-skeleton"><div/><div/></div>:state.error?<div role="alert" className="alert error">应用状态读取失败，请刷新后重试。</div>:apps.length?<div className="app-grid">{apps.map(({manifest:m})=><Link className="app-tile" href={pluginAppHref(m.id)} key={m.id}><span className="module-icon"><AppWindow size={22}/></span><div><strong>{m.name}</strong><small>{m.version} · 已启用</small></div></Link>)}</div>:<p className="muted">请在插件管理中安装并启用应用，应用入口会显示在这里。</p>}
  <Link className="btn" href="/plugins"><Package size={16}/>管理插件</Link></section>;
 }
 export function PluginSetupOverview({snapshot}:{snapshot:ActivationSnapshot|null}){return <AppInstallGuide snapshot={snapshot}/>;
