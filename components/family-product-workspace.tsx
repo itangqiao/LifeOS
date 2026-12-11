@@ -1,0 +1,160 @@
+'use client';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {parseFamily,queryPair,memoizeCalculator,type Family,type Person,type Sex,type Link,type ParentType} from '@/plugins/family-graph/src/model';
+import {projectPedigree} from '@/plugins/family-graph/src/pedigree';
+import {projectGraph} from '@/plugins/family-graph/src/projection';
+import {compareRelationDialect,SOURCES,type Region} from '@/plugins/family-graph/src/dialect';
+import relationship from '@/plugins/family-graph/vendor/relationship.min.mjs';
+import styles from './family-product-workspace.module.css';
+
+type Snapshot={installationRevision:string;version:string|null;family:Family|null};
+type Scope='all'|'modern'|'historical';
+type Patch=Array<Record<string,unknown>>;
+type Counts={peopleBefore:number;peopleAfter:number;linksBefore:number;linksAfter:number;titlesBefore:number;titlesAfter:number};
+type Plan={kind:'edit';version:string;patch:Patch;digest:string;counts:Counts}|{kind:'restore';version:string|null;installationRevision:string;digest:string;backup:string;passphrase:string;counts:{people:number;links:number;titles:number}};
+type Draft={mode:'relative'|'edit'|'person'|'link'|'unlink'|'title'|'untitle'|'remove';anchor:string;name:string;sex:Sex;year:string;direction:'parent'|'child'|'spouse';parentType:ParentType;target:string;title:string};
+type Row=ReturnType<typeof projectPedigree>[number];
+const sides=[['pat','父系'],['core','本家'],['mat','母系'],['inlaw','姻亲'],['unknown','待归类']] as const;
+const regions:Record<Region,string>={luzhou:'泸州',hejiang:'合江','hejiang-history':'合江历史',yongchuan:'重庆永川'};
+const names:Record<string,string>={'4':'高祖辈','3':'曾祖辈','2':'祖辈','1':'父辈','0':'同辈','-1':'子辈','-2':'孙辈','-3':'曾孙辈','-4':'玄孙辈'};
+const genName=(g:number|null)=>g===null?'辈分待确认':names[String(g)]??((g>0?'上':'下')+Math.abs(g)+'代');
+const label=(r:Row)=>r.titles.join(' / ')||'称谓待确认';
+const digestOk=(s:unknown):s is string=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+class RequestFailure extends Error{constructor(readonly code:number){super('家谱请求失败');}}
+async function request(body?:unknown){
+ const response=await fetch('/api/family-archive',{cache:'no-store',...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
+ if(!response.ok)throw new RequestFailure(response.status);
+ return response.json();
+}
+function snapshot(raw:unknown):Snapshot{
+ const s=raw as Snapshot;
+ if(!s||typeof s.installationRevision!=='string'||(s.version!==null&&typeof s.version!=='string')||(s.family===null)!==(s.version===null))throw Error('invalid snapshot');
+ return {...s,family:s.family===null?null:parseFamily(s.family)};
+}
+function dialectText(entries:ReturnType<typeof compareRelationDialect>['left']){
+ return entries.length?entries.map(e=>e.term+'（'+({general:'地方候选',reference:'资料候选',historical:'历史记载'}[e.usage])+'）').join(' / '):'暂无资料';
+}
+function patchFor(d:Draft):Patch{
+ const person:Person={id:d.mode==='edit'?d.anchor:crypto.randomUUID(),name:d.name.trim(),sex:d.sex,...(d.year?{birthYear:Number(d.year)}:{})};
+ const link=(from:string,to:string):Link=>d.direction==='spouse'?{from,to,kind:'spouse'}:{from:d.direction==='parent'?to:from,to:d.direction==='parent'?from:to,kind:'parent',parentType:d.parentType};
+ if(d.mode==='relative')return [{op:'add-person',person},{op:'add-link',link:link(d.anchor,person.id)}];
+ if(d.mode==='person'||d.mode==='edit')return [{op:d.mode==='edit'?'update-person':'add-person',person}];
+ if(d.mode==='link')return [{op:'add-link',link:link(d.anchor,d.target)}];
+ if(d.mode==='unlink')return [{op:'remove-link',from:d.anchor,to:d.target}];
+ if(d.mode==='title')return [{op:'set-title',from:d.anchor,to:d.target,title:d.title.trim()}];
+ if(d.mode==='untitle')return [{op:'remove-title',from:d.anchor,to:d.target}];
+ return [{op:'remove-person',id:d.anchor}];
+}
+function matrixGroups(rows:Row[],family:Family){
+ const gens=[...new Set(rows.map(r=>r.generation))].sort((a,b)=>a===b?0:a===null?1:b===null?-1:b-a);
+ return gens.map(g=>({g,cells:sides.map(([side])=>{
+  const members=rows.filter(r=>r.generation===g&&r.side===side).sort((a,b)=>(a.birthYear??99999)-(b.birthYear??99999)||a.id.localeCompare(b.id));
+  const used=new Set<string>(),groups:Row[][]=[];
+  for(const row of members){if(used.has(row.id))continue;used.add(row.id);
+   const partners=family.links.filter(l=>l.kind==='spouse'&&(l.from===row.id||l.to===row.id));
+   const other=partners.length===1?(partners[0].from===row.id?partners[0].to:partners[0].from):null;
+   const partner=members.find(p=>p.id===other&&!used.has(p.id));
+   if(partner&&family.links.filter(l=>l.kind==='spouse'&&(l.from===partner.id||l.to===partner.id)).length===1){used.add(partner.id);groups.push([row,partner]);}else groups.push([row]);
+  }
+  return groups;
+ })}));
+}
+function Connections({family,focus,selected,rows,query,onSelect}:{family:Family;focus:string;selected:string;rows:Row[];query:string;onSelect:(id:string)=>void}){
+ const [zoom,setZoom]=useState(1);
+ const graph=useMemo(()=>projectGraph(family,{focus,selected:selected||undefined,query}),[family,focus,selected,query]);
+ const groups=matrixGroups(rows.filter(r=>graph.nodes.some(n=>n.id===r.id)),family);
+ const pts=new Map<string,{x:number;y:number}>();let y=60;
+ for(const group of groups){let max=1;group.cells.forEach((cell,i)=>{let k=0;for(const rs of cell)for(const row of rs){pts.set(row.id,{x:100+i*180,y:y+k*60});k++;}max=Math.max(max,k);});y+=max*60+25;}
+ const height=Math.max(140,y);
+ return <section aria-label="关系连线"><div className={styles.controls}><button className="btn" onClick={()=>setZoom(z=>Math.min(1.8,z+.2))}>放大</button><button className="btn" onClick={()=>setZoom(z=>Math.max(.6,z-.2))}>缩小</button><button className="btn" onClick={()=>setZoom(1)}>重置缩放</button><span className="muted">{graph.nodes.length} 人 · {graph.edges.length} 条已记录关系</span></div><div className={styles.scroll}><svg role="group" aria-label="家族关系连线图" viewBox={'0 0 920 '+height} width={920*zoom} height={height*zoom}>
+ {graph.edges.map(e=>{const a=pts.get(e.from),b=pts.get(e.to);return a&&b?<line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={e.highlighted?'var(--primary)':'var(--muted)'} strokeWidth={e.highlighted?3:1.5} strokeDasharray={e.kind==='spouse'?'5 3':undefined}/>:null;})}
+ {graph.nodes.map(n=>{const p=pts.get(n.id);return p?<g key={n.id} role="button" tabIndex={0} aria-label={n.name} onClick={()=>onSelect(n.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(n.id);}}}><rect x={p.x-70} y={p.y-20} width={140} height={40} rx={6} fill={n.selected||n.role==='focus'?'var(--accent-soft)':'var(--surface-raised)'} stroke={n.selected||n.role==='focus'?'var(--primary)':'var(--line)'}/><text x={p.x} y={p.y+4} textAnchor="middle" fill="var(--ink)" fontSize={12}>{n.name.length>10?n.name.slice(0,10)+'…':n.name}</text></g>:null;})}
+ </svg></div><p className="muted">虚线：配偶；实线：已记录亲子。高亮为一条已记录关系路径。</p></section>;
+}
+
+export default function FamilyProductWorkspace(){
+ const [data,setData]=useState<Snapshot|null>(null),[busy,setBusy]=useState(true),[notice,setNotice]=useState(''),[error,setError]=useState('');
+ const [focus,setFocus]=useState(''),[selected,setSelected]=useState(''),[left,setLeft]=useState<Region>('luzhou'),[right,setRight]=useState<Region>('yongchuan'),[scope,setScope]=useState<Scope>('all'),[query,setQuery]=useState(''),[view,setView]=useState<'pedigree'|'graph'|'members'>('pedigree');
+ const [draft,setDraft]=useState<Draft|null>(null),[plan,setPlan]=useState<Plan|null>(null),[secret,setSecret]=useState(''),[backup,setBackup]=useState(''),[pairOpen,setPairOpen]=useState(false);
+ const active=useRef(false),locked=useRef(false),epoch=useRef(0);
+ function clear(){setDraft(null);setPlan(null);setSecret('');setBackup('');}
+ function adopt(s:Snapshot){setData(s);setFocus(old=>s.family?.people.some(p=>p.id===old)?old:s.family?.focus??'');setSelected(old=>s.family?.people.some(p=>p.id===old)?old:s.family?.focus??'');}
+ async function reload(){const s=snapshot(await request());if(active.current)adopt(s);return s;}
+ useEffect(()=>{active.current=true;const e=++epoch.current;setBusy(true);
+  request().then(raw=>{if(active.current&&epoch.current===e){adopt(snapshot(raw));setError('');}}).catch(()=>{if(active.current&&epoch.current===e){setData(null);setError('家谱档案暂不可读取，请重新读取。');}}).finally(()=>{if(active.current&&epoch.current===e)setBusy(false);});
+  return()=>{active.current=false;epoch.current++;};
+ },[]);
+ async function act(fn:()=>Promise<void>){
+  if(locked.current||busy)return;locked.current=true;setBusy(true);setError('');setNotice('');
+  try{await fn();}catch(e){
+   if(!active.current)return;
+   const code=e instanceof RequestFailure?e.code:0;
+   setPlan(null);setSecret('');setBackup('');
+   if(code===400){setError('输入、编辑或加密备份校验失败，请检查后重新预检。');}
+   else{clear();setData(null);setSelected('');setFocus('');setError(code===403?'插件已停用或档案不可用。':code===409?'档案版本冲突或写入结果未确认，已停止保存；请重新核对档案。':'档案操作未确认，请重新读取核对；不会自动重试。');
+    if(code!==403){try{await reload();}catch{/* require explicit retry */}}
+   }
+  }finally{locked.current=false;if(active.current)setBusy(false);}
+ }
+ const family=data?.family??null,center=family?.people.some(p=>p.id===focus)?focus:family?.focus??'';
+ const rows=useMemo(()=>family&&left!==right?projectPedigree(family,center,memoizeCalculator(relationship),left,right,scope):[],[family,center,left,right,scope]);
+ const chosen=family?.people.find(p=>p.id===selected),row=rows.find(r=>r.id===selected);
+ const pair=useMemo(()=>family&&pairOpen&&selected&&center&&selected!==center&&left!==right&&family.people.some(p=>p.id===selected)?queryPair(family,center,selected,memoizeCalculator(relationship)):null,[family,pairOpen,center,selected,left,right]);
+ const visible=rows.filter(r=>!query.trim()||[r.name,r.id,...r.titles,r.confirmed??''].some(x=>x.normalize('NFKC').toLowerCase().includes(query.normalize('NFKC').trim().toLowerCase())));
+ const groups=family?matrixGroups(visible,family):[];
+ function choose(id:string){setSelected(id);setPairOpen(false);clear();}
+ function openDraft(mode:Draft['mode'],anchor=selected,target?:string){
+  const p=family?.people.find(p=>p.id===anchor);setPlan(null);setSecret('');setBackup('');
+  setDraft({mode,anchor,name:mode==='edit'?p?.name??'':'',sex:mode==='edit'?p?.sex??'unknown':'unknown',year:mode==='edit'&&p?.birthYear?String(p.birthYear):'',direction:'child',parentType:'unspecified',target:target??family?.people.find(p=>p.id!==anchor)?.id??'',title:''});
+ }
+ function update(p:Partial<Draft>){setPlan(null);setDraft(d=>d?{...d,...p}:null);}
+ async function preview(){
+  if(!data?.version||!draft)return;const version=data.version,patch=patchFor(draft);
+  await act(async()=>{setPlan(null);const result=await request({action:'preview',version,patch});if(!active.current)return;if(result.expectedVersion!==version||!digestOk(result.candidateDigest)||!result.counts)throw Error('invalid preview');if(!result.changed){setNotice('资料无变化。');return;}setPlan({kind:'edit',version,patch,digest:result.candidateDigest,counts:result.counts});});
+ }
+ async function commit(){
+  if(!plan||!data||plan.version!==data.version)return;const p=plan;
+  await act(async()=>{setPlan(null);
+   if(p.kind==='edit'){const result=await request({action:'commit',version:p.version,patch:p.patch,candidateDigest:p.digest,confirm:p.digest});if(!['written','unchanged'].includes(result.status)||typeof result.version!=='string')throw Error('unknown commit');const s=await reload();if(s.version!==result.version)throw Error('version changed after commit');if(active.current){const person=p.patch.find(x=>x.op==='add-person')?.person as Person|undefined;if(person&&s.family?.people.some(x=>x.id===person.id))setSelected(person.id);clear();setView('pedigree');setQuery('');setNotice('已保存，档案已重新读取。');}}
+   else{const s=snapshot(await request({action:'restore',version:p.version,installationRevision:p.installationRevision,backup:p.backup,passphrase:p.passphrase,candidateDigest:p.digest,confirm:p.digest}));const confirmed=await reload();if(confirmed.version!==s.version)throw Error('restore outcome changed');if(active.current){clear();setNotice('加密档案已恢复并重新读取。');}}
+  });
+ }
+ async function create(){if(!data||data.version!==null)return;await act(async()=>{await request({action:'initialize',installationRevision:data.installationRevision,confirm:'family.graph'});await reload();if(active.current)setNotice('已新建本人档案。');});}
+ async function exportBackup(){
+  if(!data?.version||!secret)return;const version=data.version,passphrase=secret;
+  await act(async()=>{const r=await request({action:'backup',version,passphrase,confirm:version});if(!active.current)return;if(typeof r.backup!=='string'||r.backup.length>540*1024)throw Error('invalid backup');const raw=Uint8Array.from(atob(r.backup),s=>s.charCodeAt(0));const url=URL.createObjectURL(new Blob([raw],{type:'application/octet-stream'}));const a=document.createElement('a');a.href=url;a.download='family-encrypted-backup.json';a.click();URL.revokeObjectURL(url);setSecret('');setNotice('加密备份已生成，请妥善保管文件和口令。');});
+ }
+ async function selectBackup(file:File|null){setPlan(null);setBackup('');setError('');if(!file)return;if(file.size>400*1024){setError('备份文件过大。');return;}await act(async()=>{const bytes=new Uint8Array(await file.arrayBuffer());let b='';for(const x of bytes)b+=String.fromCharCode(x);if(active.current)setBackup(btoa(b));});}
+ async function restorePreview(){
+  if(!data||!backup||!secret)return;const p={version:data.version,installationRevision:data.installationRevision,backup,passphrase:secret};
+  await act(async()=>{setPlan(null);const result=await request({action:'restore-preview',...p});if(!active.current)return;if(!digestOk(result.candidateDigest)||!result.counts)throw Error('invalid restore preview');setPlan({kind:'restore',...p,digest:result.candidateDigest,counts:result.counts});setSecret('');setBackup('');});
+ }
+ const secretValid=new TextEncoder().encode(secret).length>=16&&new TextEncoder().encode(secret).length<=1024;
+ const personMode=draft&&['edit','person','relative'].includes(draft.mode),relationMode=draft&&['relative','link'].includes(draft.mode),targetMode=draft&&['link','unlink','title','untitle'].includes(draft.mode);
+ const renderCard=(r:Row)=><button key={r.id} type="button" className={styles.card} aria-pressed={r.id===selected} data-person={r.id} onClick={()=>choose(r.id)}><strong>{label(r)}</strong><span>{r.name}</span>{r.confirmed&&<small>家族确认：{r.confirmed}</small>}{r.status==='uncertain'&&<small>称谓待核实</small>}{r.status!=='self'&&<><small>{regions[left]}：{dialectText(r.comparison.left)}</small><small>{regions[right]}：{dialectText(r.comparison.right)}</small></>}</button>;
+ return <section className={'panel '+styles.workspace} aria-label="家族辈分谱工作区">
+ <header className={styles.heading}><div><h1>家族辈分谱</h1><p className="muted">本机私有档案 · 按辈分与家族分区 · 确认后保存</p></div><button className="btn" disabled={busy} onClick={()=>void act(async()=>{clear();await reload();if(active.current)setNotice('档案已重新读取。');})}>重新读取档案</button></header>
+ {error&&<p role="alert" className="alert error">{error}</p>}{notice&&<p role="status" className="alert success">{notice}</p>}
+ {!data?(busy?<div className="plugin-skeleton" aria-busy="true" aria-label="读取家谱"><div/><div/><div/></div>:<p className="muted">档案暂不可用。</p>):<>
+ <fieldset disabled={busy} className={styles.fieldset}>
+ {!family?<div className={styles.empty}><h2>从本人开始</h2><p>当前没有私有家谱档案。创建本人档案或从加密备份恢复。</p><button className="btn primary" onClick={()=>void create()}>新建我的家谱</button></div>:<>
+ <div className={styles.controls}><label>当前视角<select aria-label="当前视角" value={center} onChange={e=>{setFocus(e.target.value);setPairOpen(false);clear();}}>{family.people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button className="btn" onClick={()=>{setFocus(family.focus);choose(family.focus);}}>回到我的视角</button><label>地区 A<select aria-label="地区 A" value={left} onChange={e=>{setLeft(e.target.value as Region);setPairOpen(false);}}>{Object.entries(regions).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label><label>地区 B<select aria-label="地区 B" value={right} onChange={e=>{setRight(e.target.value as Region);setPairOpen(false);}}>{Object.entries(regions).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label><label>资料范围<select aria-label="资料范围" value={scope} onChange={e=>setScope(e.target.value as Scope)}><option value="all">全部资料</option><option value="modern">地方候选</option><option value="historical">历史记载</option></select></label></div>
+ <div className={styles.controls}>{([['pedigree','辈分谱'],['graph','关系连线'],['members','成员目录']] as const).map(([v,t])=><button key={v} className={'btn '+(view===v?styles.active:'')} aria-pressed={view===v} onClick={()=>setView(v)}>{t}</button>)}<label>搜索成员<input aria-label="搜索成员" value={query} maxLength={120} onChange={e=>setQuery(e.target.value)}/></label><button className="btn" onClick={()=>openDraft('person',center)}>新增独立成员</button></div>
+ {left===right?<p role="alert">请选择两个不同地区。</p>:<><p className="muted">{family.people.length} 人 · {family.links.length} 条已记录关系 · {visible.length} 人匹配</p>
+ {view==='pedigree'?<div className={styles.scroll} tabIndex={0} aria-label="家族辈分表"><table className={styles.matrix}><thead><tr><th scope="col">辈分</th>{sides.map(([k,t])=><th key={k} scope="col">{t}</th>)}</tr></thead><tbody>{groups.map(({g,cells})=><tr key={String(g)}><th scope="row">{genName(g)}</th>{cells.map((cell,i)=><td key={sides[i][0]}>{cell.map(group=><div key={group[0].id} className={group.length===2?styles.couple:styles.single}>{group.map(renderCard)}</div>)}</td>)}</tr>)}</tbody></table>{!visible.length&&<p>暂无匹配成员</p>}</div>:view==='graph'?<Connections family={family} focus={center} selected={selected} rows={rows} query={query} onSelect={choose}/>:<div className={styles.members}>{visible.map(renderCard)}{!visible.length&&<p>暂无匹配成员</p>}</div>}
+ {chosen&&<section className={styles.detail} aria-label="成员详情"><h2>{chosen.name} · {row?label(row):'称谓待确认'}</h2><p className="muted">{row?.path.join(' / ')||'本人或暂无明确路径'}</p><div className={styles.controls}><button className="btn" onClick={()=>{setFocus(chosen.id);setPairOpen(false);clear();}}>切换为此人视角</button><button className="btn" disabled={selected===center} onClick={()=>setPairOpen(v=>!v)}>查看双向称谓</button><button className="btn primary" onClick={()=>openDraft('relative')}>添加亲属</button><button className="btn" onClick={()=>openDraft('edit')}>修改资料</button><button className="btn" disabled={family.people.length<2} onClick={()=>openDraft('link')}>关联已有成员</button><button className="btn" disabled={family.people.length<2} onClick={()=>openDraft('title',center,selected!==center?selected:undefined)}>设置家族称谓</button><button className="btn" disabled={chosen.id===family.focus||family.links.some(l=>l.from===chosen.id||l.to===chosen.id)||family.titles?.some(t=>t.from===chosen.id||t.to===chosen.id)} onClick={()=>openDraft('remove')}>删除独立成员</button></div>
+ {family.links.filter(l=>l.from===chosen.id||l.to===chosen.id).map(l=><div key={l.from+':'+l.to} className={styles.record}><span>{family.people.find(p=>p.id===l.from)?.name} → {family.people.find(p=>p.id===l.to)?.name} · {l.kind==='spouse'?'配偶':l.parentType==='biological'?'生亲':l.parentType==='adoptive'?'养亲':l.parentType==='step'?'继亲':'亲子待确认'}</span><button className="btn" onClick={()=>openDraft('unlink',l.from,l.to)}>移除关系</button></div>)}
+ {(family.titles??[]).filter(t=>t.from===chosen.id||t.to===chosen.id).map(t=><div key={t.from+':'+t.to} className={styles.record}><span>{family.people.find(p=>p.id===t.from)?.name} 称 {family.people.find(p=>p.id===t.to)?.name}：{t.title}</span><button className="btn" onClick={()=>openDraft('untitle',t.from,t.to)}>移除家族称谓</button></div>)}
+ {pair&&<div className={styles.pair}>{([['A → B',pair.forward],['B → A',pair.reverse]] as const).map(([direction,rel])=>{const comparison=compareRelationDialect(rel,left,right,scope);return <article key={direction}><strong>{direction} · {rel.person.name}</strong><p>{rel.person.localTitle?'家族确认：'+rel.person.localTitle+'；':''}标准称谓：{rel.titles.join(' / ')||'待确认'}；路径：{rel.path.join(' / ')||'—'}</p><p>{regions[left]}：{dialectText(comparison.left)}</p><p>{regions[right]}：{dialectText(comparison.right)}</p></article>;})}</div>}
+ </section>}
+ <details><summary>地区资料来源与使用说明</summary><p>历史记载及地方候选须结合家庭习惯确认，歧义保持待核实。</p>{[left,right].map(k=><p key={k}>{SOURCES[k].title} · <a href={SOURCES[k].url} target="_blank" rel="noopener noreferrer">{SOURCES[k].region}</a></p>)}</details></>}
+ </>}
+ {draft&&family&&<section className={styles.detail} aria-label="家谱编辑"><h2>{({relative:'添加亲属',edit:'修改资料',person:'新增成员',link:'关联已有成员',unlink:'移除关系',title:'设置家族称谓',untitle:'移除家族称谓',remove:'删除独立成员'}[draft.mode])}</h2><p>关系起点：{family.people.find(p=>p.id===draft.anchor)?.name??'—'}</p><div className={styles.controls}>{personMode&&<><label>姓名<input aria-label="姓名" value={draft.name} maxLength={60} onChange={e=>update({name:e.target.value})}/></label><label>性别<select aria-label="性别" value={draft.sex} onChange={e=>update({sex:e.target.value as Sex})}><option value="unknown">待确认</option><option value="male">男</option><option value="female">女</option></select></label><label>出生年份<input aria-label="出生年份" type="number" min="1" max="9999" value={draft.year} onChange={e=>update({year:e.target.value})}/></label></>}
+ {targetMode&&<label>目标成员<select aria-label="目标成员" value={draft.target} disabled={draft.mode==='unlink'||draft.mode==='untitle'} onChange={e=>update({target:e.target.value})}>{family.people.filter(p=>p.id!==draft.anchor).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+ {relationMode&&<><label>亲属关系<select aria-label="亲属关系" value={draft.direction} onChange={e=>update({direction:e.target.value as Draft['direction']})}><option value="parent">父母</option><option value="child">子女</option><option value="spouse">配偶</option></select></label>{draft.direction!=='spouse'&&<label>亲子类型<select aria-label="亲子类型" value={draft.parentType} onChange={e=>update({parentType:e.target.value as ParentType})}><option value="unspecified">待确认</option><option value="biological">生亲</option><option value="adoptive">养亲</option><option value="step">继亲</option></select></label>}</>}
+ {draft.mode==='title'&&<label>家族称谓<input aria-label="家族称谓" value={draft.title} maxLength={60} onChange={e=>update({title:e.target.value})}/></label>}</div><div className={styles.controls}><button className="btn primary" disabled={!!(personMode&&!draft.name.trim())||!!(targetMode&&!draft.target)||draft.mode==='title'&&!draft.title.trim()} onClick={()=>void preview()}>预检修改</button><button className="btn" onClick={clear}>取消编辑</button></div></section>}
+ <section className={styles.detail} aria-label="加密备份与恢复"><h2>加密备份与恢复</h2><p className="muted">口令至少 16 UTF-8 字节；恢复将替换当前档案，建议先备份。口令和文件仅用于本次本机操作。</p><div className={styles.controls}><label>备份口令<input type="password" autoComplete="new-password" aria-label="备份口令" value={secret} onChange={e=>{setPlan(null);setSecret(e.target.value);}}/></label><button className="btn" disabled={!data.version||!secretValid} onClick={()=>void exportBackup()}>下载加密备份</button><label>恢复文件<input type="file" aria-label="恢复文件" accept=".json,application/json,application/octet-stream" onChange={e=>{const file=e.target.files?.[0]??null;e.target.value='';void selectBackup(file);}}/></label><button className="btn" disabled={!backup||!secretValid} onClick={()=>void restorePreview()}>预检恢复</button>{backup&&<span className="muted">已选择加密文件</span>}</div></section>
+ {plan&&<section className={styles.confirm} aria-label="确认家谱操作"><h2>{plan.kind==='edit'?'确认修改并保存':'确认恢复并替换档案'}</h2>{plan.kind==='edit'?<p>成员 {plan.counts.peopleBefore} → {plan.counts.peopleAfter}；关系 {plan.counts.linksBefore} → {plan.counts.linksAfter}；称谓 {plan.counts.titlesBefore} → {plan.counts.titlesAfter}</p>:<p>恢复 {plan.counts.people} 位成员、{plan.counts.links} 条关系、{plan.counts.titles} 条称谓。此操作将替换现有档案。</p>}<div className={styles.controls}><button className="btn primary" onClick={()=>void commit()}>{plan.kind==='edit'?'确认保存':'确认覆盖恢复'}</button><button className="btn" onClick={()=>{setPlan(null);setSecret('');setBackup('');}}>取消确认</button></div></section>}
+ </fieldset></>}
+ </section>;
+}
