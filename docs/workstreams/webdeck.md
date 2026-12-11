@@ -109,3 +109,5 @@ W1 f44405c 实际 PG17 job149924364552：迁移、两客户端、嵌套收藏、
 W1 第二切片候选：独立 services/webdeck Node HTTPS 服务（继续复用同一 TS/PG 业务，不调整 LifeOS 绑定或 Worker）；核查 Better Auth 稳定 v1.7.30（MIT）官方源码/package exports，固定 pg@8.16.3。独立 auth schema、auth/runtime 分角色、显式操作者迁移及创建账户、公开注册关闭、HTTPS secure cookie、服务端会话、固定 Host/Origin、大小上限、认证 GET/POST + ETag/If-Match、CAS/幂等及状态码。实际隔离 TLS+PG CI 验收候选含双会话、跨用户、错误密码、会话撤销、CSRF、权限及拒绝注册。依赖传递锁由实际 CI 产出后冻结；尚未通过新 CI、未部署，未开放公网。单进程 rate limit；未来部署需审核备份包含 auth/schema、私有证书/配置、密码恢复及 operator orphan 账户处理。W2 UI 等认证HTTP通过后接入，禁止临时无认证入口。
 
 W1 HTTPS 4c746ef CI48770740734/job149933910447：Better Auth 1.7.30 + pg 8.16.3 实际安装35包、npm audit 0、auth schema 迁移成功；操作者创建账户失败（原错误仅脱敏通用消息，HTTPS登录尚未执行）。定位候选为 fs/promises.readFile(0) 不支持数字文件描述符；改为有界 stdin 流读取，记录固定阶段而不泄露凭据/邮件/SQL。保留全部认证负例。同步 main567e20f 的家谱成果，PR已可合并；新CI待验。锁产物16515756972，待冻结。W2 尚未启动。
+
+4958b67 实际 CI：W0 48770964833、PG17 48770964816、Foundation48770964828、Business48770964815 成功；HTTPS48770964832/job149934681194 认证迁移及两账户初始化成功，两个同账号登录成功，第三次成功登录前因同IP已有一次错误密码请求触发429。实际读取 Better Auth v1.7.30 rate-limiter/index.ts：sign-in 特殊规则3次/10秒。测试保留生产规则，明确断言429与Retry-After并等待真实窗口后登录第二账号；不放宽生产限流。新CI待验，W2暂未开始。

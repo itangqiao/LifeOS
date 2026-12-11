@@ -31,7 +31,13 @@ try{
  assert.equal((await get('/api/webdeck/workspace')).status,401);
  assert.equal((await post('/api/auth/sign-up/email',{email:'third@example.invalid',name:'Third',password})).status,404);
  assert.equal((await post('/api/auth/sign-in/email',{email:emails[0],password:'wrong-password'})).status,401);
- const a=await signIn(emails[0]),b=await signIn(emails[0]),other=await signIn(emails[1]);assert.notEqual(a,b);
+ const a=await signIn(emails[0]),b=await signIn(emails[0]);assert.notEqual(a,b);
+ // Better Auth v1.7.30 default sign-in special rule is 3 requests/10 seconds.
+ const limited=await post('/api/auth/sign-in/email',{email:emails[1],password});assert.equal(limited.status,429);
+ const retryAfter=Number(limited.headers.get('retry-after'));assert.ok(Number.isFinite(retryAfter)&&retryAfter>=0&&retryAfter<=10);
+ console.log('Default sign-in rate limit verified; waiting for actual window to expire');
+ await new Promise(resolve=>setTimeout(resolve,11000));
+ const other=await signIn(emails[1]);
  assert.equal((await get('/api/webdeck/workspace',a+'invalid')).status,401);
  const first=await get('/api/webdeck/workspace',a);assert.equal(first.status,200);assert.equal(first.headers.get('etag'),'"wd-0"');assert.equal((await first.json()).revision,0);
  const change=(op,base,name)=>({operationId:id(op),baseRevision:base,workspace:workspace(name)});
