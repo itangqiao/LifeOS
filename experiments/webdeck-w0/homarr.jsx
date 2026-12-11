@@ -1,0 +1,3 @@
+import React from 'react';import {mount} from './fixture.jsx';import {Grid} from './sortable.jsx';import {beginGridTransaction,previewGridMove,commitGridTransaction} from './upstream/homarr/engine.ts';
+function reorder(items,a,b){const placements=items.map((x,i)=>({id:x.key,x:i%4,y:Math.floor(i/4),w:1,h:1}));const tx=beginGridTransaction({grids:[{id:'board',columnCount:4,placements}]},{activeId:items[a].key});const p=previewGridMove(tx,{targetGridId:'board',x:b%4,y:Math.floor(b/4)});if(!p.accepted)throw Error(p.rejection.code);return [...commitGridTransaction(p.transaction).grids[0].placements].sort((a,b)=>a.y-b.y||a.x-b.x).map(p=>items.find(x=>x.key===p.id));}
+mount(props=><Grid {...props} reorder={reorder}/>);

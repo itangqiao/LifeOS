@@ -161,3 +161,18 @@
 - [ ] 下一阶段：原版 3D 关系图本地化复用 Three.js/g3d 布局，完善删除与占位人物工作流。
 
 - 家谱 3D：原版核心移植候选，待 WebGL/移动端/真实用户体验及依赖风险验收；保留 2D。
+
+
+## WebDeck #122 专项续接
+## WebDeck #122 用户新增专项
+## WebDeck #122（用户批准新增）
+- [x] P0 W0：6453ce8 三切片真实 CI/浏览器通过；Homarr Grid Engine + dnd-kit + CSS Grid 选型。
+- [ ] P0 W1–W3：真实 PG17/认证/版本 → 独立及嵌入桌面 → 跨设备与生命周期/性能验收。
+- [ ] P1 MV3 与组件；P2 Tauri 暂缓。详见 [WebDeck](docs/workstreams/webdeck.md)。
+W1 23ccb4e 五工作流真实成功：HTTPS48779034880/job149962300342，PG48779034913，W0 48779034898，Foundation48779034889，Business48779034906。真实 TLS/Better Auth 登录、secure cookie、3次/10秒限流与恢复、双会话共享、跨用户隔离、ETag/CAS/幂等、CSRF、注销撤销和禁注册全部通过；npm audit 0。原始认证 lock artifact16516716053 经字节核对，Git blob aa3dbb3c6d78516c584fc9421c42c066f5e13c6e（17742字节，35包）。提交锁并切换 npm ci；冻结版仍需复验。同步 main acfcc83 的家谱3D成果。W2 下一步收藏桌面，正式跨设备物理机/认证数据库备份和生产部署待验。
+
+45bd772 HTTPS48784675549/job日志真实通过，artifact16523240150实际下载复核1440/390壁纸桌面，gzip87009B（85.0KiB），冻结两锁 audit0；图标直接popup已验。W2 本轮实现编辑模式文件夹/上一级明确投放区、跨容器移动（同桌面，保留原ID和尺寸，模型原子拒绝循环/深度）、卡片独立宽1–4高1–3格，指针拖动右下角/方向键调整，CSS Grid响应式逻辑跨度，移动端宽最多2格；仍采用自动排布，非任意xy自由定位。增量0003列、旧记录默认尺寸、JSON兼容、真实PG重启恢复断言及双会话真实浏览器拖入/移出/尺寸测试候选。新增依赖0；本机尚未迁移。正式宿主入口下一切片，保留HTTPS/安全门禁。新CI待验。
+
+W2/W3 宿主入口第一切片：新增独立无数据的 webdeck.bookmarks 0.1.0 注册包，复用原安装启停卸载，左侧品牌下概览上显示有效启用入口，服务端 GET /api/webdeck/entry 复核本机与安装状态，固定操作者 LIFEOS_WEBDECK_ORIGIN HTTPS origin，正式页面可打开真实独立服务；未配置明确提示。无公网开放、无代理、无任意 iframe，保留 HTTPS/Secure/SameSite 与 XFO/CSP；当前 HTTP LifeOS + 独立 HTTPS 的完整内嵌仍未实现（后续验证安全同站HTTPS或受信宿主适配）。入口卸载不触碰独立PG，独立客户端可继续运行。新增真实宿主安装/启停/顶部入口/链接/禁止跨来源/卸载测试候选；此宿主测试只检查独立服务链接，不冒充实际跨服务嵌入。最新CI待验。
+
+b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364、PG48786194459、HTTPS48786194415、Business48786194404/job149987077456，实际安装启停入口/卸载成功，artifact16522916946 下载并复核正式入口截图。当前切片新增可选同站 HTTPS、不同 hostname 的 WebDeck /embed（精确 CSP frame-ancestors，Fetch Metadata same-site iframe；默认独立页 XFO DENY；保留 secure/Lax、原 Host/Origin/CSRF 与 PG 权限）。LifeOS 服务端配置 LIFEOS_WEBDECK_PARENT_ORIGIN + LIFEOS_WEBDECK_ORIGIN，WebDeck WEBDECK_EMBED_PARENT_ORIGIN，新增独立 loopback-only TLS shell gateway（固定 Host、同源请求、固定 loopback upstream、清除 forwarded/cookie，不改原HTTP API授权）；同一React独立页面、右侧 iframe、独立打开。两主机名须属于同一 schemeful site、DNS/hosts 指向本机、真实证书可信；HTTP继续独立打开。新增实际鼠标尺寸1列1行+第二context持久化、实际Next/PG/Chromium HTTPS嵌入登录/CRUD、host-only cookie、同站恶意frame CSP阻断、停用卸载边界等专项候选；新 CI 尚未通过。无新依赖、无数据库迁移。物理设备、真实用户配置和自由xy仍待验。

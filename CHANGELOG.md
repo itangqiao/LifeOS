@@ -174,3 +174,47 @@
 
 - #125 3D 候选补 stage 独立层叠上下文及 context loss 状态保护，增加实际缩放、旋转开关与详情遮挡回归。待 CI。
 - #124 已合并 567e20f（#125 直接后续联合 CI 通过；独立网络阶段两次取消）。#125 首轮四项 CI 成功，57 PNG 视觉复核；补稳定帧、移动取景及背面标签可读性，待最新 CI。
+
+
+## WebDeck #122 专项续接
+## WebDeck #122 专项记录
+## WebDeck W1 PG17 验收与认证候选
+- 73e1984 四项真实 CI 全成功：Foundation48768130654（459/459、application/OCI/live成功）、W0 48768130649、Business48768130667（三业务联合及天气HTTP200、artifact16512469949）、W1 48768130643/job149925020315。PG17 实际重启映射32768→32769，受限连接重建成功，持久化与独立库 pg_dump/pg_restore 均通过；driver lock artifact16512234809。
+- W1 第二切片候选：独立 services/webdeck Node HTTPS 服务（继续复用同一 TS/PG 业务，不调整 LifeOS 绑定或 Worker）；核查 Better Auth 稳定 v1.7.30（MIT）官方源码/package exports，固定 pg@8.16.3。独立 auth schema、auth/runtime 分角色、显式操作者迁移及创建账户、公开注册关闭、HTTPS secure cookie、服务端会话、固定 Host/Origin、大小上限、认证 GET/POST + ETag/If-Match、CAS/幂等及状态码。实际隔离 TLS+PG CI 验收候选含双会话、跨用户、错误密码、会话撤销、CSRF、权限及拒绝注册。依赖传递锁由实际 CI 产出后冻结；尚未通过新 CI、未部署，未开放公网。单进程 rate limit；未来部署需审核备份包含 auth/schema、私有证书/配置、密码恢复及 operator orphan 账户处理。W2 UI 等认证HTTP通过后接入，禁止临时无认证入口。
+## 2026-12-11 · WebDeck W0 通过与 W1 持久化候选
+- W0 6453ce8 已通过：Foundation 48766994729（455/455、类型/构建/application/OCI 成功；独立 AI probe HTTP403 保留），W0 48766994706/job149921131863 六组真实 Chromium pointer/keyboard、390px无横溢出、零外联；artifact16513677948（23文件、12截图）。gzip 76050/78160/78388 B，1000收藏/100当前渲染首屏中位42.4/55.8/42.1ms、JS heap 18.0/28.0/14.8MiB；Homarr 200/1000项 p95 2.253/6.927ms。仅实验切片，5次首屏、单次JS heap非RSS，Mac多标签、完整产品预算待验。选定 dnd-kit@6.3.1/sortable@10.0.0/utilities@3.2.2 + CSS Grid，Homarr c2a11834 三纯算法文件为 W2 局部复用范围（移植保留 Apache-2.0、上游来源和许可；未 vendor），Mue 仅参考。
+- W1 第一切片已提交：纯TS有界 workspace 模型，独立 webdeck DB/schema 固定迁移，规范化 board/folder/bookmark/receipt，owner RLS、固定 runtime role、参数化批量快照、CAS行锁、幂等收据、事务回滚及未知提交重试语义；复用既有 DatabaseSession 与 pg@8.16.3 候选，未加入生产依赖锁。新增真实PG17 CI 双连接、权限负例、回滚、重启及独立库备份恢复。尚未取得新CI，未创建用户数据库、开放API、实现认证、布局/资产/增量接口或生产生命周期。当前内部 owner 必须来自未来可信认证适配器；RLS依赖可信服务设置主体，禁止暴露任意SQL。首切片全量有界CAS替换，后续W2按需增量；当前 receipt 无自动清除，保留幂等历史，后续明确配额/保留策略。W1 必须继续验收实际PG、冻结驱动、身份与安全API，禁止提前开放网络。
+- W0 ebc9706 实际验收失败：Foundation 48763268532/application149908385744 TS2307/TS7006，根 tsconfig 纳入隔离实验尚未下载的 upstream；W0 48763268360/job149908384483 键盘落点公告等待超时（run.mjs:9:883），无完整 browser 结果。两次三种 bundle gzip 均 76050/78160/78388 B，原始 Homarr 算法再次通过，200/1000 项 p95 1.887/5.159ms。修复：根 tsconfig 仅排除隔离实验目录，专用 CI 仍执行上游算法与 bundle；pointer 与 keyboard 分开以干净 document 实际执行，等待激活和两帧再按方向/提交，断言最终顺序并记录实际公告、失败截图。保留真实 CI 门槛；W1 尚未启动。
+- W0 第一轮 39b54b8：实际 workflow 48762890978/job149907080953，8 个固定上游文件哈希、依赖安装成功；artifact16511402226 已下载复核，npm audit 0 漏洞，锁元数据 MIT/Apache-2.0/0BSD（react-icons 子图标仍需来源许可确认）。esbuild 三个 bundle gzip direct 76050 B、Mue 78160 B、Homarr 78388 B；原始 Homarr 算法跨容器/取消/循环/resize 通过，20次基准 200项 p95 2.215ms，1000项 p95 6.058ms。真实浏览器首组 pointer 已过，键盘复位等待超时（run.mjs:9:611），整体 CI 失败、无浏览器结果/截图。仅修复拖拽结束动画/焦点/键盘激活及落点公告的实际等待，保留排序断言；移动窄屏补可读 CSS。新 head 仍待实际验收。锁证据仅实验，未写生产依赖、W1 未启动。
+## 2026-12-11 · WebDeck #122 W0 候选
+- W0 源码边界已核查：Homarr v2.16.0 精确 c2a11834 的 packages/boards/src/grid/{engine,placement,types}.ts 仅相互引用，具备跨容器、碰撞、resize、事务取消；完整 section-grid / icon-picker 耦合 Mantine、Homarr context/API/auth/translation，不搬整套。Mue 精确 678e1d7 SortableList/SortableItem/DragHandle 使用 dnd-kit + react-icons；QuickLinks 依赖 localStorage/EventBus、默认 icon.horse 外联，禁止直接复用此存储/图标行为。暂定 CSS Grid+dnd-kit，Homarr 纯算法可选、Mue 交互参考；最终以 W0 真实 CI 为准。
+W1 f44405c 实际 PG17 job149924364552：迁移、两客户端、嵌套收藏、CAS/幂等、RLS/权限负例、输入拒绝与真实回滚全部通过；pg_dump 已执行，docker restart 后旧随机映射端口 32768 返回 ECONNREFUSED，备份恢复未执行。仅修复 CI 连接就绪：每次重启/恢复重新读取 Docker 映射端口，并用真实受限 pg 客户端 SELECT 1 进行有界探测，保留原持久化/恢复断言。新 CI 待验。驱动锁 artifact16512039864。
+W1 HTTPS 4c746ef CI48770740734/job149933910447：Better Auth 1.7.30 + pg 8.16.3 实际安装35包、npm audit 0、auth schema 迁移成功；操作者创建账户失败（原错误仅脱敏通用消息，HTTPS登录尚未执行）。定位候选为 fs/promises.readFile(0) 不支持数字文件描述符；改为有界 stdin 流读取，记录固定阶段而不泄露凭据/邮件/SQL。保留全部认证负例。同步 main567e20f 的家谱成果，PR已可合并；新CI待验。锁产物16515756972，待冻结。W2 尚未启动。
+4958b67 实际 CI：W0 48770964833、PG17 48770964816、Foundation48770964828、Business48770964815 成功；HTTPS48770964832/job149934681194 认证迁移及两账户初始化成功，两个同账号登录成功，第三次成功登录前因同IP已有一次错误密码请求触发429。实际读取 Better Auth v1.7.30 rate-limiter/index.ts：sign-in 特殊规则3次/10秒。测试保留生产规则，明确断言429与Retry-After并等待真实窗口后登录第二账号；不放宽生产限流。新CI待验，W2暂未开始。
+W1 23ccb4e 五工作流真实成功：HTTPS48779034880/job149962300342，PG48779034913，W0 48779034898，Foundation48779034889，Business48779034906。真实 TLS/Better Auth 登录、secure cookie、3次/10秒限流与恢复、双会话共享、跨用户隔离、ETag/CAS/幂等、CSRF、注销撤销和禁注册全部通过；npm audit 0。原始认证 lock artifact16516716053 经字节核对，Git blob aa3dbb3c6d78516c584fc9421c42c066f5e13c6e（17742字节，35包）。提交锁并切换 npm ci；冻结版仍需复验。同步 main acfcc83 的家谱3D成果。W2 下一步收藏桌面，正式跨设备物理机/认证数据库备份和生产部署待验。
+
+W2 第一批：从固定 Homarr v2.16.0 c2a11834 核对三个纯 TS 文件 SHA 与原 LICENSE，正式引入，保留来源说明；无整站依赖。新增桌面/文件夹/收藏的可共享业务操作、同容器真实 Homarr 布局排序适配、空容器安全删除及测试。待最新 CI；独立 React UI/真实浏览器接入下一切片，尚无用户入口。
+
+W2 独立桌面第一切片候选：React19/TypeScript、dnd-kit 固定直接版本与已 vendor Homarr 核心，隔离静态构建（Next主栈不改）、同源 HTTPS 登录及持久化 API。桌面/文件夹/收藏增改删、空容器保护、文件夹内移动、拖拽排序、搜索、同步与冲突重试、右栏/移动深浅、字母图标、开源许可入口。新增固定静态资源 allowlist/CSP，真实 CI 候选包括生产构建150KiB门槛、PG HTTPS 两 Chromium context、鼠标拖拽、编辑移动、搜索、同步/重载/注销、截图及外联检查。最新CI尚未确认，UI lock待冻结；壁纸/自定义图标、导入导出、跨容器拖拽/尺寸、LifeOS嵌入、真实设备和Mac性能待后续。无生产服务或数据修改。
+
+W2 b4714fc Foundation core job149968865847 462通过/1失败，真实 ERR_MODULE_NOT_FOUND 来自 Homarr 原始 engine.ts 无后缀 ./placement；仅将 engine.ts/types.ts 内相对导入明确为 .ts（保留 Apache许可与修改记录，算法不变）。独立 UI 专用 CI 类型/构建已通过，完整 Chromium 待验。
+
+3554e6b 五项 CI 全成功，Foundation464/464，HTTPS48781158774/job149969642667 真实浏览器与登录、同步、拖拽、移动、刷新、注销、零外联通过；bundle gzip82837B，auth/ui audit 0。实际 artifact16521481530 下载，UI lock 21101B/42依赖条目（含平台可选）原始 blob fc1bb29dea3caa1ec927e456049898396ba7af80 精确一致，现入库，UI CI 改 npm ci，冻结版待复验。
+
+W2 产品化数据候选：增量 migration0002 仅新增 board.wallpaper/bookmark.icon；旧记录无图片字段保持兼容、同一用户版本CAS持久化及备份。为首版限制数据成本，图标48KiB/128px、壁纸500KiB/1920×1080、全快照2MiB，静态PNG/JPEG data URL，仅格式/头部尺寸与PNG静态结构检查（不是完整解码器），客户端上传将 canvas 重编码，不接受SVG/URL抓取。JSON v1完整导出及受限 Netscape HTML 书签转换（保留两层文件夹、无HTML DOM、拒绝超限、跳过危险URL），导入全部新增桌面和重新分配ID，预览后才保存，无覆盖；HTML仅收藏层级，图片走JSON。最新CI待验，用户数据库尚未迁移。
+
+W2 UI 产品化候选：基于用户参考的紧凑 CSS Grid、图标化网站入口、3×3 文件夹预览、右侧窄栏、按桌面自定义壁纸及半透明面板，移动端密度；上传 PNG/JPEG/WebP 后 canvas 重编码且同一PG工作区保存。编辑模式提供 JSON/HTML 导入预览（数量、跳过危险URL、追加新桌面）、导出及图片移除。新增真实 Chromium 双会话图片持久化、九图文件夹、HTML导入/JSON与HTML下载、截图、零外联验收候选。首版仍仅支持同容器拖拽、两层文件夹、总2MiB；无真实favicon自动获取/尺寸自由布局，独立模式尚未挂载LifeOS。最新CI待验，无本机或生产数据改动。
+
+31bff9e 实际验收：Foundation 467/467、W0/PG/HTTPS均成功，HTTPS48783054664/job149976207007 真浏览器图片跨会话持久化、文件夹9图、HTML导入预览、实际JSON/HTML下载、重载注销、0外联；gzip86658B（84.6KiB），audit0，artifact16520918350。复核两锁字节与入库一致、实际三张桌面/移动截图。发现搜索按钮文字换行、文件夹面板小、测试数据过少；本轮仅UI必要修正：合并为单搜索框+收藏/网页切换，搜索按钮不换行，文件夹双列宽/3×3预览，底部许可，66收藏/6组/12根图标的高密度实际截图fixture，1280/1440及320/390；新CI尚待。壁纸为虚构渐变测试，用户壁纸不上传；实际参考中的自由尺寸、跨容器拖拽、内置小组件及正式嵌入仍待，图片总2MiB限制保留。
+
+f93ef29 实际验收：3554e6b 五项 CI 已通过；最新 Foundation48783657942 467/467、W0 48783658184、PG48783657970、HTTPS48783658015/job149978283958、Business48783657947 全成功。认证和UI npm ci/audit0；artifact16522337282 实际下载8截图及2锁，UI fc1bb29dea3caa1ec927e456049898396ba7af80、auth aa3dbb3c6d78516c584fc9421c42c066f5e13c6e 精确相符。高密度66收藏/6文件夹/12独立入口、84.7KiB gzip、图标壁纸双会话、HTML导入预览/JSON HTML下载、真实浏览器通过。实际复核1440与390截图发现九宫格仅整体打开目录，与用户截图直接访问差距；本轮小修：浏览模式mini图标直接打开对应收藏/子目录，标题进入完整文件夹，编辑模式保持排序；按hostname稳定彩色本地fallback、保留上传图标。新增真实点击popup并拦截明确用户触发的fixture导航、9图断言及返回目录测试；其余自动请求仍0。无新依赖/数据库迁移。最新提交CI待验；W2仍待跨容器拖拽、自由尺寸、真实导入样本/图标配置与W3宿主正式挂载。
+
+45bd772 HTTPS48784675549/job日志真实通过，artifact16523240150实际下载复核1440/390壁纸桌面，gzip87009B（85.0KiB），冻结两锁 audit0；图标直接popup已验。W2 本轮实现编辑模式文件夹/上一级明确投放区、跨容器移动（同桌面，保留原ID和尺寸，模型原子拒绝循环/深度）、卡片独立宽1–4高1–3格，指针拖动右下角/方向键调整，CSS Grid响应式逻辑跨度，移动端宽最多2格；仍采用自动排布，非任意xy自由定位。增量0003列、旧记录默认尺寸、JSON兼容、真实PG重启恢复断言及双会话真实浏览器拖入/移出/尺寸测试候选。新增依赖0；本机尚未迁移。正式宿主入口下一切片，保留HTTPS/安全门禁。新CI待验。
+
+W2/W3 宿主入口第一切片：新增独立无数据的 webdeck.bookmarks 0.1.0 注册包，复用原安装启停卸载，左侧品牌下概览上显示有效启用入口，服务端 GET /api/webdeck/entry 复核本机与安装状态，固定操作者 LIFEOS_WEBDECK_ORIGIN HTTPS origin，正式页面可打开真实独立服务；未配置明确提示。无公网开放、无代理、无任意 iframe，保留 HTTPS/Secure/SameSite 与 XFO/CSP；当前 HTTP LifeOS + 独立 HTTPS 的完整内嵌仍未实现（后续验证安全同站HTTPS或受信宿主适配）。入口卸载不触碰独立PG，独立客户端可继续运行。新增真实宿主安装/启停/顶部入口/链接/禁止跨来源/卸载测试候选；此宿主测试只检查独立服务链接，不冒充实际跨服务嵌入。最新CI待验。
+
+b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364、PG48786194459、HTTPS48786194415、Business48786194404/job149987077456，实际安装启停入口/卸载成功，artifact16522916946 下载并复核正式入口截图。当前切片新增可选同站 HTTPS、不同 hostname 的 WebDeck /embed（精确 CSP frame-ancestors，Fetch Metadata same-site iframe；默认独立页 XFO DENY；保留 secure/Lax、原 Host/Origin/CSRF 与 PG 权限）。LifeOS 服务端配置 LIFEOS_WEBDECK_PARENT_ORIGIN + LIFEOS_WEBDECK_ORIGIN，WebDeck WEBDECK_EMBED_PARENT_ORIGIN，新增独立 loopback-only TLS shell gateway（固定 Host、同源请求、固定 loopback upstream、清除 forwarded/cookie，不改原HTTP API授权）；同一React独立页面、右侧 iframe、独立打开。两主机名须属于同一 schemeful site、DNS/hosts 指向本机、真实证书可信；HTTP继续独立打开。新增实际鼠标尺寸1列1行+第二context持久化、实际Next/PG/Chromium HTTPS嵌入登录/CRUD、host-only cookie、同站恶意frame CSP阻断、停用卸载边界等专项候选；新 CI 尚未通过。无新依赖、无数据库迁移。物理设备、真实用户配置和自由xy仍待验。
+
+嵌入候选浏览器验收统一使用真实 Chromium 请求（浏览器 host-resolver 映射仅 fixture；Node Playwright APIRequestContext 不继承该 DNS）。独立页拒绝 iframe/header、直接 /embed 拒绝及恶意 sibling 对宿主 API 的真实跨源请求均通过浏览器发起，保留安全断言，最新 CI 待验。
+
+79bd00d 最终五项CI实际成功，Foundation471/471、HTTPS48788167219/job149993849864 完整安全内嵌与真实鼠标 resize、artifact16524601945已复核；Business48788167179 attempt2/job149996386057 原插件及天气HTTP200，首次503系瞬时失败，未改验收。合并前发现原静态报告 frame-ancestors 仅HTTP shell，HTTPS宿主必然被拒；仅添加显式配置且验证过的精确HTTPS父origin（保持原HTTP、独立静态origin、sandbox、script/connect/form限制）。新增三插件真实HTTPS Chromium回归：静态报告、AI历史/收件箱/任务、网络预览取消、虚构家谱创建编辑与3D、启停、恶意同站来源拒绝及截图。实际新CI待验；不开发新业务、不加依赖/迁移。正式本机证书/DNS/数据库部署待执行，停止新增功能。

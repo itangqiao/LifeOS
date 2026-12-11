@@ -1,0 +1,88 @@
+name: WebDeck W1 PostgreSQL
+on:
+  pull_request:
+    branches: [main]
+    paths: ['plugins/webdeck/**','scripts/webdeck-postgres-smoke.mjs','tests/webdeck-model.test.ts','.github/workflows/webdeck-postgres.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Pinned existing PostgreSQL driver candidate
+        run: |
+          mkdir -p "$RUNNER_TEMP/webdeck-pg-tools"
+          cd "$RUNNER_TEMP/webdeck-pg-tools"
+          npm init -y
+          npm install --save-exact --ignore-scripts --no-fund pg@8.16.3
+      - name: Real isolated PostgreSQL 17 persistence
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="webdeck-pg-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker pull docker.io/library/postgres:17-alpine
+          digest=$(docker image inspect docker.io/library/postgres:17-alpine --format '{{index .RepoDigests 0}}')
+          echo "$digest"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=webdeck-admin-ci-fixture -e POSTGRES_DB=webdeck "$digest"
+          for i in $(seq 1 45); do
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d webdeck >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d webdeck
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck <<'SQL'
+          REVOKE ALL ON DATABASE webdeck FROM PUBLIC;
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          CREATE ROLE webdeck_runtime LOGIN PASSWORD 'webdeck-runtime-ci-fixture' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+          GRANT CONNECT ON DATABASE webdeck TO webdeck_runtime;
+          CREATE SCHEMA foreign_data;
+          REVOKE ALL ON SCHEMA foreign_data FROM PUBLIC;
+          CREATE TABLE foreign_data.secret(id int);
+          SQL
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0001-workspace.sql
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0002-appearance.sql
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0003-tile-size.sql
+          docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck -c "INSERT INTO webdeck.workspace(owner_id) VALUES('00000000-0000-4000-8000-000000000100'),('00000000-0000-4000-8000-000000000200')"
+          export LIFEOS_PG_TEST_TOOLS="$RUNNER_TEMP/webdeck-pg-tools"
+          wait_runtime() {
+            for i in $(seq 1 45); do
+              port=$(docker port "$name" 5432/tcp 2>/dev/null | sed -n 's/^127\.0\.0\.1://p' || true)
+              if [ -n "$port" ] && node --experimental-strip-types scripts/webdeck-postgres-smoke.mjs "$port" ready >/dev/null 2>&1; then
+                echo "Runtime PostgreSQL connection ready on current mapped port $port"
+                return 0
+              fi
+              sleep 1
+            done
+            echo 'Runtime PostgreSQL connection readiness timed out' >&2
+            return 1
+          }
+          wait_runtime
+          node --experimental-strip-types scripts/webdeck-postgres-smoke.mjs "$port"
+          docker exec "$name" pg_dump -U postgres -d webdeck -Fc -n webdeck -f /tmp/webdeck-fixture.dump
+          docker restart "$name"
+          for i in $(seq 1 45); do
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d webdeck >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          wait_runtime
+          node --experimental-strip-types scripts/webdeck-postgres-smoke.mjs "$port" verify
+          # Restore into separate scratch DB and verify via same repository against that DB
+          # by renaming the source DB while no clients are connected.
+          docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'ALTER DATABASE webdeck RENAME TO webdeck_source'
+          docker exec "$name" createdb -U postgres webdeck
+          docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'REVOKE ALL ON DATABASE webdeck FROM PUBLIC; GRANT CONNECT ON DATABASE webdeck TO webdeck_runtime;'
+          docker exec "$name" pg_restore -U postgres -d webdeck --exit-on-error /tmp/webdeck-fixture.dump
+          wait_runtime
+          node --experimental-strip-types scripts/webdeck-postgres-smoke.mjs "$port" verify
+          echo 'PG17 backup restore to separate database verified'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webdeck-w1-driver-lock
+          path: ${{ runner.temp }}/webdeck-pg-tools/package-lock.json

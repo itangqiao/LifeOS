@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {join} from 'node:path';
+const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
+const base='http://127.0.0.1:3000',browser=await chromium.launch({headless:true});
+try{
+ const manager=await browser.newPage(),home=await browser.newPage({viewport:{width:1440,height:900}});
+ await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await home.goto(base);
+ assert.equal((await fetch(base+'/api/webdeck/entry')).status,403);
+ await manager.locator('input[type=file]').setInputFiles(process.argv[2]);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
+ const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();
+ assert.equal(await home.getByRole('link',{name:'网页收藏',exact:true}).count(),0);
+ await row.getByRole('button',{name:'启用',exact:true}).click();
+ const link=home.getByRole('link',{name:'网页收藏',exact:true});await link.waitFor();assert.equal(await link.getAttribute('href'),'/apps/webdeck.bookmarks');assert.ok(await link.evaluate(el=>el.getBoundingClientRect().y<document.querySelector('.primary-navigation').getBoundingClientRect().y));
+ await link.click();await home.getByRole('region',{name:'网页收藏工作区'}).waitFor();const open=home.getByRole('link',{name:'打开收藏桌面'});await open.waitFor();
+ assert.equal(await open.getAttribute('href'),'https://127.0.0.1:3443/');assert.equal(await open.getAttribute('rel'),'noopener noreferrer');assert.equal(await home.locator('iframe').count(),0);
+ if(process.env.LIFEOS_VISUAL_DIR)await home.screenshot({path:join(process.env.LIFEOS_VISUAL_DIR,'webdeck-formal-entry.png')});
+ assert.equal((await fetch(base+'/api/webdeck/entry',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
+ await row.getByRole('button',{name:'停用',exact:true}).click();await home.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();await link.waitFor({state:'detached'});assert.equal((await fetch(base+'/api/webdeck/entry')).status,403);
+ await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
+ console.log('WebDeck installed/enable/top-sidebar entry/explicit HTTPS launch/disable/uninstall real Chromium passed');
+}finally{await browser.close();}

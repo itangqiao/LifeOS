@@ -1,0 +1,5 @@
+import React,{useState,useLayoutEffect} from 'react';
+import {createRoot} from 'react-dom/client';
+export const icon='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24" rx="4" fill="#527eb5"/></svg>');
+export function fixture(count){return Array.from({length:count},(_,i)=>({key:'id-'+i,name:'Site '+i,url:'https://example.invalid/'+i,icon,board:i%10,folder:i%4===0?'outer/inner':i%3===0?'outer':null}));}
+export function mount(Render){const count=Number(new URLSearchParams(location.search).get('n'))||200;const all=fixture(count);function App(){const [items,setItems]=useState(()=>all.filter(x=>x.board===0));useLayoutEffect(()=>{window.__order=items.map(x=>x.key);if(!window.__ready)requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__ready=performance.now();}));},[items]);return <main><h1>WebDeck fixture · {count} sites / 10 boards</h1><Render items={items} setItems={setItems}/></main>;}createRoot(document.getElementById('root')).render(<App/>);}
