@@ -76,6 +76,6 @@ export async function publishLocalInbox(location:string,digest:DailyDigest,confi
 const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export function renderLocalInbox(rows:readonly Receipt[]){
  const visible=rows.slice(0,30);
- return '<section aria-label="本地情报收件箱"><h2>本地情报收件箱</h2><p class="muted">已写入本地收件箱 '+rows.length+' 条 · 最近 30 条 · 独立于人工确认状态及外部通知。</p>'+
- (visible.length?'<details><summary>查看已入箱情报</summary>'+visible.map(r=>'<article><small>'+esc(r.day)+' · '+esc(r.candidate.event.source)+'</small><p><strong>'+esc(r.candidate.event.title)+'</strong></p><small>入箱时间（UTC）：'+esc(r.publishedAt)+'</small></article>').join('')+'</details>':'<p class="muted">暂无已入箱情报。</p>')+'</section>';
+ return '<section id="intelligence-inbox" aria-label="本地情报收件箱"><h2>本地情报收件箱</h2><p class="muted">已写入本地收件箱 '+rows.length+' 条 · 最近 30 条 · 独立于人工确认状态及外部通知。</p>'+
+ (visible.length?'<details open><summary>查看已入箱情报</summary>'+visible.map(r=>'<article><small>'+esc(r.day)+' · '+esc(r.candidate.event.source)+'</small><p><strong>'+esc(r.candidate.event.title)+'</strong></p><small>入箱时间（UTC）：'+esc(r.publishedAt)+'</small></article>').join('')+'</details>':'<p class="muted">暂无已入箱情报。</p>')+'</section>';
 }
