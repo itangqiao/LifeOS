@@ -1,6 +1,49 @@
 # 环境搭建
 
-## 原型
+## WebDeck 正式本机部署（#137 已合并）
+
+本节适用于已有 WebDeck 数据库和账号的升级；全新空库初始化需单独明确执行，不混用升级流程。仅可信本机回环部署，禁止公网或不受信代理暴露。
+
+1. 确认当前仓库分支、未提交文件和已有启动进程；备份原私有插件存储、WebDeck 专用 PostgreSQL 17 数据库（含 auth 与业务 schema）及原私有配置、证书和密钥，确认备份可恢复。不要清空数据库、删除插件存储或覆盖本地改动。确认旧进程所属后正常停止；不要按端口盲杀其他进程。
+2. 在干净的本机 main 工作区执行 `git pull --ff-only origin main`。存在本地分叉或未提交改动时停止同步，先保留并协调。
+3. 安装冻结依赖（Node >=22.16.0、pnpm 10.11.0）：
+
+```bash
+pnpm install --frozen-lockfile
+npm ci --prefix services/webdeck
+```
+
+4. 在操作者私有 shell 中配置下列环境变量。地址和证书路径按本机实际情况填写，切勿将真实凭据提交 Git 或输出到共享日志。
+
+| 变量 | 要求 |
+|---|---|
+| LIFEOS_HTTPS_ORIGIN | 规范 HTTPS origin（例如 https://localhost:3444，末尾无斜杠）；端口 >=1024 且不同于内部 Shell 和 3001 |
+| LIFEOS_HTTPS_KEY / LIFEOS_HTTPS_CERT | 对应该主机名的有效 PEM 私钥和证书，浏览器须正常信任；私钥保持私有 |
+| LIFEOS_SHELL_PORT | 保留已有内部 Shell 端口（默认 3000，已有本机使用 3002 可沿用）；不能为 3001 |
+| LIFEOS_PLUGIN_HOME | 保留已有私有插件存储路径（默认 .lifeos/plugin-store） |
+| WEBDECK_DATABASE_URL | 原 webdeck 专用库的 webdeck_runtime 连接 URL |
+| WEBDECK_AUTH_DATABASE_URL | 原 webdeck 专用库的 webdeck_auth_runtime 连接 URL |
+| WEBDECK_AUTH_SECRET | 保留原认证 secret，至少 32 字符 |
+
+数据库 URL 须为 postgres/postgresql、路径 /webdeck、相应专用低权限角色、无 query/hash。管理员 URL 不进入生产启动配置。旧 WEBDECK_ORIGIN、WEBDECK_TLS_*、WEBDECK_EMBED_PARENT_ORIGIN、LIFEOS_WEBDECK_ORIGIN/PARENT_ORIGIN/MANAGED/NATIVE 已退出生产入口；移除旧入口配置，保留原数据库和认证变量。证书必须匹配选定的主机名，DNS/hosts 必须指向 127.0.0.1。不要禁用 TLS 校验。
+
+5. 只读预检成功后构建并启动：
+
+```bash
+npm run --prefix services/webdeck check:deployment &&
+pnpm build &&
+pnpm start
+```
+
+预检检查 TLS key/cert、有效期、hostname、端口规则、专用 PG17 角色和既有 schema；不初始化、迁移、创建账号或启动监听。浏览器信任、DNS 和端口占用需实际验证。已初始化数据库绝不执行 initialize-empty。预检失败按实际原因修复；禁止降级角色、绕过认证或重建数据。
+
+6. 浏览器打开配置的 LIFEOS_HTTPS_ORIGIN，进入插件中心：确认 WebDeck（webdeck.bookmarks）已安装且有效启用；未安装时使用可信内置目录安装，保留旧数据。点击「启动网页收藏服务」，等实际状态显示「服务运行中」，从侧栏打开网页收藏。原账号在新 origin 重新登录，旧 Cookie 不迁移；保持原 owner 身份和全部收藏。
+7. 实际验证已有收藏读取、必要时创建并删除明确测试收藏、刷新/双页面同步、搜索与导航、其他三个插件可访问；验证正常停止/启动及停用门禁（仅在用户允许的使用窗口执行）。默认保留数据，禁止以真实个人库测试清除、初始化或重装破坏性路径。记录脱敏日志、截图、commit、运行状态与实际结果。
+8. 出现启动或认证失败时停止本次切换，保留原数据/备份/私有配置，按已记录版本和兼容性方案回退；不自动回滚数据库。普通 HTTP Shell 仍可用于其他插件的本机开发，WebDeck 正式认证通过统一 HTTPS 入口。
+
+当前代码与 fixture 验收证据：2026-12-12：#137 已合并 `d1f2a6f`，最终 head `2d5f188` 的 Foundation 48867365737（476/476）、PG17 48867365824、HTTPS 48867365588、家谱 48867365635、业务 48867365601 全部成功；合并后 Foundation 48868759653、家谱 48868759778 成功。实际 HTTPS job 150276466313 验证原生生产 launcher、既有 fixture 账号与数据库、原生收藏界面、无独立 WebDeck 监听、停用自动停止、保留数据重装；截图 artifact 16565761817 已下载复核。个人 Mac、实际账号及收藏未验，保持 P0；无新增业务、运行代码或数据库变更。
+
+## 普通本机开发
 - Node.js >=22.16；pnpm 10.11.0（可通过 Corepack 或已安装的 pnpm 使用）。
 - `pnpm install --frozen-lockfile`、`pnpm dev`，打开 http://127.0.0.1:3000。
 - 3000 被占用时，运行 `LIFEOS_SHELL_PORT=3002 pnpm dev` 并打开 http://127.0.0.1:3002。生产构建使用同样的变量运行 `pnpm start`。分开调试时分别运行 `pnpm dev:shell --port 3002` 和 `LIFEOS_SHELL_PORT=3002 pnpm plugin:serve`。两个进程应共享同一插件存储，独立预览服务固定监听 3001。
@@ -8,7 +51,7 @@
 - 数据默认在 .lifeos/modules.json，可通过 LIFEOS_DATA_DIR 指定。不要把目录或真实日志提交到 Git。测试使用临时目录。
 - pnpm-lock.yaml 已从成功 CI 的 artifact 对应日志导入（SHA-256：be101146458b66b046803b1daabbc90f97ec04d952778ce8dcbe59eca2f24f88）。本地及 CI 均使用 frozen 安装。依赖更新须同步提交锁文件。
 - 原压缩包 12 项测试在 Node 22.16 本地通过；此导入分支的 UI 及存储适配有调整，已由 CI 48557717334、48558193101 确认核心测试、类型、生产构建和 HTTP smoke；锁定依赖后 CI 48558465434 全部通过，PR #2 已合并。
-- 尚无认证；只允许回环访问，不应配置反向代理或绑定公网。PostgreSQL 与 Docker 部署后续实现。
+- 普通 Shell 仍仅可信回环访问，不能作为公网认证入口。WebDeck 专用认证与 PG17 已接入统一 HTTPS，见下节。禁止将 Shell 对外暴露。
 
 - SDK workspace 包无额外依赖；使用 `pnpm plugin:validate plugins/example/manifest.json` 检查示例声明。PR #3 frozen CI 48559152218 已通过。
 
