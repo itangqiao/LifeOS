@@ -85,7 +85,7 @@ export async function familyArchiveOperation(root:string,raw:unknown){
   };
   if(op.action==='initialize'){
    if(op.installationRevision!==ctx.revision||s)throw new FamilyConflict('family already initialized or installation changed');
-   return publish(parseFamily({focus:'ego',people:[{id:'ego',name:'我',sex:'unknown'}],links:[]}));
+   return publish(parseFamily({focus:'ego',people:[{id:'ego',name:'小明',sex:'unknown'}],links:[]}));
   }
   if(op.version!==version)throw new FamilyConflict('family version changed; reopen');
   if(op.action==='restore-preview'||op.action==='restore'){
