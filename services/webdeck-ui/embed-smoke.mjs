@@ -46,10 +46,10 @@ try{
  // CSP denies an untrusted same-site sibling despite browser SameSite cookies.
  const bad=await context.newPage();const blocked=bad.waitForEvent('console',{predicate:m=>/frame-ancestors|Refused to frame/i.test(m.text()),timeout:10000});await bad.goto(evil);await blocked;
  assert.equal(await bad.frameLocator('iframe').getByRole('heading',{name:'网页收藏',exact:true}).count(),0);
- const rootResponse=await standalone.request.get(deck);assert.equal(rootResponse.headers()['x-frame-options'],'DENY');
- const direct=await standalone.request.get(deck+'/embed');assert.equal(direct.status(),403);
+ const rootResponse=await standalone.reload();assert.equal(rootResponse.headers()['x-frame-options'],'DENY');
+ const direct=await standalone.evaluate(async()=> (await fetch('/embed')).status);assert.equal(direct,403);
  // Reject sibling requests before forwarding to existing local HTTP shell.
- const rejected=await manager.request.get(parent+'/api/plugins',{headers:{Origin:evil,'Sec-Fetch-Site':'same-site'}});assert.equal(rejected.status(),403);
+ const rejected=bad.waitForResponse(r=>r.url()===parent+'/api/plugins');await bad.evaluate(async url=>{await fetch(url,{mode:'no-cors'});},parent+'/api/plugins');assert.equal((await rejected).status(),403);
  await row.getByRole('button',{name:'停用',exact:true}).click();await iframe.waitFor({state:'detached'});await p.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
  await standalone.getByRole('button',{name:'同步',exact:true}).click();await standalone.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
  console.log('Real LifeOS HTTPS shell + cross-origin same-site embedded WebDeck: login, host-only cookie, iframe CRUD, independent page sync, untrusted framing denied, lifecycle gate passed');

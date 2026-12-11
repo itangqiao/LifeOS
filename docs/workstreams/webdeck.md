@@ -140,3 +140,5 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ### 本机可选 HTTPS 内嵌启动候选
 - 配置两个由你控制且同站的不同本机 DNS 名称，例如 lifeos.webdeck.test、deck.webdeck.test（hosts 均指向 127.0.0.1，仅示例；为两名称配置可信证书）。LifeOS 仍通过原 `pnpm start` 运行本机 HTTP，WebDeck 按原 HTTPS 环境启动。LifeOS 启动前设置 `LIFEOS_WEBDECK_ORIGIN=https://deck.webdeck.test:3443` 和 `LIFEOS_WEBDECK_PARENT_ORIGIN=https://lifeos.webdeck.test:3444`。WebDeck 设置对应 `WEBDECK_ORIGIN` 和 `WEBDECK_EMBED_PARENT_ORIGIN`。TLS gateway 使用相同 LifeOS env、`LIFEOS_HTTPS_KEY`/`LIFEOS_HTTPS_CERT`、相同 `LIFEOS_SHELL_PORT`，执行 `node --experimental-strip-types scripts/webdeck-shell-https.mjs`。仅本机回环监听，原 HTTP 入口保留，不直接对公网开放 LifeOS。
 - 用 HTTPS LifeOS 地址进入已启用的网页收藏。独立 HTTPS WebDeck 保持可访问。HTTPS gateway 不代理 WebDeck 数据或凭证；不配置 parent 时继续独立打开。浏览器必须信任证书，不应关闭证书验证。其它插件在 HTTPS shell 下的混合内容兼容性仍待验；HTTP shell 原有模式保持。
+
+嵌入候选浏览器验收统一使用真实 Chromium 请求（浏览器 host-resolver 映射仅 fixture；Node Playwright APIRequestContext 不继承该 DNS）。独立页拒绝 iframe/header、直接 /embed 拒绝及恶意 sibling 对宿主 API 的真实跨源请求均通过浏览器发起，保留安全断言，最新 CI 待验。
