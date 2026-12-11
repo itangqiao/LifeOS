@@ -5,6 +5,7 @@ import { mkdir, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseShellPort } from '../src/supervisor/shell-port.mjs';
+import {createWebdeckController} from '../src/supervisor/webdeck-process.mjs';
 const mode=process.argv[2];
 if(!['dev','start'].includes(mode)||process.argv.length!==3){console.error('Usage: node scripts/lifeos.mjs dev|start');process.exit(2);}
 const shellPort=parseShellPort(process.env.LIFEOS_SHELL_PORT);
@@ -16,17 +17,20 @@ await mkdir(home,{recursive:true,mode:0o700});
 const canonical=await realpath(home);
 const store=createHash('sha256').update(canonical).digest('hex');
 const env={...process.env,LIFEOS_PLUGIN_HOME:canonical,LIFEOS_SHELL_PORT:String(shellPort),PORT:String(shellPort)};
+// Database credentials stay in the operator launcher and its fixed service child.
+for(const key of Object.keys(env))if(key.startsWith('WEBDECK_')||key.startsWith('LIFEOS_WEBDECK_CONTROL_'))delete env[key];
+let webdeck;
 const children=new Set();
 let stopping=false,exitCode=0;
 function stop(code=0){
  if(stopping)return;
- stopping=true;exitCode=code;
+ stopping=true;exitCode=code;webdeck?.close();
  for(const child of children)if(child.exitCode===null&&child.signalCode===null)child.kill('SIGTERM');
  const timer=setTimeout(()=>{for(const child of children)if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');},5000);timer.unref();
  if(!children.size)process.exitCode=exitCode;
 }
-function launch(name,args){
- const child=spawn(process.execPath,args,{env,stdio:'inherit',shell:false});
+function launch(name,args,extraEnv={}){
+ const child=spawn(process.execPath,args,{env:{...env,...extraEnv},stdio:'inherit',shell:false});
  children.add(child);
  child.on('error',e=>{console.error(name+': '+e.message);stop(1);});
  child.on('close',(code,signal)=>{
@@ -62,9 +66,12 @@ try{
  const staticChild=launch('Static origin',['--experimental-strip-types',resolve('scripts/plugin-serve.ts')]);
  await ready('http://127.0.0.1:3001/health',r=>r.headers.get('x-lifeos-service')==='lifeos-static-v1'&&r.headers.get('x-lifeos-store')===store,staticChild);
  if(!stopping){
- const app=launch('LifeOS',[next,mode,'--hostname','127.0.0.1','--port',String(shellPort)]);
+ webdeck=await createWebdeckController(process.env,shellPort);
+ if(stopping){webdeck.close();}else{
+ const app=launch('LifeOS',[next,mode,'--hostname','127.0.0.1','--port',String(shellPort)],webdeck.env);
  await ready(`${shellUrl}/api/modules`,()=>true,app);
  if(!stopping)console.log(`LifeOS ready: ${shellUrl} (static origin 3001)`);
+ }
  }
  }
 }catch(e){console.error(e instanceof Error?e.message:String(e));stop(1);}

@@ -5,6 +5,7 @@ try{
  const manager=await browser.newPage(),home=await browser.newPage({viewport:{width:1440,height:900}});
  await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await home.goto(base);
  assert.equal((await fetch(base+'/api/webdeck/entry')).status,403);
+ const catalog=await (await fetch(base+'/api/plugins?builtin=catalog')).json();assert.equal(catalog.entries.length,4);assert.equal(catalog.entries.find(e=>e.id==='webdeck.bookmarks').mode,'trusted-local-package');assert.ok(catalog.entries.filter(e=>e.id!=='webdeck.bookmarks').every(e=>e.mode==='operator-generated'));
  const installUrl=base+'/api/plugins?action=builtin-install';
  const post=(body,origin=base)=>fetch(installUrl,{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify(body)});
  assert.equal((await post({id:'../webdeck'})).status,400);

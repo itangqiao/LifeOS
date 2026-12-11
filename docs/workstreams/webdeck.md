@@ -162,3 +162,7 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 
 ### P0 注册包回滚候选
 - P0：基于 #128 479bf77 独立堆叠，#127 33f1cc0 实际 HTTPS job150205510817 完成 PG17 check、initialize-empty、重复拒绝、原登录及 Chromium。核对 main a95d667 的 0.1.0 与 0.1.1 注册包 HTML Git blob 均为 e2210d541653ac49a60c86c5c997ca65c18bd77f，清单仅版本变化。候选新增固定 0.1.1→0.1.0 注册元数据回滚，双锁、token、方向专属摘要、graph、相同载荷、无依赖/业务目录和原子收据，保留启用状态；增加 UI 与真实 Chromium 断言。仅注册包，不回滚独立服务代码、数据库 schema 或业务数据。新 CI 未执行确认，保持 Draft；#127/#128 优先验收合并，之后 retarget 本 PR；通用内容升级、环境检查和服务生命周期仍待完成。
+
+### P0 可信目录与服务生命周期候选
+- P0：#129 5801e41 的 Foundation 474/474、Business 48849029605 实际注册回滚/重新升级及 HTTPS 三插件回归通过，合并 main 0ee82f4。新候选增加可信固定目录（仅 WebDeck 可直接安装，其余三个明确操作者生成），由 LifeOS 启动器显式 opt-in 管理固定 WebDeck HTTPS 子进程；仅 IPC 所属子进程，随机凭证回环控制面、固定命令、禁止任意 PID/URL/路径、子进程最小环境且不传 admin URL，真实数据库角色/schema 读取健康、启动/停止/异常及重启状态；保持独立运行和既有认证。注册启用与服务状态分开；停用入口不自动停止独立服务。新增核心和既有真实 PG17/HTTPS Chromium 生命周期回归候选，尚未执行确认；本机真实部署、完整内容升级和自动化依赖安装仍待。
+- 操作者私有 shell 设置 LIFEOS_WEBDECK_MANAGED=1、匹配 LIFEOS_WEBDECK_ORIGIN/WEBDECK_ORIGIN、运行角色 URL、TLS key/cert、认证 secret（不得设置到公开仓库）；先执行冻结依赖安装、UI 构建、初始化与显式账户 provision，再启动 LifeOS。托管仅回环绑定和非特权端口，关闭 LifeOS 时停止其所属服务；独立服务不受管理器控制。

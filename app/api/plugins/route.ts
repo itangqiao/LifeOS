@@ -5,6 +5,9 @@ import { FilesystemSupervisor } from '@/src/supervisor/filesystem';
 import { decodePackage, packDirectory, LIMITS } from '@/packages/plugin-sdk/src/package';
 import { RequestError, checkLocalRequest, readBoundedBody, parseDecision, parseActivation } from '@/src/supervisor/web-policy';
 import { checkStaticHealth, storeIdentity } from '@/src/supervisor/service-health';
+import {webdeckControl} from '@/src/supervisor/webdeck-control';
+import {webdeckEnabled} from '@/src/modules/webdeck-entry';
+import {businessAppRecipes} from '@/src/modules/plugin-apps';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const manager=()=>new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'),undefined,undefined,500);
@@ -29,6 +32,12 @@ function failure(e:unknown){
 export async function GET(req:NextRequest){
  try{checkLocalRequest(req.headers,false);
    if(req.nextUrl.searchParams.get('health')==='static')return response(await checkStaticHealth(await storeIdentity(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'))));
+   if(req.nextUrl.searchParams.get('health')==='webdeck')return response(await webdeckControl());
+   if(req.nextUrl.searchParams.get('builtin')==='catalog'){
+     const s=await manager().status(),p=await builtinWebdeck();
+     const installed=s.plugins.find(m=>m.id===p.manifest.id);
+     return response({token:s.token,entries:businessAppRecipes.map(r=>({id:r.id,name:r.name,mode:r.id===p.manifest.id?'trusted-local-package':'operator-generated',installedVersion:s.plugins.find(m=>m.id===r.id)?.version??null,...(r.id===p.manifest.id?{availableVersion:p.manifest.version,canUpgrade:installed?.version==='0.1.0',canRollback:installed?.version==='0.1.1',rollbackSha256:installed?.version==='0.1.1'?createHash('sha256').update(JSON.stringify({...JSON.parse(p.bytes.toString('utf8')),manifest:{...p.manifest,version:'0.1.0'}})).digest('hex'):null,token:s.token,sha256:p.sha256}:{})}))});
+   }
    if(req.nextUrl.searchParams.get('builtin')==='webdeck'){
      const p=await builtinWebdeck(),s=await manager().status(),installed=s.plugins.find(m=>m.id===p.manifest.id);
      return response({id:p.manifest.id,availableVersion:p.manifest.version,installedVersion:installed?.version??null,canUpgrade:installed?.version==='0.1.0',canRollback:installed?.version==='0.1.1',rollbackSha256:installed?.version==='0.1.1'?(await builtinWebdeck(true)).sha256:null,token:s.token,sha256:p.sha256});
@@ -52,6 +61,13 @@ export async function POST(req:NextRequest){
      }
      if(req.headers.get('x-lifeos-package-sha256')!==sha256)throw new RequestError(409,'安装包与预览不一致，请重新检查');
      return response(await manager().install(bytes),201);
+   }
+   if(action==='webdeck-start'||action==='webdeck-stop'){
+     const bytes=await readBoundedBody(req,1024,'application/json');
+     let v;try{v=JSON.parse(bytes.toString('utf8'));}catch{throw new RequestError(400,'JSON 无效');}
+     if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==1||v.id!=='webdeck.bookmarks')throw new RequestError(400,'服务操作参数无效');
+     if(action==='webdeck-start'&&!webdeckEnabled(await manager().status()))throw new RequestError(409,'请先安装并启用网页收藏');
+     return response(await webdeckControl(action==='webdeck-start'?'start':'stop'));
    }
    if(action==='builtin-install'){
      // Only a fixed, operator-controlled checkout package; no request-supplied path or command.

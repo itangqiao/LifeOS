@@ -13,7 +13,7 @@ const env=process.env,deck='https://deck.webdeck.test:3443',parent='https://life
 const key=await readFile(env.WEBDECK_TLS_KEY),cert=await readFile(env.WEBDECK_TLS_CERT);
 const authPool=createPool(env.WEBDECK_AUTH_DATABASE_URL,true),business=createPool(env.WEBDECK_DATABASE_URL);
 const root=await mkdtemp(join(tmpdir(),'lifeos-embed-'));const store=join(root,'store');
-const runtimeEnv={...env,LIFEOS_PLUGIN_HOME:store,LIFEOS_DATA_DIR:root,LIFEOS_RUNTIME_HOME:join(root,'runs'),LIFEOS_APPROVAL_HOME:join(root,'approvals'),LIFEOS_MANAGED_HOME:join(root,'managed'),LIFEOS_SHELL_PORT:'3000',LIFEOS_WEBDECK_ORIGIN:deck,LIFEOS_WEBDECK_PARENT_ORIGIN:parent};
+const runtimeEnv={...env,LIFEOS_PLUGIN_HOME:store,LIFEOS_DATA_DIR:root,LIFEOS_RUNTIME_HOME:join(root,'runs'),LIFEOS_APPROVAL_HOME:join(root,'approvals'),LIFEOS_MANAGED_HOME:join(root,'managed'),LIFEOS_SHELL_PORT:'3000',LIFEOS_WEBDECK_ORIGIN:deck,LIFEOS_WEBDECK_PARENT_ORIGIN:parent,LIFEOS_WEBDECK_MANAGED:'1',WEBDECK_ORIGIN:deck,WEBDECK_PORT:'3443',WEBDECK_BIND:'127.0.0.1',WEBDECK_EMBED_PARENT_ORIGIN:parent,WEBDECK_AUTH_SECRET:'webdeck-isolated-fixture-only-0123456789abcdef'};
 const fixture=join(root,'webdeck.lifeos-plugin');
 const pack=spawnSync(process.execPath,['--experimental-strip-types','scripts/plugin-package.ts','pack','plugins/webdeck/host-package',fixture],{encoding:'utf8',env:runtimeEnv});assert.equal(pack.status,0,pack.stderr);
 const shell=spawn(process.execPath,['scripts/lifeos.mjs','start'],{env:runtimeEnv,stdio:'inherit'});
@@ -21,7 +21,7 @@ let browser,service,gateway,attacker;
 const listen=(s,port)=>new Promise((resolve,reject)=>{s.once('error',reject);s.listen(port,'127.0.0.1',resolve);});
 try{
  await checkRuntime(authPool,'webdeck_auth_runtime');await checkRuntime(business,'webdeck_runtime');
- service=createServer({key,cert},createWebDeckHandler({baseURL:deck,auth:authInstance({baseURL:deck,secret:'webdeck-isolated-fixture-only-0123456789abcdef',database:authPool}),db:repositoryDatabase(business),assets:await loadWebDeckAssets(),embedParentOrigin:parent}));await listen(service,3443);
+ // Actual launcher-owned HTTPS service is started through the manager below.
  gateway=createShellHttps({origin:parent,deckOrigin:deck,port:3000,key,cert});await listen(gateway,3444);
  attacker=createServer({key,cert},(req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('<iframe title="untrusted" src="'+deck+'/embed"></iframe>');});await listen(attacker,3445);
  for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:3000/api/plugins')).ok)break;}catch{}if(i===99)throw Error('LifeOS readiness timeout');await new Promise(r=>setTimeout(r,300));}
@@ -30,6 +30,8 @@ try{
  const manager=await context.newPage();await manager.goto(parent+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
  await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
  const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();await row.getByRole('button',{name:'启用',exact:true}).click();
+ await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();
+ await manager.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
  const p=await context.newPage();await p.goto(parent);await p.getByRole('link',{name:'网页收藏',exact:true}).click();
  const iframe=p.locator('iframe[title="WebDeck 收藏桌面"]'),frame=p.frameLocator('iframe[title="WebDeck 收藏桌面"]');await iframe.waitFor();assert.equal(await iframe.getAttribute('src'),deck+'/embed');
  await frame.getByLabel('邮箱').fill('second@example.invalid');await frame.getByLabel('密码').fill('fixture-Long-password-2026');await frame.getByRole('button',{name:'登录',exact:true}).click();await frame.getByRole('heading',{name:'网页收藏',exact:true}).waitFor();
@@ -52,5 +54,11 @@ try{
  const rejected=bad.waitForResponse(r=>r.url()===parent+'/api/plugins');await bad.evaluate(async url=>{await fetch(url,{mode:'no-cors'});},parent+'/api/plugins');assert.equal((await rejected).status(),403);
  await row.getByRole('button',{name:'停用',exact:true}).click();await iframe.waitFor({state:'detached'});await p.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
  await standalone.getByRole('button',{name:'同步',exact:true}).click();await standalone.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
+ await manager.getByRole('button',{name:'停止网页收藏服务',exact:true}).click();await manager.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});
+ await assert.rejects(fetch('https://127.0.0.1:3443/')); // the actual listener closed
+ await row.getByRole('button',{name:'启用',exact:true}).click();await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await manager.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
+ await standalone.reload();await standalone.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
+ await manager.getByRole('button',{name:'停止网页收藏服务',exact:true}).click();await manager.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});
+ console.log('Actual managed WebDeck start, stop, restart and persisted data passed');
  console.log('Real LifeOS HTTPS shell + cross-origin same-site embedded WebDeck: login, host-only cookie, iframe CRUD, independent page sync, untrusted framing denied, lifecycle gate passed');
 }finally{await browser?.close();for(const s of [attacker,gateway,service])if(s)await new Promise(r=>s.close(r));shell.kill('SIGTERM');await new Promise(r=>{if(shell.exitCode!==null||shell.signalCode!==null)r();else shell.once('exit',r);});await Promise.allSettled([authPool.end(),business.end()]);await rm(root,{recursive:true,force:true});}
