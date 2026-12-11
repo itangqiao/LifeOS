@@ -194,3 +194,5 @@ W1 HTTPS 4c746ef CI48770740734/job149933910447：Better Auth 1.7.30 + pg 8.16.3 
 W1 23ccb4e 五工作流真实成功：HTTPS48779034880/job149962300342，PG48779034913，W0 48779034898，Foundation48779034889，Business48779034906。真实 TLS/Better Auth 登录、secure cookie、3次/10秒限流与恢复、双会话共享、跨用户隔离、ETag/CAS/幂等、CSRF、注销撤销和禁注册全部通过；npm audit 0。原始认证 lock artifact16516716053 经字节核对，Git blob aa3dbb3c6d78516c584fc9421c42c066f5e13c6e（17742字节，35包）。提交锁并切换 npm ci；冻结版仍需复验。同步 main acfcc83 的家谱3D成果。W2 下一步收藏桌面，正式跨设备物理机/认证数据库备份和生产部署待验。
 
 W2 第一批：从固定 Homarr v2.16.0 c2a11834 核对三个纯 TS 文件 SHA 与原 LICENSE，正式引入，保留来源说明；无整站依赖。新增桌面/文件夹/收藏的可共享业务操作、同容器真实 Homarr 布局排序适配、空容器安全删除及测试。待最新 CI；独立 React UI/真实浏览器接入下一切片，尚无用户入口。
+
+W2 独立桌面第一切片候选：React19/TypeScript、dnd-kit 固定直接版本与已 vendor Homarr 核心，隔离静态构建（Next主栈不改）、同源 HTTPS 登录及持久化 API。桌面/文件夹/收藏增改删、空容器保护、文件夹内移动、拖拽排序、搜索、同步与冲突重试、右栏/移动深浅、字母图标、开源许可入口。新增固定静态资源 allowlist/CSP，真实 CI 候选包括生产构建150KiB门槛、PG HTTPS 两 Chromium context、鼠标拖拽、编辑移动、搜索、同步/重载/注销、截图及外联检查。最新CI尚未确认，UI lock待冻结；壁纸/自定义图标、导入导出、跨容器拖拽/尺寸、LifeOS嵌入、真实设备和Mac性能待后续。无生产服务或数据修改。

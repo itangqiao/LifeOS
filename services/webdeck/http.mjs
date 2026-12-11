@@ -18,7 +18,7 @@ function authHeaders(req,origin){
  // Never trust client-supplied forwarded/real-IP headers.
  h.set('x-real-ip',req.socket.remoteAddress||'127.0.0.1');h.set('host',new URL(origin).host);return h;
 }
-export function createWebDeckHandler({baseURL,auth,db}){
+export function createWebDeckHandler({baseURL,auth,db,assets}){
  const origin=configuredOrigin(baseURL),host=new URL(origin).host;
  return async(req,res)=>{
   headers(res);
@@ -30,6 +30,12 @@ export function createWebDeckHandler({baseURL,auth,db}){
    const url=new URL(target,origin);const path=url.pathname,method=req.method;
    if(url.search||url.hash)throw new HttpError(400,'unexpected_query');
    if(method==='POST'&&req.headers.origin!==origin)throw new HttpError(403,'origin_required');
+   if(assets?.has(path)){
+    if(method!=='GET')throw new HttpError(405,'method_not_allowed');
+    const asset=assets.get(path);
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self' https://www.google.com; base-uri 'none'; frame-ancestors 'none'");
+    res.writeHead(200,{'Content-Type':asset.type});res.end(asset.body);return;
+   }
    if(authRoutes.has(path)){
     if(method!==authRoutes.get(path))throw new HttpError(405,'method_not_allowed');
     const body=method==='POST'?await readBody(req,16384):undefined;
