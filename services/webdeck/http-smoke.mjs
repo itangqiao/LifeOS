@@ -27,7 +27,10 @@ try{
  assert.equal(preflight.status,0,preflight.stderr);assert.match(preflight.stdout,/deployment preflight passed/);console.log(preflight.stdout.trim());
  const invalid=spawnSync(process.execPath,['--experimental-strip-types',new URL('./check-deployment.mjs',import.meta.url).pathname],{env:{...preflightEnv,WEBDECK_TLS_CERT:'/nonexistent-webdeck-fixture.pem'},encoding:'utf8',timeout:15000});
  assert.equal(invalid.status,1);assert.match(invalid.stderr,/WEBDECK_TLS_CERT_UNREADABLE/);assert.ok(!invalid.stderr.includes(password));
- console.log('Read-only deployment preflight and missing certificate rejection passed');
+ const mismatchOrigin='https://mismatch.invalid:'+server.address().port;
+ const mismatch=spawnSync(process.execPath,['--experimental-strip-types',new URL('./check-deployment.mjs',import.meta.url).pathname],{env:{...preflightEnv,WEBDECK_ORIGIN:mismatchOrigin,LIFEOS_WEBDECK_ORIGIN:mismatchOrigin},encoding:'utf8',timeout:15000});
+ assert.equal(mismatch.status,1);assert.match(mismatch.stderr,/blocked at certificate/);
+ console.log('Read-only deployment preflight, missing certificate and mismatched hostname rejection passed');
  await checkRuntime(authPool,'webdeck_auth_runtime');await checkRuntime(business,'webdeck_runtime');
  await assert.rejects(authPool.query('SELECT * FROM webdeck.workspace'),e=>e.code==='42501');
  await assert.rejects(business.query('SELECT * FROM webdeck_auth."user"'),e=>e.code==='42501');
