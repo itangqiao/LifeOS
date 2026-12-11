@@ -9,6 +9,8 @@ on:
       - 'src/supervisor/**'
       - 'plugins/**'
       - 'scripts/business-apps-browser-smoke.mjs'
+      - 'scripts/home-weather-browser-smoke.mjs'
+      - 'src/modules/home-dashboard.ts'
       - 'scripts/family-workspace-browser-smoke.mjs'
       - '.github/workflows/business-apps.yml'
   workflow_dispatch:
@@ -58,6 +60,7 @@ jobs:
           LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/network-workspace-browser-smoke.mjs "$LIFEOS_DATA_DIR/network.lifeos-plugin"
           LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node --experimental-strip-types scripts/family-workspace-browser-smoke.mjs "$LIFEOS_DATA_DIR/family.lifeos-plugin"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
+          LIFEOS_VISUAL_DIR="$RUNNER_TEMP/lifeos-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-business-browser" node scripts/home-weather-browser-smoke.mjs
       - name: Print server log on failure
         if: failure()
         run: cat /tmp/lifeos-business-server.log 2>/dev/null || true
