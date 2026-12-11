@@ -10,6 +10,10 @@ const browser=await chromium.launch({headless:true});
 try{
  const res=await fetch(api+'?day='+dates.second);assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'no-store');
  const view=await res.json();assert.equal(view.digest.candidates.length,1);
+ const inboxResponse=await fetch(base+'/api/intelligence-inbox');assert.equal(inboxResponse.status,200);const inbox=await inboxResponse.json();
+ assert.equal(inbox.rows.length,1);
+ const candidate=view.digest.candidates[0],receipt=inbox.rows[0];
+ assert.deepEqual([receipt.id,receipt.day,receipt.source,receipt.title,receipt.date,receipt.precision],[candidate.id,view.day,candidate.event.source,candidate.event.title,candidate.event.date,candidate.event.precision]);
  for(const query of ['?path=/tmp','?day=2026-02-30','?day='+dates.first+'&day='+dates.second])assert.equal((await fetch(api+query)).status,400);
  assert.equal((await fetch(api,{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
  for(const width of [1280,390,320]){
@@ -30,7 +34,18 @@ try{
   await region.getByRole('button',{name:'当日采集证据'}).click();
   await detail.getByRole('heading',{name:'Fixture ChatGPT update',exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow at '+width);
-  console.log('Native AI history real HTTP/browser passed width '+width);
+  await page.goto(base+'/apps/ai.intelligence/inbox');
+  const inboxRegion=page.getByRole('region',{name:'本地情报收件箱'});
+  await inboxRegion.getByText(receipt.title,{exact:true}).waitFor();
+  await inboxRegion.getByLabel('观测日期',{exact:true}).selectOption(receipt.day);
+  await inboxRegion.getByLabel('情报来源',{exact:true}).selectOption(receipt.source);
+  await inboxRegion.getByText(receipt.title,{exact:true}).waitFor();
+  assert.equal(await inboxRegion.locator('article script').count(),0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'inbox overflow at '+width);
+  await inboxRegion.getByRole('link',{name:'返回 AI 情报',exact:true}).click();
+  await page.waitForURL(base+'/apps/ai.intelligence');
+  await page.getByRole('region',{name:'AI 情报工作区'}).waitFor();
+  console.log('Native AI history and inbox same persisted candidate passed width '+width);
   await page.close();
  }
  const page=await browser.newPage();
@@ -42,7 +57,7 @@ try{
  await region.getByRole('button',{name:'重新读取档案'}).click();await region.getByLabel('日报观测日期').waitFor();
  const state=await (await fetch(base+'/api/plugins')).json();
  const changed=await fetch(base+'/api/plugins?action=activate',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({id:'ai.intelligence',enabled:false,token:state.token})});
- assert.equal(changed.status,200);assert.equal((await fetch(api)).status,403);
+ assert.equal(changed.status,200);assert.equal((await fetch(api)).status,403);assert.equal((await fetch(base+'/api/intelligence-inbox')).status,403);
  await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();assert.equal(await region.count(),0);
  console.log('Native AI history: invalid query, cross-site, busy archive/recovery and disable gate passed.');
 }finally{await browser.close();}

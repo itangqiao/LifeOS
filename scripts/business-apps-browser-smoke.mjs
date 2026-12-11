@@ -42,6 +42,19 @@ try{
    assert.equal(await frame.locator('script').count(),0);
    const external=page.getByRole('link',{name:'新标签查看'});assert.equal(await external.getAttribute('href'),origin+'/view/'+a.id);assert.equal(await external.getAttribute('rel'),'noopener noreferrer');
    const refreshResponse=page.waitForResponse(r=>r.url()===origin+'/view/'+a.id&&r.status()===200);await page.getByRole('button',{name:'刷新页面',exact:true}).click();await refreshResponse;await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
+   if(a.id==='ai.intelligence'){
+    await page.getByRole('button',{name:'任务与每日调度',exact:true}).click();
+    const tasks=page.getByRole('region',{name:'业务任务记录'});
+    await tasks.waitFor();await tasks.getByRole('region',{name:'每日情报调度设置'}).waitFor();
+    await tasks.getByRole('button',{name:'发起情报刷新'}).waitFor();
+    assert.equal(await iframe.count(),0);
+    assert.equal(await page.getByRole('button',{name:'刷新页面',exact:true}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'任务与每日调度',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.getByRole('button',{name:'情报报告',exact:true}).click();
+    await iframe.waitFor();await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
+    assert.equal(await tasks.count(),0);
+   }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
   await page.close();
@@ -49,6 +62,22 @@ try{
  await home.getByRole('button',{name:'规划目录',exact:true}).click();
  await home.getByText('历史规划目录仅供查阅',{exact:false}).waitFor();
  assert.equal(await home.getByRole('switch').count(),0);assert.equal(await home.getByRole('button',{name:'安装登记',exact:true}).count(),0);
+ // Native task UI remains subject to actual installed/effective status.
+ const ai=await browser.newPage();await ai.goto(base+'/apps/'+apps[0].id);
+ await ai.getByRole('button',{name:'任务与每日调度',exact:true}).click();
+ const aiTasks=ai.getByRole('region',{name:'业务任务记录'});await aiTasks.waitFor();
+ const failStatus=route=>route.fulfill({status:503,contentType:'application/json',body:'{}'});
+ await ai.route(base+'/api/plugins',failStatus);
+ await ai.getByRole('heading',{name:'应用状态暂不可用'}).waitFor({timeout:15000});
+ assert.equal(await aiTasks.count(),0);
+ await ai.unroute(base+'/api/plugins',failStatus);
+ await aiTasks.waitFor({timeout:15000});
+ await row(manager,apps[0]).getByRole('button',{name:'停用',exact:true}).click();
+ await row(other,apps[0]).getByText('已停用',{exact:true}).waitFor();
+ await ai.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});
+ assert.equal(await aiTasks.count(),0);
+ await row(manager,apps[0]).getByRole('button',{name:'启用',exact:true}).click();
+ await aiTasks.waitFor({timeout:15000});await ai.close();
  // Explicitly observe a concurrent disable in an already-open app and management tab.
  const active=await browser.newPage();await active.goto(base+'/apps/'+apps[1].id);
  await active.locator('iframe').waitFor();
