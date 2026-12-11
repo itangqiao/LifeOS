@@ -55,7 +55,9 @@ export function createFamily3D(slot,onSelect){
   function resize(){
     if (!renderer) return;
     var w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    var previousFit=home?fitR():null;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    if(previousFit!==null)cam.r=clampR(cam.r*fitR()/previousFit);
   }
 
   /* ---- 布局 ---- */
@@ -220,8 +222,8 @@ export function createFamily3D(slot,onSelect){
       if ((e.key==='Enter'||e.key===' ') && e.target.classList.contains('n3')){e.preventDefault();select(e.target.getAttribute('data-id'));}
     });
   }
-  function fitR(){ var asp = camera ? camera.aspect : 1.6; return clampR(home.r * (asp < 1.3 ? Math.min(1.4, 0.85 / asp) : 1)); }
-  function clampR(r){ return Math.max(6, Math.min(110, r)); }
+  function fitR(){var asp=camera?camera.aspect:1.6;return clampR(home.r*Math.max(1,0.95/Math.max(0.15,asp)));}
+  function clampR(r){return Math.max(6,Math.min(300,r));}
   function syncRotBtn(){ var b = stage.querySelector('[data-rotate]'); if (b) b.textContent = auto ? '停止旋转' : '自动旋转'; }
 
   /* ---- 每一帧 ---- */
@@ -245,7 +247,7 @@ export function createFamily3D(slot,onSelect){
       n.mesh.scale.setScalar(n.mesh.userData.base * (n.mesh.userData.boost || 1));
       // 转到背面的人自动变淡，避免前后叠在一起
       var rad = Math.hypot(t.x, t.z), facing = rad > 0.01 ? (t.x * toCam.x + t.z * toCam.z) / rad : 1;
-      var a = 0.22 + 0.78 * Math.pow((facing + 1) / 2, 1.3);
+      var a = 0.35 + 0.65 * Math.pow((facing + 1) / 2, 1.3);
       if (hasSel) a = onPath[id] ? 1 : Math.min(a, 0.14);
       if (n.ph) a *= 0.6;
       n.alpha = a; n.mesh.material.opacity = a;
@@ -270,7 +272,7 @@ export function createFamily3D(slot,onSelect){
       g.el.style.visibility = v.z > 1 ? 'hidden' : 'visible';
       g.el.style.transform = 'translate(' + ((v.x + 1) / 2 * w).toFixed(1) + 'px,' + ((1 - v.y) / 2 * h).toFixed(1) + 'px) translate(-50%,-50%)';
     });
-    renderer.render(scene, camera);if(!running)return;stage.dataset.ready='true';stage.dataset.camera=[cam.theta,cam.phi,cam.r].map(function(n){return n.toFixed(3);}).join(',');
+    renderer.render(scene, camera);if(!running)return;stage.dataset.ready='true';stage.dataset.settled=String(introT>=1&&Math.abs(home.ty-cam.ty)<0.01);stage.dataset.size=w+'x'+h;stage.dataset.camera=[cam.theta,cam.phi,cam.r].map(function(n){return n.toFixed(3);}).join(',');
   }
 
   function signature(all){return JSON.stringify([S.center,DATA.root,document.documentElement.getAttribute('data-theme'),all.rows]);}
