@@ -1,5 +1,21 @@
 # LifeOS — 当前开发交接
 
+## WebDeck 原生交付与旧架构清理（P0）
+- 清理提交 `8768db6` 首轮 CI 实际报 TS2305：`scripts/plugin-serve.ts` 仍引用已删除的 iframe 父域辅助函数。修复为仅允许显式 `LIFEOS_HTTPS_ORIGIN`；Business 回归直接启动真实统一 HTTPS 宿主，取消独立测试代理，保持其他三插件静态报告和恶意祖先拒绝断言。新 SHA 仍需完整 CI。
+2026-12-12 #137 5e44ca4 五项 CI 全绿；真实 PG17/HTTPS Job 150242010229 验证既有账号、原生 React、无 iframe、单一 HTTPS、无独立监听、启停重装。基于该验收删除独立服务、构建和 UI 回退，原生为唯一生产模式。LifeOS 启动时配置 LIFEOS_HTTPS_ORIGIN、LIFEOS_HTTPS_KEY、LIFEOS_HTTPS_CERT；保留 WEBDECK_DATABASE_URL、WEBDECK_AUTH_DATABASE_URL、WEBDECK_AUTH_SECRET 和离线初始化/迁移/预检，旧 WEBDECK_ORIGIN、WEBDECK_TLS_*、LIFEOS_WEBDECK_* 不再作为产品入口（旧 managed 配置明确提示迁移）。保留两套 PG 运行角色和所有数据；原用户重新登录，不自动迁移 cookie。统一宿主代理仍剥离非插件请求 cookie，固定插件 API 接管认证。独立 React/esbuild 锁与构建删除；Playwright 固定版本作为纯测试依赖，原有真实拖拽/导入导出/移动/尺寸等用例迁到原生生产 launcher，同一既有账号数据进行停用/重装/端口保护回归。保留隔离旧认证路径仅用于兼容回归，生产不暴露；保留唯一实际需要的 Better Auth/PG 驱动及离线操作工具。新 SHA 必须完成全量 CI 和真实截图，未通过前保持 Draft，禁止删库/提前合并。
+
+
+## WebDeck 原生迁移实际 CI 故障修复（P0）
+- 5a90e9a HTTPS Job 150230926356 的最终日志：真实 PG17、预检、旧认证与新同源认证策略、独立 Chromium、旧宿主生命周期全部通过；19:11:41 输出旧宿主通过后直到 19:25:58 超时取消，未出现原生 Chromium 完成日志。首个无界等待为旧 gateway.close，修复 fixture 显式关闭连接、10 秒关闭上限及阶段日志，保留旧会话隔离/登录和全部断言。79d71d4 的 HTTPS 尚未返回最终结果及截图。生产模式保留，待新 CI 证实原生 launcher 和真实浏览器通过后再删除兼容层。未修改用户数据。
+
+## WebDeck 生产宿主收敛候选（P0）
+- #137 5a90e9a：实际主构建、PG17、core、OCI、家谱、四插件生命周期回归通过；Foundation browser tool apt Microsoft 403、Business Open-Meteo 503 已针对原 Job 重跑。外部 AI 来源 HTTP403 保留。原生 HTTPS Job 尚未确认完成。
+- 新切片：LifeOS launcher 原生模式 LIFEOS_WEBDECK_NATIVE=1 + LIFEOS_HTTPS_ORIGIN/KEY/CERT，固定同源 HTTPS handler，无独立 WebDeck 监听；复用原随机凭证控制面、有效启用、专用 DB 角色、真实健康、停止/重启、停用自动停止及原账号数据。只读预检可检查单一宿主 TLS/PG17。新增真实生产 launcher Chromium 迁移验收候选，未经新 CI 禁止切默认或移除旧隔离兼容路径。无需独立 UI 产物的原生 runtime 保留现有固定 auth 依赖和许可。用户本机未访问，未修改用户数据。
+
+## WebDeck 标准插件联合候选（P0）
+2026-12-12 P0 独立联合候选：基线 #132 00b94ee（含 #131 main b8d7578、#130 d1ae954），合入 #133 3ddea07 的只读预检、#134 ec230a0 已通过四项 CI 的宿主限制、#135 3739b4d 的原生组件与根依赖候选及 #136 b9d62a4 的同源认证策略。保留 #132 注册安全凭证、#133 证书/PG17/角色预检和双方真实测试；处理 http-smoke 预检 parent 配置及原生身份测试冲突，删除旧 UI 源码副本与 npm 独立 start。联合候选已接通固定 HTTPS 宿主 handler 与 Next 原生组件，真实 fixture 增加原生登录、旧数据、双页面、同站拒绝、停用/保留卸载重装；尚未验证新 CI，生产 launcher 统一原生模式与服务控制仍待接通，禁止提前合并或删除数据/认证/隔离服务。此集成候选尚未验证新 CI。P0 验证依赖、根锁与真实 PG/HTTPS/Chromium，安全等价后删除临时构建和服务；P1/P2 暂停。
+
+
 ## 最新用户决策：标准插件实际重构（2026-12-12，优先于历史方案）
 2026-12-12 用户再次明确：本次要求实际重构既有 WebDeck 为 LifeOS 标准插件，清理与标准插件交付无关的代码、配置、依赖、构建及部署入口。取消独立产品/独立网页客户端作为交付目标、独立 MV3/newtab 与 Tauri；未来浏览器扩展由 LifeOS 整体承担。优先审查并复用现有插件契约、导航、宿主认证/授权、资源及生命周期；保留 WebDeck 业务 UI、收藏/分组/拖拽/搜索/壁纸、导入导出及已有数据。独立 HTTP/TLS 网关、登录、服务进程和专属打包须逐项核对依赖，能由宿主安全接管的部分完成迁移后删除；若宿主尚缺必要能力，仅补最小固定安全接口，禁止绕过授权或提前删除仍被引用的实现。保留 PG 数据、备份及迁移/回滚，默认禁止清除用户数据。先审查实际代码与在途 PR，独立重构分支，完成标准安装启停升级卸载、实际浏览器及其他插件回归后再合并。
 

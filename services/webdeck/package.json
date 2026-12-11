@@ -7,7 +7,6 @@
     "node": ">=22.16.0"
   },
   "scripts": {
-    "start": "node --experimental-strip-types start.mjs",
     "provision": "node --experimental-strip-types provision.mjs",
     "initialize": "node --experimental-strip-types initialize.mjs",
     "check:deployment": "node --experimental-strip-types check-deployment.mjs"
