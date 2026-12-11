@@ -36,6 +36,20 @@ try{
  await manager.getByRole('button',{name:'更新网页收藏',exact:true}).click();
  await row.getByText('0.1.1',{exact:true}).waitFor();await row.getByText('已启用',{exact:true}).waitFor();
  assert.equal((await fetch(base+'/api/webdeck/entry')).status,200);
+ const rollbackPlan=await (await fetch(base+'/api/plugins?builtin=webdeck')).json();
+ assert.equal(rollbackPlan.canRollback,true);
+ const rollback=(body,origin=base)=>fetch(base+'/api/plugins?action=builtin-rollback',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify(body)});
+ const rollbackPayload={id:rollbackPlan.id,token:rollbackPlan.token,sha256:rollbackPlan.rollbackSha256};
+ assert.equal((await rollback({...rollbackPayload,sha256:rollbackPlan.sha256})).status,409);
+ assert.equal((await rollback(rollbackPayload,'https://evil.example')).status,403);
+ await manager.getByRole('button',{name:'回滚网页收藏注册包至 0.1.0',exact:true}).click();
+ await row.getByText('0.1.0',{exact:true}).waitFor();
+ await row.getByText('已启用',{exact:true}).waitFor();
+ assert.equal((await fetch(base+'/api/webdeck/entry')).status,200);
+ assert.equal((await rollback(rollbackPayload)).status,409);
+ await manager.getByRole('button',{name:'更新网页收藏',exact:true}).click();
+ await row.getByText('0.1.1',{exact:true}).waitFor();
+ console.log('WebDeck registration rollback and re-upgrade preserved active entry');
  await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
  console.log('WebDeck builtin install, origin/path rejection, enable/entry/disable, manual import, duplicate rejection and keep-data uninstall passed');
 }finally{await browser.close();}

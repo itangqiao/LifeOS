@@ -35,5 +35,22 @@ test('WebDeck registration upgrade preserves effective state, rejects stale and 
   assert.notEqual(upgraded.token,active.token);
   assert.deepEqual(await manager.status(),upgraded);
   await assert.rejects(manager.upgradeWebdeckRegistration(bytes(pkg),upgraded.token),/compatible registration/);
+  await assert.rejects(manager.rollbackWebdeckRegistration(bytes(old),active.token),/stale activation state/);
+  await assert.rejects(manager.rollbackWebdeckRegistration(bytes({...changed,manifest:old.manifest}),upgraded.token),/unchanged payload/);
+  await mkdir(data);
+  await assert.rejects(manager.rollbackWebdeckRegistration(bytes(old),upgraded.token),/no supervisor business data/);
+  await rm(data,{recursive:true});
+  const rolled=await manager.rollbackWebdeckRegistration(bytes(old),upgraded.token);
+  assert.equal(rolled.plugins[0].version,'0.1.0');
+  assert.equal(webdeckEnabled(rolled),true);
+  assert.equal(rolled.statuses[0].desiredEnabled,true);
+  assert.notEqual(rolled.token,upgraded.token);
+  assert.deepEqual(await manager.status(),rolled);
+  await assert.rejects(manager.rollbackWebdeckRegistration(bytes(old),rolled.token),/compatible registration/);
+  const disabled=await manager.setEnabled(pkg.manifest.id,false,rolled.token);
+  const updatedDisabled=await manager.upgradeWebdeckRegistration(bytes(pkg),disabled.token);
+  const rolledDisabled=await manager.rollbackWebdeckRegistration(bytes(old),updatedDisabled.token);
+  assert.equal(rolledDisabled.statuses[0].desiredEnabled,false);
+  assert.equal(webdeckEnabled(rolledDisabled),false);
  }finally{await rm(root,{recursive:true,force:true});}
 });

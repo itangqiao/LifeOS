@@ -9,12 +9,13 @@ export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const manager=()=>new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'),undefined,undefined,500);
 const response=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-async function builtinWebdeck(){
+async function builtinWebdeck(rollback=false){
  const pkg=await packDirectory(resolve('plugins/webdeck/host-package'));
  const m=pkg.manifest;
  if(m.id!=='webdeck.bookmarks'||m.version!=='0.1.1'||m.kind!=='native'||m.parent||m.dependencies.length||m.capabilities.length||m.resources.length||Object.keys(m.entrypoints).length!==1||m.entrypoints.ui!=='dist/index.html'||pkg.files.length!==1||pkg.files[0].path!==m.entrypoints.ui)throw new RequestError(409,'内置插件清单与可信入口契约不符');
- const bytes=Buffer.from(JSON.stringify(pkg));
- return {manifest:m,bytes,sha256:createHash('sha256').update(bytes).digest('hex')};
+ const manifest=rollback?{...m,version:'0.1.0'}:m;
+ const bytes=Buffer.from(JSON.stringify({...pkg,manifest}));
+ return {manifest,bytes,sha256:createHash('sha256').update(bytes).digest('hex')};
 }
 function failure(e:unknown){
  if(e instanceof RequestError)return response({error:e.message},e.status);
@@ -30,7 +31,7 @@ export async function GET(req:NextRequest){
    if(req.nextUrl.searchParams.get('health')==='static')return response(await checkStaticHealth(await storeIdentity(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'))));
    if(req.nextUrl.searchParams.get('builtin')==='webdeck'){
      const p=await builtinWebdeck(),s=await manager().status(),installed=s.plugins.find(m=>m.id===p.manifest.id);
-     return response({id:p.manifest.id,availableVersion:p.manifest.version,installedVersion:installed?.version??null,canUpgrade:installed?.version==='0.1.0',token:s.token,sha256:p.sha256});
+     return response({id:p.manifest.id,availableVersion:p.manifest.version,installedVersion:installed?.version??null,canUpgrade:installed?.version==='0.1.0',canRollback:installed?.version==='0.1.1',rollbackSha256:installed?.version==='0.1.1'?(await builtinWebdeck(true)).sha256:null,token:s.token,sha256:p.sha256});
    }
    const id=req.nextUrl.searchParams.get('plan');
    if(id!==null){if(id.length>96)throw new RequestError(400,'插件 ID 无效');return response(await manager().plan(id));}
@@ -60,14 +61,15 @@ export async function POST(req:NextRequest){
      const p=await builtinWebdeck();
      return response(await manager().install(p.bytes),201);
    }
-   if(action==='builtin-upgrade'){
+   if(action==='builtin-upgrade'||action==='builtin-rollback'){
      const bytes=await readBoundedBody(req,1024,'application/json');
      let input:unknown;try{input=JSON.parse(bytes.toString('utf8'));}catch{throw new RequestError(400,'JSON 无效');}
      if(!input||typeof input!=='object'||Array.isArray(input))throw new RequestError(400,'升级参数无效');
      const v=input as Record<string,unknown>;
      if(Object.keys(v).length!==3||v.id!=='webdeck.bookmarks'||typeof v.token!=='string'||! /^[a-f0-9]{64}$/.test(v.token)||typeof v.sha256!=='string'||! /^[a-f0-9]{64}$/.test(v.sha256))throw new RequestError(400,'升级参数无效');
-     const p=await builtinWebdeck();if(p.sha256!==v.sha256)throw new RequestError(409,'内置包已变化，请刷新');
-     return response(await manager().upgradeWebdeckRegistration(p.bytes,v.token));
+     const rollback=action==='builtin-rollback';
+     const p=await builtinWebdeck(rollback);if(p.sha256!==v.sha256)throw new RequestError(409,'内置包已变化，请刷新');
+     return response(await (rollback?manager().rollbackWebdeckRegistration(p.bytes,v.token):manager().upgradeWebdeckRegistration(p.bytes,v.token)));
    }
    if(action==='activate'){
      const {id,enabled,token}=parseActivation(await readBoundedBody(req,16*1024,'application/json'));

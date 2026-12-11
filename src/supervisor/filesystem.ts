@@ -231,6 +231,13 @@ export class FilesystemSupervisor{
    * both locks, require unchanged payload/contract and no business directory.
    * A single atomic receipt rename preserves installation and enabled state. */
   async upgradeWebdeckRegistration(bytes:Buffer,token:string){
+    return this.changeWebdeckRegistration(bytes,token,'upgrade');
+  }
+  async rollbackWebdeckRegistration(bytes:Buffer,token:string){
+    return this.changeWebdeckRegistration(bytes,token,'rollback');
+  }
+  private async changeWebdeckRegistration(bytes:Buffer,token:string,direction:'upgrade'|'rollback'){
+    const [from,to]=direction==='upgrade'?['0.1.0','0.1.1']:['0.1.1','0.1.0'];
     const pkg=decodePackage(bytes),m=pkg.manifest;
     return this.mutate(async(root,all)=>{
       const records=await this.receipts(root),current=snapshot(records);
@@ -238,7 +245,7 @@ export class FilesystemSupervisor{
       const r=records.find(x=>x.manifest.id==='webdeck.bookmarks');
       if(!r)throw Error('plugin not installed');
       const old=r.manifest;
-      if(m.id!==old.id||old.version!=='0.1.0'||m.version!=='0.1.1'||m.kind!=='native'||m.parent||m.dependencies.length||m.capabilities.length||m.resources.length||Object.keys(m.entrypoints).length!==1||m.entrypoints.ui!=='dist/index.html'||JSON.stringify({...old,version:m.version})!==JSON.stringify(m)||pkg.files.length!==1||pkg.files[0].path!==m.entrypoints.ui)throw Error('WebDeck upgrade requires compatible registration');
+      if(m.id!==old.id||old.version!==from||m.version!==to||m.kind!=='native'||m.parent||m.dependencies.length||m.capabilities.length||m.resources.length||Object.keys(m.entrypoints).length!==1||m.entrypoints.ui!=='dist/index.html'||JSON.stringify({...old,version:m.version})!==JSON.stringify(m)||pkg.files.length!==1||pkg.files[0].path!==m.entrypoints.ui)throw Error('WebDeck upgrade requires compatible registration');
       if(await exists(join(root,'business',key(m.id))))throw Error('WebDeck upgrade requires no supervisor business data');
       if(all.some(x=>x.manifest.parent===m.id||x.manifest.dependencies.some(d=>d.id===m.id)))throw Error('WebDeck upgrade blocked by dependents');
       planCatalogWrite(all,{action:'replace',id:m.id,manifest:m});

@@ -159,3 +159,6 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ### P0 #127/#128 联合验收候选
 - #127 3e7e04c 五项 CI 全过，但旧 HTTPS workflow 直接执行 SQL，未验证 initialize CLI；33f1cc0 将真实 PG17 fixture 改为先 check / initialize-empty / 重复初始化拒绝，再运行既有 HTTPS 与实际 Chromium。新 CI 待验。
 - #128 1933d80 Foundation application 因旧空态文案断言失败（job 150204383266）；已在 #127 修复。本联合候选双亲整合 #127 的全部更新和 #128 导航/测试，保留升级、卸载、认证与数据保护；新 CI 待验。未访问用户 Mac，未初始化真实数据库、启动生产服务或进行本机验收。
+
+### P0 注册包回滚候选
+- P0：基于 #128 479bf77 独立堆叠，#127 33f1cc0 实际 HTTPS job150205510817 完成 PG17 check、initialize-empty、重复拒绝、原登录及 Chromium。核对 main a95d667 的 0.1.0 与 0.1.1 注册包 HTML Git blob 均为 e2210d541653ac49a60c86c5c997ca65c18bd77f，清单仅版本变化。候选新增固定 0.1.1→0.1.0 注册元数据回滚，双锁、token、方向专属摘要、graph、相同载荷、无依赖/业务目录和原子收据，保留启用状态；增加 UI 与真实 Chromium 断言。仅注册包，不回滚独立服务代码、数据库 schema 或业务数据。新 CI 未执行确认，保持 Draft；#127/#128 优先验收合并，之后 retarget 本 PR；通用内容升级、环境检查和服务生命周期仍待完成。
