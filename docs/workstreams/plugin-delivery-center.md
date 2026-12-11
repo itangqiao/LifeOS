@@ -1,0 +1,20 @@
+# 插件中心 P0 缺口清单
+
+
+## 插件中心交付协调专项（2026-12-12，候选）
+- 用户明确批准集中插件发现、安装/更新、依赖与部署、导航、PR/分支/CI/Chromium、问题待办和多窗口交付；复用现有 Supervisor/页面/API，采用 1Panel 分层表格与详情抽屉。基线 main a24950e6，#130/#132/#133 已合并，联合 Business 48857480769 attempt2 通过；此前 response.text() 偶发超时仍为已知风险，main tree bd75ed68 与验收树一致。
+- 在途 #134–#137 为 WebDeck 标准插件实际迁移，#137 涉及 plugin-center、app-install-guide、API、CSS；本专项独立分支 product/plugin-delivery-center-p0，仅在插件中心接入新增交付 Tab，不接管 WebDeck 的业务/服务修改。整合时保留 #137 生命周期接口和本 Tab，公共文档由集成窗口协调。
+- 候选：交付任务按插件、窗口、优先级、状态、PR 与人工验收记录；同插件多窗口进行中/阻塞提示、全局 revision 防覆盖；固定公开仓库 GitHub 只读查询 PR 当前 head、CI 和实际 job step 结论，人工验收与 CI 分离，提交变更时提示复核。私有 .kernel-delivery 记录独立于安装/卸载，无 GitHub 写入、凭据、任意命令或 DB 变更。核心与 Chromium 新增测试待实际 CI。
+- P0：①本候选真实核心/typecheck/build/Chromium、跨窗口冲突与四视口验收；②统一生命周期总览、所有插件安装/依赖/运行环境/初始化与更新适配，待 #137 迁移稳定后实现，保留显式授权和备份；③补齐分支/PR 自动发现、验收证据历史与交付全局摘要，保持状态与来源真实。P1 视觉与历史增强；P2 停止无关功能。用户 Mac 和 GitHub 实际网页查询尚未运行确认。
+
+
+| P0 | 现有依据 | 缺口 / 验收 |
+|---|---|---|
+| PL-D01 生命周期 | plugin-center / app-install-guide / unified-catalog / api/plugins / Supervisor | 复用安装、启停、依赖、升级、卸载；统一每插件真实状态及操作，所有插件按能力显示可执行/不可用；不伪造进程或绕过数据库权限 |
+| PL-D02 部署 | WebDeck check-deployment / initialize / managed controller | 安全显示各插件运行环境与初始化阶段；固定检查、显式授权、预检、失败与保留数据；#137 先收敛服务边界 |
+| PL-D03 交付追踪 | GitHub PR/Actions，当前无站内 API | 关联真实 PR，展示当前 head/branch/CI/job step，查询失败或过期明确；按插件和窗口筛选；后续自动发现未关联项 |
+| PL-D04 验收 | PRODUCT_ACCEPTANCE / workstreams / CI | 记录提交 SHA、实际步骤、实际结果，人工验收与 CI 独立；禁止自动将绿色 CI 当本机通过；后续独立不可变历史 |
+| PL-D05 多窗口 | 独立 branch/PR、手工交接 | 同插件并行提示、revision CAS，禁止静默覆盖；后续跨插件共享文件冲突/合并依赖 |
+| PL-D06 UI | ProductTabs/Status/Skeleton/表格/Shell | 详情抽屉、状态/优先级/插件筛选、空忙错态、四视口与键盘，保留旧操作入口 |
+
+当前第一切片只完成 D03-D05 的手动关联与记录候选及 D06 交付 Tab；D01/D02 全量统一、真实证据自动归档尚未完成。没有生成任何真实用户任务；CI 使用虚构任务。GitHub 查询为固定公开仓库只读，无令牌，受 GitHub 限流及本机网络约束。最多100条本地记录；同一记录可更新，不是完整历史审计。卸载业务插件不会移除协调记录。不同设备数据同步不在本切片。

@@ -20,6 +20,49 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
 
  await page.goto('http://127.0.0.1:3000/plugins');
+ // Delivery tasks are private local coordination data; no network fixture is
+ // reported as actual GitHub CI. Exercise real browser persistence and CAS.
+ await page.getByRole('button',{name:'交付协调',exact:true}).click();
+ const delivery=page.getByRole('region',{name:'插件交付协调'});
+ await delivery.getByRole('button',{name:'新增交付任务'}).click();
+ let drawer=page.getByRole('dialog',{name:'交付任务详情'});
+ await drawer.getByLabel('任务',{exact:true}).fill('fixture delivery task');
+ await drawer.getByLabel('窗口',{exact:true}).fill('fixture A');
+ await drawer.getByLabel('交付状态',{exact:true}).selectOption('doing');
+ await drawer.getByRole('button',{name:'保存记录'}).click();
+ await delivery.getByText('fixture delivery task',{exact:true}).waitFor();
+ const deliveryUrl='http://127.0.0.1:3000/api/plugin-delivery';
+ const original=await (await fetch(deliveryUrl)).json();assert.equal(original.rows.length,1);
+ const deliveryPost=(body,origin='http://127.0.0.1:3000')=>fetch(deliveryUrl,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const {id,updatedAt,...record}=original.rows[0];
+ assert.equal((await deliveryPost({revision:original.revision,id:null,record},'https://example.com')).status,403);
+ await delivery.getByRole('row').filter({hasText:'fixture delivery task'}).getByRole('button',{name:'详情'}).click();
+ await drawer.getByRole('button',{name:'GitHub',exact:true}).click();
+ await drawer.getByLabel('关联 PR 编号').fill('133');
+ await drawer.getByRole('button',{name:'验收',exact:true}).click();
+ await drawer.getByLabel('验收步骤').fill('fixture acceptance steps');
+ await drawer.getByLabel('实际结果与证据（脱敏）').fill('fixture result');
+ // A second writer updates the same snapshot; stale drawer save must fail.
+ assert.equal((await deliveryPost({revision:original.revision,id:null,record:{...record,window:'fixture B',title:'fixture second task'}})).status,200);
+ await drawer.getByRole('button',{name:'保存记录'}).click();
+ await drawer.getByRole('alert').getByText('交付记录已变化，请刷新后再提交').waitFor();
+ await drawer.getByRole('button',{name:'关闭'}).click();
+ await delivery.getByRole('button',{name:'刷新记录'}).click();
+ await delivery.getByText('fixture second task',{exact:true}).waitFor();
+ assert.equal(await delivery.getByText('多窗口并行 · 需协调',{exact:true}).count(),2);
+ await delivery.getByRole('combobox',{name:'交付优先级'}).selectOption('P1');
+ await delivery.getByText('没有匹配任务',{exact:true}).waitFor();
+ await delivery.getByRole('combobox',{name:'交付优先级'}).selectOption('all');
+ await page.reload();await page.getByRole('button',{name:'交付协调',exact:true}).click();
+ await delivery.getByText('fixture delivery task',{exact:true}).waitFor();
+ await page.setViewportSize({width:320,height:700});
+ await delivery.getByRole('row').filter({hasText:'fixture delivery task'}).getByRole('button',{name:'详情'}).click();
+ await drawer.getByRole('button',{name:'关闭'}).waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await drawer.getByRole('button',{name:'关闭'}).click();
+ await page.setViewportSize({width:1280,height:900});
+ console.log('Delivery browser: private persisted records, filtering, drawer, cross-window conflict and stale write rejection passed.');
+
  await page.getByRole('button',{name:'卸载事务',exact:true}).click();
  const removal=page.getByRole('region',{name:'卸载事务状态'});
  await removal.getByText('当前无待处理事务',{exact:true}).waitFor();
