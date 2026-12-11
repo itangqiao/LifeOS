@@ -17,7 +17,7 @@ try{
  const other=await browser.newPage({viewport:{width:1280,height:900}});
  await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
  await home.goto(base);await other.goto(base+'/plugins');
- const dashboard=home.getByRole('region',{name:'业务概览'});await dashboard.getByText('暂无可显示的业务数据。',{exact:true}).waitFor();assert.equal(await home.getByRole('region',{name:'业务插件安装引导'}).count(),0);
+ const dashboard=home.getByRole('region',{name:'生活仪表盘'});await dashboard.getByRole('region',{name:'时间与日历'}).waitFor();assert.equal(await home.getByRole('region',{name:'业务插件安装引导'}).count(),0);
  const managerGuide=manager.getByRole('region',{name:'业务插件安装引导'});await managerGuide.getByText('生成安装包',{exact:true}).first().click();await managerGuide.getByText('复制生成命令',{exact:true}).first().waitFor();
  const nav=p=>p.getByRole('navigation',{name:'已启用应用'});
  const row=(p,a)=>p.getByRole('row').filter({hasText:a.id});
@@ -33,7 +33,13 @@ try{
   await nav(other).getByRole('link',{name:a.name,exact:true}).waitFor();
   await nav(home).getByRole('link',{name:a.name,exact:true}).waitFor();
  }
- assert.equal(await nav(home).getByRole('link').count(),3);await dashboard.getByRole('region',{name:'今日情报'}).waitFor();await dashboard.getByRole('region',{name:'网络连接'}).getByText('当前标签页暂无检测记录。',{exact:true}).waitFor();await dashboard.getByRole('region',{name:'家谱档案'}).getByText('尚未建立个人家谱档案。',{exact:true}).waitFor();assert.equal(await home.getByRole('region',{name:'我的应用'}).count(),0);assert.equal(await dashboard.getByRole('link',{name:'管理插件',exact:true}).count(),0);
+ assert.equal(await nav(home).getByRole('link').count(),3);for(const name of ['时间与日历','天气','时间进度','今日计划','重要倒计时','便签','快捷收藏'])await dashboard.getByRole('region',{name,exact:true}).waitFor();for(const name of ['我的应用','今日情报','网络连接','家谱档案'])assert.equal(await dashboard.getByRole('region',{name,exact:true}).count(),0);
+ const tasksHome=dashboard.getByRole('region',{name:'今日计划'});await tasksHome.getByRole('textbox',{name:'新增待办'}).fill('fixture plan');await tasksHome.getByRole('button',{name:'添加'}).click();await tasksHome.getByRole('checkbox').check();
+ await dashboard.getByRole('textbox',{name:'个人便签'}).fill('fixture note');await home.reload();await tasksHome.getByRole('checkbox').waitFor();assert.equal(await tasksHome.getByRole('checkbox').isChecked(),true);assert.equal(await dashboard.getByRole('textbox',{name:'个人便签'}).inputValue(),'fixture note');
+ await tasksHome.getByRole('button',{name:'删除待办 fixture plan'}).click();await dashboard.getByRole('textbox',{name:'个人便签'}).fill('');
+ const weather=dashboard.getByRole('region',{name:'天气',exact:true});await weather.getByRole('combobox',{name:'天气城市'}).selectOption('shenzhen');await home.route('**/api/home-weather',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));await weather.getByRole('button',{name:'查询天气'}).click();await weather.getByRole('alert').waitFor();await home.unroute('**/api/home-weather');await weather.getByRole('combobox',{name:'天气城市'}).selectOption('');
+ assert.equal((await fetch(base+'/api/home-weather',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json'},body:'{"city":"shenzhen"}'})).status,403);
+ assert.equal((await fetch(base+'/api/home-weather',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:'{"city":"unknown"}'})).status,400);
  for(const size of [{width:1280,height:900},{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
   const page=await browser.newPage({viewport:size});
   for(const a of apps){
@@ -146,6 +152,6 @@ try{
   await row(manager,a).waitFor({state:'detached'});await row(other,a).waitFor({state:'detached'});
   assert.equal((await fetch(origin+'/view/'+a.id)).status,404);
  }
- await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('link',{name:'概览',exact:true}).click();await dashboard.getByText('暂无可显示的业务数据。',{exact:true}).waitFor();
+ await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('link',{name:'概览',exact:true}).click();await dashboard.getByRole('region',{name:'今日计划'}).waitFor();
  console.log('Three real business packages: install/enable, desktop/mobile workspace, cross-tab management, read-only planning, disable/uninstall passed.');
 }finally{await browser.close();}
