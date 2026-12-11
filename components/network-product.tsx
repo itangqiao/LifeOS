@@ -6,24 +6,24 @@ const stageLabels:Record<ProductStage,string>={local:'网卡、网关、DNS 与 
 function evidence<T>(r:Result<T>,format:(x:T)=>string){return r.status==='ok'?'成功 · '+r.elapsedMs+' ms · '+format(r.value):(r.status==='failed'?'失败':'未确认')+' · '+r.reason+' · '+r.elapsedMs+' ms';}
 const labels={basic:'基础检测',proxy:'代理质量',route:'路由与地区探针'} as const;
 /** Host supplies an authorized transport and real receipts. Missing transport disables execution. */
-export default function NetworkProduct({start,busy=false,events=[],result=null,error=''}:{start?:(request:ProductRequest)=>void;busy?:boolean;events?:StageEvent[];result?:ProductResult|null;error?:string}){
- const [kind,setKind]=useState<ProductRequest['kind']>('basic'),[protocol,setProtocol]=useState<'http'|'socks5h'>('http'),[port,setPort]=useState('7890'),[tool,setTool]=useState<'mtr'|'nexttrace'|'both'>('mtr'),[family,setFamily]=useState<4|6>(4),[remote,setRemote]=useState(false),[asn,setAsn]=useState(false),[pending,setPending]=useState<ProductRequest|null>(null);
+export default function NetworkProduct({start,prepare,busy=false,events=[],result=null,error='',status='',cancel,cancelBusy=false}:{start?:(request:ProductRequest)=>void;prepare?:(request:ProductRequest)=>Promise<ProductRequest|null>;busy?:boolean;events?:StageEvent[];result?:ProductResult|null;error?:string;status?:string;cancel?:()=>void;cancelBusy?:boolean}){
+ const [kind,setKind]=useState<ProductRequest['kind']>('basic'),[protocol,setProtocol]=useState<'http'|'socks5h'>('http'),[port,setPort]=useState('7890'),[tool,setTool]=useState<'mtr'|'nexttrace'|'both'>('mtr'),[family,setFamily]=useState<4|6>(4),[remote,setRemote]=useState(false),[asn,setAsn]=useState(false),[pending,setPending]=useState<ProductRequest|null>(null),[preparing,setPreparing]=useState(false);
  const valid=/^\d{1,5}$/.test(port)&&Number(port)>=1&&Number(port)<=65535;
  const report=result?.report;
  const rows=events.length?events:result?.events??[];
- function preview(){if(busy||!start)return;if(kind==='basic')setPending({kind});else if(kind==='proxy'&&valid)setPending({kind,protocol,port:Number(port)});else if(kind==='route')setPending({kind,tool,family,remote,asn});}
+ async function preview(){if(busy||preparing||!start)return;let request:ProductRequest;if(kind==='basic')request={kind};else if(kind==='proxy'&&valid)request={kind,protocol,port:Number(port)};else if(kind==='route')request={kind,tool,family,remote,asn};else return;setPreparing(true);try{setPending(prepare?await prepare(request):request);}finally{setPreparing(false);}}
  return <section className="panel table-panel" aria-label="网络诊断">
  <div className="toolbar"><div><h2>网络诊断中心</h2><p className="muted">执行主机观测 · 结果含私有网络信息 · 请勿共享</p></div><span>{report?'最近结果 '+new Date(report.checkedAt).toLocaleString('zh-CN'):'暂无检测记录'}</span></div>
- <div className="tabs" role="group" aria-label="检测类型">{(Object.keys(labels) as ProductRequest['kind'][]).map(k=><button key={k} className={kind===k?'active':''} aria-pressed={kind===k} disabled={busy||!!pending} onClick={()=>setKind(k)}>{labels[k]}</button>)}</div>
- <fieldset disabled={busy||!!pending}><legend>检测参数</legend>
+ <div className="tabs" role="group" aria-label="检测类型">{(Object.keys(labels) as ProductRequest['kind'][]).map(k=><button key={k} className={kind===k?'active':''} aria-pressed={kind===k} disabled={busy||preparing||!!pending} onClick={()=>setKind(k)}>{labels[k]}</button>)}</div>
+ <fieldset disabled={busy||preparing||!!pending}><legend>检测参数</legend>
  {kind==='basic'&&<p>读取执行主机网卡、网关与 DNS，并检测 Cloudflare IPv4/IPv6 TLS 与公网出口。</p>}
  {kind==='proxy'&&<><label>代理协议 <select value={protocol} onChange={e=>setProtocol(e.target.value as typeof protocol)}><option value="http">HTTP CONNECT</option><option value="socks5h">SOCKS5h</option></select></label> <label>本机端口 <input inputMode="numeric" value={port} onChange={e=>setPort(e.target.value)}/></label><p>仅测试 127.0.0.1 指定端口，对照直连与固定目标 HTTPS；每路径、每目标两次。</p></>}
  {kind==='route'&&<><label>工具 <select value={tool} onChange={e=>setTool(e.target.value as typeof tool)}><option value="mtr">MTR</option><option value="nexttrace">NextTrace</option><option value="both">两者</option></select></label> <label>地址族 <select value={family} onChange={e=>setFamily(e.target.value==='6'?6:4)}><option value={4}>IPv4</option><option value={6}>IPv6</option></select></label><p>本机固定公共 DNS 目标；仅使用已安装工具。远程探针固定 IPv4 目标。</p><label><input type="checkbox" checked={remote} onChange={e=>setRemote(e.target.checked)}/>允许 Globalping（香港、新加坡、日本；测量可能公开）</label> <label><input type="checkbox" checked={asn} onChange={e=>setAsn(e.target.checked)}/>允许向 RIPEstat 查询逐跳公共 IP</label></>}
  </fieldset>
- <button className="btn primary" disabled={!start||busy||!!pending||(kind==='proxy'&&!valid)} onClick={preview}>开始检测</button>
- {!start&&<p role="status" className="muted">等待本机授权执行接口接入，当前只读。</p>}
- {pending&&<div className="alert info"><strong>确认 {labels[pending.kind]}</strong><p>检测将对固定公共目标发出网络请求；目标可观察来源 IP。确认参数：{JSON.stringify(pending)}</p><button className="btn primary" disabled={!start||busy} onClick={()=>{const request=pending;setPending(null);start?.(request);}}>确认执行</button> <button className="btn" onClick={()=>setPending(null)}>取消</button></div>}
- {busy&&<p role="status">检测任务执行中，请勿重复提交。</p>}{error&&<p className="alert error" role="alert">{error}</p>}
+ <button className="btn primary" disabled={!start||busy||preparing||!!pending||(kind==='proxy'&&!valid)} onClick={()=>void preview()}>开始检测</button>
+ {!start&&<p role="status" className="muted">当前执行不可用，请核查本机任务状态。</p>}
+ {pending&&<div className="alert info"><strong>确认 {labels[pending.kind]}</strong><p>检测将对固定公共目标发出网络请求；目标可观察来源 IP。结果将保存在当前执行主机的私有任务收据。确认参数：{JSON.stringify(pending)}</p><button className="btn primary" disabled={!start||busy} onClick={()=>{const request=pending;setPending(null);start?.(request);}}>确认执行</button> <button className="btn" onClick={()=>setPending(null)}>取消</button></div>}
+ {preparing&&<p role="status">正在读取服务端确认参数…</p>}{busy&&<p role="status">任务正在执行或状态待确认，请勿重复提交。</p>}{status&&<p role="status">{status}</p>}{cancel&&<button className="btn" disabled={cancelBusy} onClick={cancel}>{cancelBusy?'正在提交取消':'取消检测'}</button>}{error&&<p className="alert error" role="alert">{error}</p>}
  {!!rows.length&&<details open><summary>实际执行阶段</summary><ol>{rows.map((e,i)=><li key={i}>{stageLabels[e.stage]} · {e.state==='running'?'开始':e.state==='completed'?'采集返回':'采集异常'} · {new Date(e.at).toLocaleTimeString('zh-CN')}</li>)}</ol></details>}
  {result&&<p role="status">采集状态：{result.state==='completed'?'已返回（各探测成功情况见证据）':result.state==='partial'?'部分阶段异常':result.state==='cancelled'?'已取消，未发布报告':'采集失败'}</p>}
  {report&&<>

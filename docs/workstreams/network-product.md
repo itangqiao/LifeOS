@@ -23,3 +23,9 @@
 - P0：真实用户网卡、DNS、IPv4/IPv6、出口、路由、授权代理及双主机证据；明确缺工具、失败与未知；补充目标侧导入。
 - P1：复用 history/monitor 做真实趋势及定时通知。
 - P2：暂停底层扩展及离线原型。
+
+## B-21 · 正式 transport 对接
+- #106 最新 351f1a5：Foundation 48732758867、Network 48732758897、Business 48732758848 全部成功；已合并 f9ce4ad，合并后 Foundation 48733220438 成功。旧浏览器验证仍属静态/离线。
+- D #108 head 7a3efaa 已提供 /api/network-task 固定 preview/run/GET/cancel 接口，查询时 CI 尚无结果。Core #107 0e1b337 未合并，公共入口由 Core 接入。
+- 新增默认导出 NetworkProductWorkspace（components/network-product-workspace.tsx），实际服务端预览核对规范参数后明确确认；运行期间每 1.5 秒读取真实收据，独立取消；只在 sessionStorage 保留 UUID，不保存网络报告；读取失败隐藏证据并暂停操作，未知响应不自动重试。停止本页跟踪需要明确确认，不删除/重试/取消服务器任务。Core 仅在已启用网络应用正式入口挂载组件，原静态报告兼容保留，生命周期/状态异常须卸载组件。
+- 新切片 CI 与 D/Core 联合 Chromium 待执行。无用户本机网络访问、无真实网络结果；无共享文件、依赖锁、P1/P2 修改。已明确 100 份私有收据上限及保留策略由 D/Core 继续验收。
