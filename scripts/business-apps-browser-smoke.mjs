@@ -37,6 +37,13 @@ try{
    assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
    await page.getByRole('button',{name:'切换深色主题'}).click();
    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+   await page.emulateMedia({colorScheme:'light'});
+   await page.getByRole('button',{name:'跟随系统主题'}).click();
+   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+   await page.emulateMedia({colorScheme:'dark'});
+   await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
+   await page.getByRole('button',{name:'切换深色主题'}).click();
+   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
    await page.getByRole('region',{name:'我的应用'}).getByRole('link',{name:a.name+' · 打开应用',exact:true}).click();
    await page.waitForURL(base+'/apps/'+a.id);
    const iframe=page.locator('iframe[title="'+a.name+' 应用页面"]');
@@ -58,6 +65,12 @@ try{
     await page.getByRole('button',{name:'情报报告',exact:true}).click();
     await iframe.waitFor();await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
     assert.equal(await tasks.count(),0);
+    await page.getByRole('button',{name:'收件箱',exact:true}).click();
+    const inbox=page.getByRole('region',{name:'本地情报收件箱'});await inbox.waitFor();
+    await inbox.getByText('首次实际日报入箱后显示记录。',{exact:true}).waitFor();
+    assert.equal(await iframe.count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.getByRole('button',{name:'情报报告',exact:true}).click();await iframe.waitFor();
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }

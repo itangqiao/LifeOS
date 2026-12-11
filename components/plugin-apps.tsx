@@ -53,7 +53,8 @@ export function PluginAppOverview({state}:{state:AppWorkspaceState&{refresh:()=>
  const aiEnabled=apps.some(a=>a.manifest.id==='ai.intelligence');
  const ai=useIntelligenceSummary(aiEnabled);
  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
- const daily=ai.data?.records.find(r=>r.state==='succeeded'&&r.daily?.day===day)?.daily;
+ const dailyRow=ai.data?.records.find(r=>r.state==='succeeded'&&r.daily?.day===day);
+ const daily=dailyRow?.state==='succeeded'?dailyRow.daily:undefined;
  const attention=ai.data?ai.data.unconfirmed+ai.data.running:null;
  return <section className="panel dashboard-panel" aria-label="我的应用"><div className="plugin-view-head"><div><h2>我的应用</h2><p className="muted dashboard-date">{day} · 北京时间</p></div><button className="btn" onClick={state.refresh}><RefreshCw size={15}/>刷新应用</button></div>
  {state.loading?<div aria-label="加载应用" aria-busy="true" className="plugin-skeleton"><div/><div/><div/></div>:state.error?<div role="alert" className="alert error">应用状态读取失败，请刷新后重试。</div>:<div className="business-list">{businessAppRecipes.map(recipe=>{
