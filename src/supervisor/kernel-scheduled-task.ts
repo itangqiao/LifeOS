@@ -1,5 +1,5 @@
 import {FilesystemSupervisor} from './filesystem.ts';
-import {planIntelligenceTask,runIntelligenceTask,listKernelTasks,type TaskPublicationGate} from './kernel-intelligence-task.ts';
+import {planIntelligenceTask,runIntelligenceTask,listKernelTasks,type TaskPublicationGate,type DailyTaskOptions} from './kernel-intelligence-task.ts';
 import type {ReleaseReport} from '../../plugins/ai-intelligence/src/releases.ts';
 
 export const INTELLIGENCE_QUEUE='lifeos-intelligence-refresh';
@@ -33,14 +33,14 @@ function parse(data:unknown):IntelligenceJobBinding{
  * Never acknowledge an uncertain receipt as successful or execute it again.
  * The queue is not authoritative for publication; the task store is.
  * Only the isolated pg-boss fixture currently calls this adapter. */
-export async function dispatchIntelligenceJob(root:string,delivery:{id:string;data:unknown},collect?:()=>Promise<ReleaseReport>,publicationGate?:TaskPublicationGate){
+export async function dispatchIntelligenceJob(root:string,delivery:{id:string;data:unknown},collect?:()=>Promise<ReleaseReport>,publicationGate?:TaskPublicationGate,daily?:DailyTaskOptions){
  if(typeof delivery.id!=='string'||!idPattern.test(delivery.id))throw Error('invalid intelligence delivery identity');
  const id=delivery.id,binding=parse(delivery.data);
  if((await listKernelTasks(root)).some(r=>r.id===id))throw Error('delivery already recorded; inspect authoritative task receipt');
  if(await revision(root)!==binding.revision)throw Error('stale scheduled installation revision');
  const plan=await planIntelligenceTask(root);
  if(await revision(root)!==binding.revision)throw Error('stale scheduled installation revision');
- const done=await runIntelligenceTask(root,plan,collect,id,publicationGate);
+ const done=await runIntelligenceTask(root,plan,collect,id,publicationGate,daily);
  if(done.state!=='succeeded')throw Error('intelligence task result not successful; inspect authoritative receipt');
- return {taskId:done.id,state:done.state,changed:done.changed,historicalSources:done.historicalSources};
+ return {taskId:done.id,state:done.state,changed:done.changed,historicalSources:done.historicalSources,...(done.daily?{daily:done.daily}:{})};
 }

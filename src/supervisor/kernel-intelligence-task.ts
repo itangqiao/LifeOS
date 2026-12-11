@@ -2,6 +2,10 @@ import {randomUUID} from 'node:crypto';
 import {mkdir,lstat,realpath,readdir,readFile,writeFile,rename,rmdir,rm} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {FilesystemSupervisor} from './filesystem.ts';
+import {withCatalogWriteLock} from './catalog-write-lock.ts';
+import {collectDailyObservations,publishDailyObservations} from '../../plugins/ai-intelligence/src/daily-task.ts';
+import {collectMembership} from '../../plugins/ai-intelligence/src/membership.ts';
+import {requireDay} from '../../plugins/ai-intelligence/src/daily-digest.ts';
 import {refreshIntelligenceResilient} from '../../plugins/ai-intelligence/src/refresh.ts';
 import {collectFullIntelligence} from '../../plugins/ai-intelligence/src/full-collection.ts';
 import {loadMembershipView} from '../../plugins/ai-intelligence/src/membership-integration.ts';
@@ -14,15 +18,21 @@ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const hex=/^[a-f0-9]{64}$/;
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 type Plan={id:string;token:string;sha256:string};
-type TaskBase={schema:1;id:string;task:typeof task;pluginId:typeof plugin;startedAt:string;expectedSha256:string};
-export type TaskReceipt=TaskBase&({state:'running';phase?:'collecting'|'cancel-requested'|'publishing'}|{state:'unconfirmed'|'cancelled';finishedAt:string}|{state:'succeeded';finishedAt:string;changed:boolean;sha256:string;checkedAt:string;changeCount:number;historicalSources:number});
+type TaskBase={schema:1;id:string;task:typeof task;pluginId:typeof plugin;startedAt:string;expectedSha256:string;mode?:'daily'};
+export type DailyTaskOptions={membership?:typeof collectMembership};
+type DailySummary={day:string;status:'complete'|'partial';successes:number;total:number;published:number;existing:number};
+export type TaskReceipt=TaskBase&({state:'running';phase?:'collecting'|'cancel-requested'|'publishing'}|{state:'unconfirmed'|'cancelled';finishedAt:string}|{state:'succeeded';finishedAt:string;changed:boolean;sha256:string;checkedAt:string;changeCount:number;historicalSources:number;daily?:DailySummary});
 const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v;
 function parseReceipt(v:unknown):TaskReceipt{
  const x=v as TaskReceipt;
  if(!x||typeof x!=='object'||x.schema!==1||typeof x.id!=='string'||!uuid.test(x.id)||x.task!==task||x.pluginId!==plugin||!date(x.startedAt)||!hex.test(x.expectedSha256))throw Error('invalid kernel task receipt');
  const keys=['schema','id','task','pluginId','startedAt','expectedSha256','state'];
+ if(x.mode!==undefined){if(x.mode!=='daily')throw Error('invalid task mode');keys.push('mode');}
  if(x.state==='succeeded'){
   keys.push('finishedAt','changed','sha256','checkedAt','changeCount','historicalSources');
+  if(x.mode==='daily'){
+   const d=x.daily;if(!d||Object.keys(d).length!==6||typeof d.day!=='string'||requireDay(d.day)!==d.day||!['complete','partial'].includes(d.status)||![d.successes,d.total,d.published,d.existing].every(n=>Number.isSafeInteger(n)&&n>=0)||d.successes<1||d.successes>d.total||d.total>16||(d.status==='complete')!==(d.successes===d.total))throw Error('invalid daily task result');keys.push('daily');
+  }else if(x.daily!==undefined)throw Error('unexpected daily result');
   if(!date(x.finishedAt)||!date(x.checkedAt)||typeof x.changed!=='boolean'||!hex.test(x.sha256)||!Number.isSafeInteger(x.changeCount)||x.changeCount<0||!Number.isSafeInteger(x.historicalSources)||x.historicalSources<0||x.historicalSources>6)throw Error('invalid kernel task result');
  }else if(x.state==='unconfirmed'||x.state==='cancelled'){
   keys.push('finishedAt');if(!date(x.finishedAt))throw Error('invalid kernel task completion');
@@ -72,16 +82,16 @@ async function observeLock(dir:string,name='.lock'){
  try{await privateDirectory(join(dir,name));return true;}
  catch(e){if(missing(e))return false;throw e;}
 }
-type TaskSummaryBase=Pick<TaskBase,'id'|'task'|'pluginId'|'startedAt'>;
+type TaskSummaryBase=Pick<TaskBase,'id'|'task'|'pluginId'|'startedAt'|'mode'>;
 type TaskSummary=TaskSummaryBase&(
  {state:'running';phase:'collecting'|'cancel-requested'|'publishing'|'unknown';finishedAt?:never}|
  {state:'cancelled'|'unconfirmed';finishedAt:string;phase?:never}|
- {state:'succeeded';finishedAt:string;phase?:never;checkedAt:string;changed:boolean;changeCount:number;historicalSources:number}
+ {state:'succeeded';finishedAt:string;phase?:never;checkedAt:string;changed:boolean;changeCount:number;historicalSources:number;daily?:DailySummary}
 );
 function summarizeTask(r:TaskReceipt):TaskSummary{
- const base={id:r.id,task:r.task,pluginId:r.pluginId,startedAt:r.startedAt};
+ const base={id:r.id,task:r.task,pluginId:r.pluginId,startedAt:r.startedAt,...(r.mode?{mode:r.mode}:{})};
  if(r.state==='running')return {...base,state:r.state,phase:r.phase??'unknown'};
- if(r.state==='succeeded')return {...base,state:r.state,finishedAt:r.finishedAt,checkedAt:r.checkedAt,changed:r.changed,changeCount:r.changeCount,historicalSources:r.historicalSources};
+ if(r.state==='succeeded')return {...base,state:r.state,finishedAt:r.finishedAt,checkedAt:r.checkedAt,changed:r.changed,changeCount:r.changeCount,historicalSources:r.historicalSources,...(r.daily?{daily:r.daily}:{})};
  return {...base,state:r.state,finishedAt:r.finishedAt};
 }
 export async function observeKernelTasks(staticRoot:string){
@@ -180,11 +190,12 @@ export async function planIntelligenceTask(staticRoot:string){
 /** Trusted local operator entry, one fixed in-repo handler. No caller-supplied
  * command, URL, file path, manifest or task code. The optional collector is
  * a host-only deterministic test seam, never exposed through CLI or HTTP. */
-export async function runIntelligenceTask(staticRoot:string,expected:Plan,collect?:()=>Promise<ReleaseReport>,executionId?:string,publicationGate?:TaskPublicationGate){
+export async function runIntelligenceTask(staticRoot:string,expected:Plan,collect?:()=>Promise<ReleaseReport>,executionId?:string,publicationGate?:TaskPublicationGate,daily?:DailyTaskOptions){
+ if(daily&&!publicationGate)throw Error('daily task requires schedule publication authority');
  if(executionId!==undefined&&(typeof executionId!=='string'||!uuid.test(executionId)))throw Error('invalid task execution identity');
  if(expected.id!==plugin||!hex.test(expected.token)||!hex.test(expected.sha256))throw Error('exact intelligence refresh plan required');
  const bound={...expected};
- const manager=new BoundRefreshSupervisor(staticRoot,bound,publicationGate);
+ const manager=new BoundRefreshSupervisor(staticRoot,bound,daily?undefined:publicationGate);
  await manager.staticRefreshPlan(plugin);
  const dir=(await directory(staticRoot,true))!,lock=join(dir,'.lock');
  try{await mkdir(lock,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code==='EEXIST')throw Error('kernel task busy or stale lock; inspect before recovery');throw e;}
@@ -195,19 +206,49 @@ export async function runIntelligenceTask(staticRoot:string,expected:Plan,collec
   if(previous.some(x=>x.state==='running'))throw Error('unresolved kernel task; inspect before recovery');
   await manager.staticRefreshPlan(plugin);
   const manifest=intelligenceManifest;
-  const row:TaskBase={schema:1,id:executionId??randomUUID(),task,pluginId:plugin,startedAt:new Date().toISOString(),expectedSha256:bound.sha256};
+  const row:TaskBase={schema:1,id:executionId??randomUUID(),task,pluginId:plugin,startedAt:new Date().toISOString(),expectedSha256:bound.sha256,...(daily?{mode:'daily' as const}:{})};
   await withControl(dir,()=>save(dir,{...row,state:'running',phase:'collecting'}));
-  manager.bindPublication(()=>withControl(dir,async()=>{
+  const beginPublication=()=>withControl(dir,async()=>{
    const active=await currentRunning(dir,row.id);
    if(active.phase==='cancel-requested')throw new CancelBeforePublish('task cancelled before publication');
    if(active.phase!=='collecting')throw Error('task publication phase mismatch');
    await save(dir,{...active,phase:'publishing'});
-  }));
+  });
+  manager.bindPublication(daily?()=>withControl(dir,async()=>{if((await currentRunning(dir,row.id)).phase!=='publishing')throw Error('daily publication phase mismatch');}):beginPublication);
   try{
-   const membership=collect?undefined:await loadMembershipView(),history=collect?undefined:await loadHistoryDashboard();
-   const result=await refreshIntelligenceResilient(manager,manifest,collect??collectFullIntelligence,membership,history);
+   let summary:DailySummary|undefined;
+   let result:Awaited<ReturnType<typeof refreshIntelligenceResilient>>;
+   if(daily){
+    // Collect exactly once outside the authority/lifecycle locks. Cancel or
+    // revoke before the commit boundary prevents every archive/inbox/page write.
+    const observations=await collectDailyObservations({products:collect??collectFullIntelligence,membership:daily.membership??collectMembership});
+    const {product}=observations;
+    result=await publicationGate!(async()=>{
+     await beginPublication();
+     const root=join(await realpath(resolve(staticRoot)),'.kernel-daily');
+     const report=await publishDailyObservations({root,publishInbox:true,gate:commit=>withCatalogWriteLock(staticRoot,async()=>{
+      await manager.staticRefreshPlan(plugin);
+      // Check any retained paths before the existing gated A writer enters.
+      for(const path of [root,...['product-history','membership-history','reports','inbox','review'].map(n=>join(root,n))]){
+       try{await privateDirectory(path);}catch(e){if(!missing(e))throw e;}
+      }
+      return commit();
+     })},observations);
+     if(report.status==='unavailable'||!report.inbox||report.inbox.some(i=>i.status!=='complete'))throw Error('daily collection or inbox incomplete; retained artifacts require inspection');
+     const inbox=report.inbox.filter(i=>i.status==='complete');
+     summary={day:report.day,status:report.status,successes:report.successes,total:report.total,published:inbox.reduce((n,i)=>n+i.published,0),existing:inbox.reduce((n,i)=>n+i.existing,0)};
+     // The grant stays locked across the page CAS; the catalog lock above
+     // was released so the normal CAS can acquire it without deadlocking.
+     const products=join(root,'product-history'),membership=join(root,'membership-history');
+     const [view,history]=await Promise.all([loadMembershipView(membership),loadHistoryDashboard({products,membership,inbox:join(root,'inbox'),ledger:join(root,'review')})]);
+     return refreshIntelligenceResilient(manager,manifest,async()=>product,view,history);
+    });
+   }else{
+    const membership=collect?undefined:await loadMembershipView(),history=collect?undefined:await loadHistoryDashboard();
+    result=await refreshIntelligenceResilient(manager,manifest,collect??collectFullIntelligence,membership,history);
+   }
    const historicalSources=result.sources.reduce((n,s)=>n+Number(s.latest.status==='historical')+Number(s.recent.status==='historical'),0)+Number(result.chatgpt?.status==='historical')+Number(result.models?.status==='historical');
-   const done:TaskReceipt={...row,state:'succeeded',finishedAt:new Date().toISOString(),changed:result.changed,sha256:result.sha256,checkedAt:result.checkedAt,changeCount:result.changeCount,historicalSources};
+   const done:TaskReceipt={...row,state:'succeeded',finishedAt:new Date().toISOString(),changed:result.changed,sha256:result.sha256,checkedAt:result.checkedAt,changeCount:result.changeCount,historicalSources,...(summary?{daily:summary}:{})};
    await withControl(dir,async()=>{
     const active=await currentRunning(dir,row.id);
     if(active.phase!=='publishing')throw Error('task publication state unconfirmed');

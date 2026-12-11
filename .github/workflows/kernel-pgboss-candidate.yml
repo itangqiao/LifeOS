@@ -4,6 +4,9 @@ on:
     branches: ['feat/**', main]
     paths:
       - 'src/supervisor/kernel-scheduled-task.ts'
+      - 'src/supervisor/kernel-schedule-authority.ts'
+      - 'plugins/ai-intelligence/src/daily-task.ts'
+      - 'tests/kernel-daily-schedule.test.ts'
       - 'src/supervisor/kernel-intelligence-task.ts'
       - 'tests/kernel-scheduled-task.test.ts'
       - 'scripts/kernel-pgboss-smoke.mjs'
@@ -12,6 +15,9 @@ on:
     branches: [main]
     paths:
       - 'src/supervisor/kernel-scheduled-task.ts'
+      - 'src/supervisor/kernel-schedule-authority.ts'
+      - 'plugins/ai-intelligence/src/daily-task.ts'
+      - 'tests/kernel-daily-schedule.test.ts'
       - 'src/supervisor/kernel-intelligence-task.ts'
       - 'tests/kernel-scheduled-task.test.ts'
       - 'scripts/kernel-pgboss-smoke.mjs'

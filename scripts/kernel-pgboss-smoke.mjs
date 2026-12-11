@@ -93,5 +93,17 @@ try{
  assert.equal((await reconcileIntelligenceSchedule(root,boss)).scheduled,false);
  assert.equal((await listKernelTasks(root)).length,2);
  console.log('Authorized pg-boss worker, daily claim, revocation and schedule removal passed');
+ await boss.offWork(queue);
+ const fresh=await bindIntelligenceJob(root),dailyGrant=await approveIntelligenceSchedule(root,fresh.revision,'daily-local-inbox');
+ const {MEMBERSHIP_SOURCES,parseMembershipArticle}=await import('../plugins/ai-intelligence/src/membership.ts');
+ const titles={plus:'ChatGPT Plus',pro:'ChatGPT Pro',go:'ChatGPT Go',usage:'ChatGPT and Codex usage limits'};
+ const at='2026-12-12T00:00:01.000Z';
+ const dailyMembers=()=>({schema:1,checkedAt:at,sources:MEMBERSHIP_SOURCES.map(s=>parseMembershipArticle('<main><h1>'+titles[s.id]+'</h1><article><p>Price: $20 per month.</p><p>Access to eligible features.</p><p>Usage limits may vary by account.</p></article></main>',s))});
+ await startIntelligenceScheduleWorker(root,boss,async()=>{const p=fixtureWithChatGPT();p.checkedAt=at;return p;},()=>new Date(at),{membership:async()=>dailyMembers()},true);
+ const dailyId=await boss.send(queue,{...fresh,grantId:dailyGrant.id});assert.ok(dailyId);await waitJob(dailyId,'completed');
+ const dailyReceipt=(await listKernelTasks(root)).find(r=>r.id===dailyId);assert.equal(dailyReceipt.mode,'daily');assert.equal(dailyReceipt.state,'succeeded');assert.equal(dailyReceipt.daily.status,'complete');assert.equal(dailyReceipt.daily.day,'2026-12-12');
+ assert.match((await s.preview(manifest.id)).html,/历史档案与待确认情报/);
+ await revokeIntelligenceSchedule(root,dailyGrant.id);await reconcileIntelligenceSchedule(root,boss,true);await boss.offWork(queue);
+ console.log('Authorized full daily report, immutable archives, local inbox and installed-page CAS via pg-boss passed');
  console.log('pg-boss 12.41.0 / PostgreSQL 17: daily timezone preview, real cron delivery, restart persistence, exclusive queue, shared task receipt, replay/stale refusal and queued cancellation passed');
 }finally{try{if(boss)await boss.stop();}finally{await rm(root,{recursive:true,force:true});}}
