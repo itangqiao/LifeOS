@@ -63,7 +63,6 @@ export async function createNativeWebdeckController(env,shellPort){
  const installed=async()=>webdeckEnabled(await supervisor.status());
  let runtime=null,state=missing.length?'configuration-required':'stopped',stage=null,closing=false,pending=Promise.resolve(),healthPending=false,generation=0;
  const snapshot=()=>({state,stage,missing,checkedAt:new Date().toISOString()});
- const active=async()=>state==='running'&&await installed();
  function start(){
   if(closing||missing.length||!['stopped','failed'].includes(state))return;
   const epoch=++generation;state='starting';stage=null;
@@ -72,10 +71,13 @@ export async function createNativeWebdeckController(env,shellPort){
    let candidate;
    try{
     if(!await installed())throw Error('inactive');
-    candidate=await createRuntime(env,tls.origin,active);
-    if(epoch!==generation||!await installed()){await candidate.close();return;}
+    candidate=await createRuntime(env,tls.origin,async()=>epoch===generation&&state==='running'&&await installed());
+    if(epoch!==generation||!await installed()){
+     await candidate.close();candidate=null;
+     if(epoch===generation)state='stopped';return;
+    }
     runtime=candidate;state='running';
-   }catch{if(epoch===generation){state='failed';stage='database-or-service';}}
+   }catch{await candidate?.close();if(epoch===generation){state='failed';stage='database-or-service';}}
   });
  }
  function stop(){
