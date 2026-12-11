@@ -227,6 +227,29 @@ export class FilesystemSupervisor{
       return {id:m.id,changed:true,sha256:replacement.sha256};
     });
   }
+  /** Narrow metadata-only upgrade of the fixed WebDeck registration. Under
+   * both locks, require unchanged payload/contract and no business directory.
+   * A single atomic receipt rename preserves installation and enabled state. */
+  async upgradeWebdeckRegistration(bytes:Buffer,token:string){
+    const pkg=decodePackage(bytes),m=pkg.manifest;
+    return this.mutate(async(root,all)=>{
+      const records=await this.receipts(root),current=snapshot(records);
+      if(token!==current.token)throw Error('stale activation state; refresh plugin list');
+      const r=records.find(x=>x.manifest.id==='webdeck.bookmarks');
+      if(!r)throw Error('plugin not installed');
+      const old=r.manifest;
+      if(m.id!==old.id||old.version!=='0.1.0'||m.version!=='0.1.1'||m.kind!=='native'||m.parent||m.dependencies.length||m.capabilities.length||m.resources.length||Object.keys(m.entrypoints).length!==1||m.entrypoints.ui!=='dist/index.html'||JSON.stringify({...old,version:m.version})!==JSON.stringify(m)||pkg.files.length!==1||pkg.files[0].path!==m.entrypoints.ui)throw Error('WebDeck upgrade requires compatible registration');
+      if(await exists(join(root,'business',key(m.id))))throw Error('WebDeck upgrade requires no supervisor business data');
+      if(all.some(x=>x.manifest.parent===m.id||x.manifest.dependencies.some(d=>d.id===m.id)))throw Error('WebDeck upgrade blocked by dependents');
+      planCatalogWrite(all,{action:'replace',id:m.id,manifest:m});
+      const page=await this.page(root,old);
+      if(page.sha256!==pkg.files[0].sha256)throw Error('WebDeck upgrade requires unchanged payload');
+      const dir=join(root,'installed',key(m.id)),temp=join(dir,'receipt-'+randomUUID()+'.tmp');
+      const next={...r,manifest:m,stateVersion:randomUUID()};
+      try{await writeJson(temp,next);await rename(temp,join(dir,'receipt.json'));}finally{await rm(temp,{force:true});}
+      return snapshot(records.map(x=>x===r?next:x));
+    });
+  }
   async install(bytes:Buffer){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     if(m.id.startsWith('managed.'))throw Error('unsupported runtime, capability or resource: managed namespace reserved');
