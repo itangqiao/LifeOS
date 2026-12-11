@@ -36,16 +36,26 @@ try{
  assert.equal(await nav(home).getByRole('link').count(),3);await guide.waitFor({state:'detached'});assert.equal(await home.getByRole('region',{name:'我的应用'}).getByText('已启用',{exact:true}).count(),3);
  // Hold the destination's real catalog request, verifying navigation before it resolves.
  const menuGeometry=async()=>home.locator('.sidebar .nav-item').evaluateAll(items=>items.map(e=>{const r=e.getBoundingClientRect();return [e.getAttribute('aria-label'),r.x,r.y,r.width,r.height];}));
- const positions=await menuGeometry();let release;const gate=new Promise(resolve=>{release=resolve;});let intercepted=false;
- const hold=async route=>{if(new URL(home.url()).pathname==='/apps/ai.intelligence'){intercepted=true;await gate;}await route.continue();};
+ const positions=await menuGeometry();let release,seen;const gate=new Promise(resolve=>{release=resolve;});const arrived=new Promise(resolve=>{seen=resolve;});let intercepted=false;
+ const hold=async route=>{
+  if(new URL(home.url()).pathname!=='/apps/ai.intelligence'||intercepted){await route.fallback();return;}
+  intercepted=true;seen();
+  await gate;
+  await route.continue();
+ };
  await home.route(base+'/api/plugins',hold);
  try{
   await nav(home).getByRole('link',{name:apps[0].name,exact:true}).click();
   await home.waitForURL(base+'/apps/ai.intelligence');
-  await home.getByLabel('加载应用',{exact:true}).waitFor({timeout:5000});
+  await Promise.race([arrived,new Promise((_,reject)=>setTimeout(()=>reject(Error('destination request not intercepted')),2500))]);
+  await home.getByLabel('加载应用',{exact:true}).waitFor({timeout:2000});
   assert.equal(await nav(home).getByRole('link').count(),3);
   assert.deepEqual(await menuGeometry(),positions,'menu order and coordinates must remain stable while loading');
- }finally{release();await home.unroute(base+'/api/plugins',hold);}
+ }finally{
+  release();
+  // Keep the handler registered until it has finished continuing the real request.
+  await home.unrouteAll({behavior:'wait'});
+ }
  await home.locator('iframe').waitFor();assert.ok(intercepted,'destination status request must be held');
  await home.getByRole('link',{name:'概览',exact:true}).click();await guide.waitFor({state:'detached'});await home.getByRole('region',{name:'我的应用'}).waitFor();
  for(const size of [{width:1280,height:900},{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
