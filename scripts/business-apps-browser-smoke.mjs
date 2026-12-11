@@ -17,7 +17,7 @@ try{
  const other=await browser.newPage({viewport:{width:1280,height:900}});
  await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
  await home.goto(base);await other.goto(base+'/plugins');
- const guide=home.getByRole('region',{name:'业务插件安装引导'});await guide.getByText('未安装',{exact:true}).first().waitFor();assert.equal(await guide.getByText('未安装',{exact:true}).count(),3);
+ const dashboard=home.getByRole('region',{name:'业务概览'});await dashboard.getByText('暂无可显示的业务数据。',{exact:true}).waitFor();assert.equal(await home.getByRole('region',{name:'业务插件安装引导'}).count(),0);
  const managerGuide=manager.getByRole('region',{name:'业务插件安装引导'});await managerGuide.getByText('生成安装包',{exact:true}).first().click();await managerGuide.getByText('复制生成命令',{exact:true}).first().waitFor();
  const nav=p=>p.getByRole('navigation',{name:'已启用应用'});
  const row=(p,a)=>p.getByRole('row').filter({hasText:a.id});
@@ -33,7 +33,7 @@ try{
   await nav(other).getByRole('link',{name:a.name,exact:true}).waitFor();
   await nav(home).getByRole('link',{name:a.name,exact:true}).waitFor();
  }
- assert.equal(await nav(home).getByRole('link').count(),3);await guide.waitFor({state:'detached'});assert.equal(await home.getByRole('region',{name:'我的应用'}).getByText('已启用',{exact:true}).count(),3);
+ assert.equal(await nav(home).getByRole('link').count(),3);await dashboard.getByRole('region',{name:'今日情报'}).waitFor();await dashboard.getByRole('region',{name:'网络连接'}).getByText('当前标签页暂无检测记录。',{exact:true}).waitFor();await dashboard.getByRole('region',{name:'家谱档案'}).getByText('尚未建立个人家谱档案。',{exact:true}).waitFor();assert.equal(await home.getByRole('region',{name:'我的应用'}).count(),0);assert.equal(await dashboard.getByRole('link',{name:'管理插件',exact:true}).count(),0);
  for(const size of [{width:1280,height:900},{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
   const page=await browser.newPage({viewport:size});
   for(const a of apps){
@@ -49,7 +49,7 @@ try{
    await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
    await page.getByRole('radio',{name:'深色主题'}).check();
    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-   const appLink=page.getByRole('region',{name:'我的应用'}).getByRole('link',{name:a.name+' · 打开应用',exact:true});
+   const appLink=nav(page).getByRole('link',{name:a.name,exact:true});
    await appLink.waitFor();
    if(a.id==='ai.intelligence'){await noOverflow(page);await capture(page,'home-'+size.width+'-dark');await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'home-'+size.width+'-light');await page.getByRole('radio',{name:'深色主题'}).check();}
    await appLink.click();
@@ -146,6 +146,6 @@ try{
   await row(manager,a).waitFor({state:'detached'});await row(other,a).waitFor({state:'detached'});
   assert.equal((await fetch(origin+'/view/'+a.id)).status,404);
  }
- await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('link',{name:'概览',exact:true}).click();await guide.getByText('未安装',{exact:true}).first().waitFor();assert.equal(await guide.getByText('未安装',{exact:true}).count(),3);
+ await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('link',{name:'概览',exact:true}).click();await dashboard.getByText('暂无可显示的业务数据。',{exact:true}).waitFor();
  console.log('Three real business packages: install/enable, desktop/mobile workspace, cross-tab management, read-only planning, disable/uninstall passed.');
 }finally{await browser.close();}

@@ -99,7 +99,7 @@ try{
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor();
  const workspace=await browser.newPage({viewport:{width:390,height:844}});
  await workspace.goto('http://127.0.0.1:3000/');
- await workspace.getByRole('region',{name:'我的应用'}).getByRole('link',{name:/Web smoke/}).click();
+ await workspace.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'Web smoke',exact:true}).click();
  const appFrame=workspace.locator('iframe[title="Web smoke 应用页面"]');
  await appFrame.waitFor();assert.equal(await appFrame.getAttribute('sandbox'),'');
  await workspace.frameLocator('iframe[title="Web smoke 应用页面"]').getByRole('heading',{name:'LifeOS 插件示例'}).waitFor();
