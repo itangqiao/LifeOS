@@ -26,7 +26,7 @@ test('fixed archive is empty until explicit initialization; preview and CAS surv
  try{
   await assert.rejects(observeFamilyArchive(root),/family installation inactive/);
   await install(root);const e=await observeFamilyArchive(root);assert.equal(e.family,null);assert.deepEqual(await readdir(join(root,'business')),[]);
-  const s=await init(root);assert.equal(s.family?.people.length,1);assert.ok(s.version);
+  const s=await init(root);assert.equal(s.family?.people.length,1);assert.equal(s.family?.focus,'ego');assert.equal(s.family?.people[0].name,'小明');assert.ok(s.version);
   await assert.rejects(familyArchiveOperation(root,{action:'initialize',installationRevision:s.installationRevision,confirm:'family.graph'}),FamilyConflict);
   const p=await plan(root,s.version),digest=p.candidateDigest;
   assert.equal((await observeFamilyArchive(root)).family?.people.length,1);

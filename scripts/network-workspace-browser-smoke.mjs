@@ -34,8 +34,9 @@ try{
  await confirm.waitFor();
  // Real runner collection, no proxy/third-party remote probe consent.
  const run=page.waitForResponse(r=>r.url()===base+'/api/network-task'&&r.request().method()==='POST'&&r.request().postDataJSON().action==='run',{timeout:180000});
- await confirm.click();const response=await run;assert.equal(response.status(),200);
- const done=await response.json();assert.equal(done.id,plan.id);
+ await confirm.click();const response=await run;const responseBody=await response.text();
+ if(response.status()!==200){const receipt=await page.request.get(base+'/api/network-task?id='+plan.id);const receiptBody=await receipt.text();assert.fail('network runner rejected: HTTP '+response.status()+' body='+responseBody+' receipt='+receiptBody);}
+ const done=JSON.parse(responseBody);assert.equal(done.id,plan.id);
  await region.getByRole('heading',{name:'本机连接',exact:true}).waitFor({timeout:15000});
  const receipt=await (await page.request.get(base+'/api/network-task?id='+plan.id)).json();
  assert.ok(['completed','partial'].includes(receipt.state));assert.ok(receipt.result?.report?.interfaces?.length>0);

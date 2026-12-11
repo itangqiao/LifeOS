@@ -1,10 +1,8 @@
 # LifeOS — 当前开发交接
 
-## 最新用户批准专项 WebDeck #122（2026-12-11）
-- main cd8dca5 已合并 #120：精确 2bad213 Foundation 48751606928 / Business 48751606982 成功、453/453、真实 Open-Meteo HTTP200，artifact16504495829 首页深浅四视口及真实天气复核，独立 AI probe HTTP429 保留。本机尚待用户验收。
-- 用户批准 #122 WebDeck 独立网页收藏桌面，左侧顶部可启停入口、右侧页面分组、文件夹/图标/搜索/壁纸/导入导出。统一 React/Next.js/TypeScript/PostgreSQL17；首版权威 DB、认证、跨设备共享、独立网页及 LifeOS 嵌入；P1 MV3，P2 Tauri。共享业务组件、同一权威 API，独立运行可脱离 LifeOS；七项排除继续，收藏服务器网址不等于恢复服务器管理。
-- 设计分支 webdeck/122-product-architecture：实际读取主线契约及上游元数据，Homarr v2.16.0 LICENSE Apache-2.0、Mue React 19 BSD-3-Clause，候选 dnd-kit/RGL。LifeOS 根无可见许可文件；选定源码/依赖版本及许可/NOTICE、真实 POC 待验证。本轮没有运行代码、数据库、依赖或部署变化，未执行构建/测试。
-- 下一轮 P0 W0：依 [专项](workstreams/webdeck.md) 完成固定上游局部复用对照 POC，再 W1 PG17/认证安全；P1/P2 暂停。原三个业务、#84/#60 及真实日报验收状态保持；Core 协调共享入口和锁，D 仅必要 DB/身份边界。不要扩展架构或重复原型。
+## WebDeck #122 W0 源码审查/实测候选（2026-12-11）
+- 基线 main 5f1ac5b，保留最新家谱/网络改动，双亲同步 #123。W0 源码边界已核查：Homarr v2.16.0 精确 c2a11834 的 packages/boards/src/grid/{engine,placement,types}.ts 仅相互引用，具备跨容器、碰撞、resize、事务取消；完整 section-grid / icon-picker 耦合 Mantine、Homarr context/API/auth/translation，不搬整套。Mue 精确 678e1d7 SortableList/SortableItem/DragHandle 使用 dnd-kit + react-icons；QuickLinks 依赖 localStorage/EventBus、默认 icon.horse 外联，禁止直接复用此存储/图标行为。暂定 CSS Grid+dnd-kit，Homarr 纯算法可选、Mue 交互参考；最终以 W0 真实 CI 为准。
+- 新增独立 GitHub Actions W0 实验：固定上游文件/hash/license、隔离依赖安装及审计、实际三切片生产 bundle、真实 Chromium pointer/keyboard、200/1000 数据与尺寸/首屏采样，上传证据。当前本地 GitHub/npm DNS 不通，CI 未确认，W0 未完成。P0 下一轮核验真实 workflow/必要修复，确定复用后 W1 PG17；P1/P2 停止。
 
 
 ## 首页专项（2026-12-11，PR #120 方案变更）
@@ -85,3 +83,9 @@
 Core #97 第六轮候选：基于 70c0411，保留并行修复及 AI 收件箱；管理真实统计/筛选与公共组件，扩展四视口截图 artifact。详见 workstreams/core-product-ui.md。待 CI/视觉证据，不重复实现 #102。
 
 Core #97 第七轮：c7cf8b1 两 workflow 成功，实取 36 张截图，发现移动健康信息竖排、重复安装引导与管理表格可发现性问题，修复候选已写。见 workstreams/core-product-ui.md；新 CI/截图复验后合并，A/B/C 依赖各自已验收入口。
+
+
+## 家谱产品功能补齐（#121）
+- #121 已同步 main `cd8dca5`，合并提交 `2e1ec7b` 保留原 PR head 为第二父提交，未覆盖首页/天气等并行成果。
+- 已实现双向称谓计算器、成员详情抽屉、快捷父母/配偶/子女/兄弟姐妹、共同父母显式确认、弹窗式编辑和预检确认。新建档案默认人物“小明”，只作用于新初始化。
+- 最新主线 CI/Chromium 待验；下一步 P0：祖辈/孙辈/姻亲向导、成员资料/关系编辑删除闭环。P1：家族名称、字辈、备注；3D 必须先审查上游许可、依赖和卸载生命周期。

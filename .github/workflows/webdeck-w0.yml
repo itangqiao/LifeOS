@@ -1,0 +1,41 @@
+name: WebDeck W0 isolated upstream reuse
+on:
+  pull_request:
+    branches: [main]
+    paths: ['experiments/webdeck-w0/**', '.github/workflows/webdeck-w0.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: experiments/webdeck-w0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Fetch exact upstream files and licenses
+        run: node upstream.mjs
+      - name: Resolve isolated candidate dependencies
+        run: |
+          mkdir -p evidence
+          npm install --ignore-scripts --no-audit --no-fund
+          cp package-lock.json evidence/
+          npm ls --all --json > evidence/dependencies.json
+          npm audit --json > evidence/audit.json || true
+          node -e 'const p=require("./package-lock.json");console.log(JSON.stringify(Object.entries(p.packages).map(([name,v])=>({name,version:v.version,license:v.license})),null,2))' > evidence/licenses.json
+          cp upstream/homarr/LICENSE evidence/homarr-LICENSE
+          cp upstream/mue/LICENSE evidence/mue-LICENSE
+      - run: npx playwright install --with-deps chromium
+      - name: Actual production bundles and Chromium comparison
+        run: node run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webdeck-w0-evidence
+          path: experiments/webdeck-w0/evidence/
+          if-no-files-found: error

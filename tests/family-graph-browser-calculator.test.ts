@@ -12,3 +12,17 @@ test('pinned browser calculator uses real relation and regional projection',()=>
  assert.ok(dad.comparison.left.some(x=>x.term==='老汉儿'));assert.ok(dad.comparison.right.some(x=>x.usage==='historical'));
  assert.ok(queryPair(family,'ego','dad',calc).reverse.titles.includes('儿子'));
 });
+
+import {calculateKinship,regionalKinship} from '../plugins/family-graph/src/kinship-calculator.ts';
+test('standalone kinship calculator uses pinned forward/reverse calculation and regional evidence',()=>{
+ const result=calculateKinship(['爸爸','爸爸'],1);
+ assert.ok(result.forward.includes('爷爷'));assert.ok(result.reverse.includes('孙子'));assert.equal(result.generation,2);
+ assert.ok(regionalKinship(['爸爸'],'luzhou').some(x=>x.term==='老汉儿'));
+ assert.ok(regionalKinship(['爸爸'],'yongchuan').some(x=>x.usage==='historical'));
+ assert.equal(calculateKinship([],0).forward.length,0);
+ assert.throws(()=>calculateKinship(Array(13).fill('爸爸'),1));
+});
+
+import {siblingPatch} from '../plugins/family-graph/src/relative-entry.ts';
+import {applyEdits} from '../plugins/family-graph/src/archive.ts';
+test('sibling entry uses only explicitly selected recorded parents',()=>{const person={id:'sister',name:'虚构姐姐',sex:'female' as const,birthYear:1990};assert.throws(()=>siblingPatch(family,'ego',person,[],'biological'));assert.throws(()=>siblingPatch(family,'ego',person,['grand'],'biological'));const next=applyEdits(family,siblingPatch(family,'ego',person,['dad'],'biological'));assert.deepEqual(next.links.filter(l=>l.to==='sister').map(l=>l.from),['dad']);assert.equal(family.people.length,3);});

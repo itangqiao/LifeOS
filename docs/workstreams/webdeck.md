@@ -87,3 +87,7 @@ P2（暂停）
 
 ## 交接
 本轮仅立项与资料/部分源文件核查，无运行代码、依赖、PG 迁移或本机部署；未运行任何候选 POC，不能称已完成性能或可剥离性。#120 已实际合并 cd8dca5；既有首页 453/453、真实天气 HTTP200、实际 CI/截图证据在 PR #120，用户本机仍待验。下一步 W0 对照实验，不开启其他 P1/P2，不提前注册假入口或开放网络。
+
+## W0 源码审查与实际对照候选（第二轮）
+W0 源码边界已核查：Homarr v2.16.0 精确 c2a11834 的 packages/boards/src/grid/{engine,placement,types}.ts 仅相互引用，具备跨容器、碰撞、resize、事务取消；完整 section-grid / icon-picker 耦合 Mantine、Homarr context/API/auth/translation，不搬整套。Mue 精确 678e1d7 SortableList/SortableItem/DragHandle 使用 dnd-kit + react-icons；QuickLinks 依赖 localStorage/EventBus、默认 icon.horse 外联，禁止直接复用此存储/图标行为。暂定 CSS Grid+dnd-kit，Homarr 纯算法可选、Mue 交互参考；最终以 W0 真实 CI 为准。
+上游精确 Git blob SHA 与 LICENSE 由隔离脚本校验，源码仅在 CI 临时工作区，不 vendor、不加入主锁；Mue fixture 每条显式本地图标，网络请求断言。三种切片共用 React 19、10 桌面/200与1000条数据、静态构建：原样 Mue 排序组件、直接 dnd-kit CSS Grid、直接 dnd-kit + Homarr 纯引擎。各测真实 pointer/keyboard、gzip 与浏览器首屏采样；Homarr 另测事务撤销、跨容器/resize 与循环拒绝。完整 Homarr 应用与真实 Mac 内存、Next/extension 正式打包不在本轮切片内；不以小样本冒充最终性能验收。运行依赖锁、npm audit 及许可证清单作为 artifact，结果待 CI。当前环境 npm/GitHub DNS 不可用，本地构建未执行。W1 仅在 W0 确定复用后推进，未接生产数据库。

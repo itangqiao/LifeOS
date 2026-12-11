@@ -1,8 +1,8 @@
 # Changelog
 
-## 2026-12-11 · WebDeck #122 立项（仅文档）
-- 用户批准 #122 WebDeck 独立网页收藏桌面，左侧顶部可启停入口、右侧页面分组、文件夹/图标/搜索/壁纸/导入导出。统一 React/Next.js/TypeScript/PostgreSQL17；首版权威 DB、认证、跨设备共享、独立网页及 LifeOS 嵌入；P1 MV3，P2 Tauri。共享业务组件、同一权威 API，独立运行可脱离 LifeOS；七项排除继续，收藏服务器网址不等于恢复服务器管理。
-- 完成上游资料/部分源文件初审，记录复用、数据库隔离、认证、性能预算和分级验收；候选尚未运行，无业务代码/依赖/数据库修改。#120 合并 cd8dca5，453/453、Chromium、真实天气和截图通过；用户本机待验，AI 外部探测 HTTP429 保留。
+## 2026-12-11 · WebDeck #122 W0 候选
+- W0 源码边界已核查：Homarr v2.16.0 精确 c2a11834 的 packages/boards/src/grid/{engine,placement,types}.ts 仅相互引用，具备跨容器、碰撞、resize、事务取消；完整 section-grid / icon-picker 耦合 Mantine、Homarr context/API/auth/translation，不搬整套。Mue 精确 678e1d7 SortableList/SortableItem/DragHandle 使用 dnd-kit + react-icons；QuickLinks 依赖 localStorage/EventBus、默认 icon.horse 外联，禁止直接复用此存储/图标行为。暂定 CSS Grid+dnd-kit，Homarr 纯算法可选、Mue 交互参考；最终以 W0 真实 CI 为准。
+- 新增隔离三切片真实构建/Chromium/依赖审计 CI，未运行本地，最新 CI 待确认；无生产依赖、数据库及入口变化。
 
 
 ## 2026-12-11 · 首页生活仪表盘候选（未验收）
@@ -170,3 +170,5 @@
 - Core #97 候选：管理页真实统计与筛选、公共 Tabs/Status/Skeleton、首页双栏、四视口 fixture 截图/键盘验收；待实际 CI。
 
 - Core #97 实际截图审查：移动健康信息分行、管理表格前置、横滑提示、就绪首页移除重复安装引导；新 CI/截图待验收。
+
+- #121 家谱产品功能补齐：新增双向称谓计算器、成员详情抽屉、快捷亲属录入、共同父母显式确认、弹窗式编辑；新建档案默认中心人物“小明”。同步最新 main；CI 进行中。
