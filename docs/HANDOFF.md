@@ -120,3 +120,5 @@ W2 第一批：从固定 Homarr v2.16.0 c2a11834 核对三个纯 TS 文件 SHA �
 W2 独立桌面第一切片候选：React19/TypeScript、dnd-kit 固定直接版本与已 vendor Homarr 核心，隔离静态构建（Next主栈不改）、同源 HTTPS 登录及持久化 API。桌面/文件夹/收藏增改删、空容器保护、文件夹内移动、拖拽排序、搜索、同步与冲突重试、右栏/移动深浅、字母图标、开源许可入口。新增固定静态资源 allowlist/CSP，真实 CI 候选包括生产构建150KiB门槛、PG HTTPS 两 Chromium context、鼠标拖拽、编辑移动、搜索、同步/重载/注销、截图及外联检查。最新CI尚未确认，UI lock待冻结；壁纸/自定义图标、导入导出、跨容器拖拽/尺寸、LifeOS嵌入、真实设备和Mac性能待后续。无生产服务或数据修改。
 
 W2 b4714fc Foundation core job149968865847 462通过/1失败，真实 ERR_MODULE_NOT_FOUND 来自 Homarr 原始 engine.ts 无后缀 ./placement；仅将 engine.ts/types.ts 内相对导入明确为 .ts（保留 Apache许可与修改记录，算法不变）。独立 UI 专用 CI 类型/构建已通过，完整 Chromium 待验。
+
+3554e6b 五项 CI 全成功，Foundation464/464，HTTPS48781158774/job149969642667 真实浏览器与登录、同步、拖拽、移动、刷新、注销、零外联通过；bundle gzip82837B，auth/ui audit 0。实际 artifact16521481530 下载，UI lock 21101B/42依赖条目（含平台可选）原始 blob fc1bb29dea3caa1ec927e456049898396ba7af80 精确一致，现入库，UI CI 改 npm ci，冻结版待复验。

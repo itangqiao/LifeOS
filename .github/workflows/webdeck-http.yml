@@ -23,7 +23,7 @@ jobs:
       - name: Build independent React UI candidate
         working-directory: services/webdeck-ui
         run: |
-          npm install --ignore-scripts --no-fund --no-audit
+          npm ci --ignore-scripts --no-fund --no-audit
           npm audit --omit=dev --audit-level=high
           npm run typecheck
           npm run build
