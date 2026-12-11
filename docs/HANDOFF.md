@@ -5,7 +5,10 @@
 ## 快速恢复
 读 AGENTS、ROADMAP、PRODUCT、OSS_REUSE_AUDIT、本文件及相关 workstreams。独立分支/worktree、固定 SHA、实际 job/代码/依赖验收；禁止强推、覆盖并行成果或提前开放权限。P0/P1/P2 保留。
 
-## 已合并主线
+## 当前状态（集成收尾）
+- I-28 收尾：#90 固定0c604dd 五工作流通过，Foundation48719013830 core149760532154 419/419，真实本机socket Worker48719013924 job149760532863 通过身份、重复进程、SIGTERM、重启、撤销、移除定义；真实PG17完整日报48719013878 job149760532420 通过归档/入箱/CAS及cron、每日claim。两个专项冻结24包安装及npm audit 0 vulnerabilities。#90 merge800222a，#86随之合并；#88 86f2522 原始提交为祖先（behind=0），已评论7610981467关闭重复PR，分支保留；#91 merge5439beb。#90 合并后主线两个专项48720679132/48720679113成功，Foundation48720679048已取消，家谱48720679168查询时运行；最新main回归仍待确认。#84独立证据保留，#60暂停。实际用户环境、peer认证、08:00真实运行仍待操作者部署验收，外部通知关闭。
+
+## 已合并主线（原检查点）
 - main dfa8e44af7490881af5fc9e7ec7938bd41a412dc。#85 758feb2，Foundation48635219991 四job成功，合并9e14eac。
 - #87 c8b0b8e，Foundation48716934588 四job、413/413，真实CLI48716934579、三业务48716934572 成功，合并d011220。复用A collectDailyObservations/publishDailyObservations，旧CLI兼容。
 - #89 初版 b149f6d 真实PG17/冻结依赖专项48717452005 job149755371300（audit 0、完整日报/归档/入箱/CAS成功）及全部五workflow通过。发现#86/#88并行实现后移除重复Worker/Compose/lock，不覆盖D。最新0bf0ff8 仅9个独立文件，直接调用#87；Foundation48717968912 确定性三job成功、416/416，旧独立AI probe失败单列；PG17 48717968985 job149757087963 实际完整日报/归档/入箱/CAS成功，真实CLI48717968932、家谱48717968945、三业务48717968946成功。合并dfa8e44。旧refresh grant不扩权；--confirm-daily-report-and-inbox 独立scope、08:00–08:59 UTC+8每日claim、单次采集、原task receipt。授权锁与catalog锁保护日报写入，随后原页面CAS；跨文件非原子，部分失败留证据/未确认，零自动重试。固定 .kernel-daily 私有档案，外部通知未启用。
@@ -14,7 +17,8 @@
 - 七项排除保持，dev.54开发检查点。
 
 ## P0 — 必须完成
-- [ ] #90 固定SHA真实socket子进程与真实PG完整日报、Foundation等适用CI与未决审查；成功后合并并确认main，原D和lock提交均保留。
+- [x] #90 固定SHA真实socket子进程与真实PG完整日报、Foundation五工作流通过并合并；原D及lock提交保留。
+- [ ] 最新 main Foundation/家谱最终回归，记录实际结果。
 - [ ] 用户本机专用 PostgreSQL17/peer身份与真实store、冻结依赖安装、显式scope批准及启动；验证实际08:00执行与收件箱。需操作者环境；不得推断已部署。
 
 ## P1 — 暂缓至上述交付
