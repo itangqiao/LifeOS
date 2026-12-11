@@ -7,3 +7,5 @@
 ## 第二轮：主工程构建准备
 - 基于已锁定 npm integrity 引入原 dnd-kit 版本到根 pnpm 锁，复用主 React 19.3.1；根 tsconfig 开始检查插件 UI。锁为根据原锁元数据迁移候选，必须由 pnpm --frozen-lockfile 实际验证。
 - CSS 以 .webdeck-ui-root 作用域包裹；隔离 fixture 和 Next 原生组件共用 UI。固定 host auth path /api/webdeck/auth 和 license 路径，未开放 API、未把原生入口挂到生产页面；等 C 的认证等价验证后再切换，禁止明文或无身份调用。当前独立构建仅用于兼容与真实回归，未删除。
+
+- 2026-12-12 复核：该精确候选未返回 CI runs，补记本轮验证门禁并触发分支检查；#131 已合并，#130—#133 更新中的最新安装/预检改动由独立集成候选保留，禁止提前合并。
