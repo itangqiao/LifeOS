@@ -14,7 +14,7 @@ const fixture=join(root,'webdeck.lifeos-plugin');
 let shell,browser,occupied,attacker;
 try{
  const pack=spawnSync(process.execPath,['--experimental-strip-types','scripts/plugin-package.ts','pack','plugins/webdeck/host-package',fixture],{encoding:'utf8',env});assert.equal(pack.status,0,pack.stderr);
- const preflight=spawnSync(process.execPath,['--experimental-strip-types','services/webdeck/check-deployment.mjs'],{encoding:'utf8',env,timeout:15000});assert.equal(preflight.status,0,preflight.stderr);assert.match(preflight.stdout,/native deployment preflight passed/);
+ const preflight=spawnSync(process.execPath,['--experimental-strip-types','plugins/webdeck/runtime/check-deployment.mjs'],{encoding:'utf8',env,timeout:15000});assert.equal(preflight.status,0,preflight.stderr);assert.match(preflight.stdout,/native deployment preflight passed/);
  shell=spawn(process.execPath,['--experimental-strip-types','scripts/lifeos.mjs','start'],{env,stdio:'inherit'});
  for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/plugins')).ok)break;}catch{}if(i===99)throw Error('native launcher readiness timeout');await new Promise(r=>setTimeout(r,300));}
  browser=await chromium.launch({headless:true});const ctx=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});

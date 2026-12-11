@@ -1,8 +1,8 @@
 import {betterAuth} from 'better-auth';
 import pg from 'pg';
 const {Pool}=pg;
-import {createAuthOptions} from '../../plugins/webdeck/server/auth-options.mjs';
-export {configuredOrigin,createAuthOptions} from '../../plugins/webdeck/server/auth-options.mjs';
+import {createAuthOptions} from '../server/auth-options.mjs';
+export {configuredOrigin,createAuthOptions} from '../server/auth-options.mjs';
 export function authInstance(config){return betterAuth(createAuthOptions(config));}
 export function createPool(connectionString,authSchema=false){
  const u=new URL(connectionString);

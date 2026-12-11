@@ -10,7 +10,7 @@
 
 ```bash
 pnpm install --frozen-lockfile
-npm ci --prefix services/webdeck
+npm ci --prefix plugins/webdeck/runtime
 ```
 
 4. 在操作者私有 shell 中配置下列环境变量。地址和证书路径按本机实际情况填写，切勿将真实凭据提交 Git 或输出到共享日志。
@@ -30,7 +30,7 @@ npm ci --prefix services/webdeck
 5. 只读预检成功后构建并启动：
 
 ```bash
-npm run --prefix services/webdeck check:deployment &&
+npm run --prefix plugins/webdeck/runtime check:deployment &&
 pnpm build &&
 pnpm start
 ```

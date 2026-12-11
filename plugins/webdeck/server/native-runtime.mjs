@@ -39,7 +39,7 @@ async function verifyDatabase(auth,business,checkRuntime){
  }
 }
 async function createRuntime(env,origin,active){
- const adapter=await import('../../../services/webdeck/auth.mjs');
+ const adapter=await import('../runtime/auth.mjs');
  let authPool,businessPool;
  try{
   authPool=adapter.createPool(env.WEBDECK_AUTH_DATABASE_URL,true);businessPool=adapter.createPool(env.WEBDECK_DATABASE_URL);

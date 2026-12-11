@@ -2,7 +2,7 @@ name: WebDeck W1 authenticated HTTPS
 on:
   pull_request:
     branches: [main]
-    paths: ['plugins/webdeck/**','services/webdeck/**','tests/fixtures/webdeck-browser/**','src/supervisor/https-host.mjs','scripts/lifeos.mjs','src/supervisor/webdeck-control-server.mjs','components/webdeck-entry.tsx','src/modules/webdeck-entry.ts','app/api/webdeck/entry/route.ts','.github/workflows/webdeck-http.yml']
+    paths: ['plugins/webdeck/**','plugins/webdeck/runtime/**','tests/fixtures/webdeck-browser/**','src/supervisor/https-host.mjs','scripts/lifeos.mjs','src/supervisor/webdeck-control-server.mjs','components/webdeck-entry.tsx','src/modules/webdeck-entry.ts','app/api/webdeck/entry/route.ts','.github/workflows/webdeck-http.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '22.16.0'
       - name: Install pinned auth and PostgreSQL candidate
-        working-directory: services/webdeck
+        working-directory: plugins/webdeck/runtime
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npm audit --omit=dev --audit-level=high
@@ -54,22 +54,22 @@ jobs:
           export WEBDECK_ADMIN_DATABASE_URL="postgresql://postgres:webdeck-admin-ci-fixture@127.0.0.1:$port/webdeck"
           export WEBDECK_DATABASE_URL="postgresql://webdeck_runtime:webdeck-runtime-ci-fixture@127.0.0.1:$port/webdeck"
           export WEBDECK_AUTH_DATABASE_URL="postgresql://webdeck_auth_runtime:webdeck-auth-ci-fixture@127.0.0.1:$port/webdeck"
-          npm run --prefix services/webdeck initialize -- check
-          npm run --prefix services/webdeck initialize -- initialize-empty
-          if npm run --prefix services/webdeck initialize -- initialize-empty; then
+          npm run --prefix plugins/webdeck/runtime initialize -- check
+          npm run --prefix plugins/webdeck/runtime initialize -- initialize-empty
+          if npm run --prefix plugins/webdeck/runtime initialize -- initialize-empty; then
             echo 'Initialization unexpectedly accepted an existing database' >&2
             exit 1
           fi
           export WEBDECK_TLS_KEY="$RUNNER_TEMP/webdeck-key.pem" WEBDECK_TLS_CERT="$RUNNER_TEMP/webdeck-cert.pem"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$WEBDECK_TLS_KEY" -out "$WEBDECK_TLS_CERT" >/dev/null 2>&1
           export NODE_EXTRA_CA_CERTS="$WEBDECK_TLS_CERT"
-          node --experimental-strip-types services/webdeck/http-smoke.mjs
+          node --experimental-strip-types plugins/webdeck/runtime/http-smoke.mjs
           node --experimental-strip-types tests/fixtures/webdeck-browser/native-launcher-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: webdeck-auth-driver-lock
           path: |
-            services/webdeck/package-lock.json
+            plugins/webdeck/runtime/package-lock.json
             tests/fixtures/webdeck-browser/package-lock.json
             tests/fixtures/webdeck-browser/evidence/
