@@ -1,10 +1,19 @@
 # AI 情报定时 Worker · 本机部署
 
-状态：正式前台启动入口、冻结依赖与完整日报集成候选。默认关闭；不会随 Shell 自动启动、不会自行安装 PostgreSQL 或依赖。仅可信本机单用户。现有任务语义、安装实例与撤销门禁继续使用，未开放公网、远程 DB 或插件数据库授权。
+状态：正式前台启动入口、冻结依赖、完整日报及网页授权已合入 main（#90/#93）。实际用户环境尚待部署。默认关闭；不会随 Shell 自动启动、不会自行安装 PostgreSQL 或依赖。仅可信本机单用户。现有任务语义、安装实例与撤销门禁继续使用，未开放公网、远程 DB 或插件数据库授权。
 
 ## 1. 准备独立依赖
 
-由集成窗口核准 `intelligence-worker-resolved-lock` CI 产物的完整传递依赖、许可证、安全结果及完整性后，放入独立私有目录（0700）。将 `workers/intelligence-scheduler/package.json` 与该版本对应的 `package-lock.json` 放在同一目录，使用 `npm ci --ignore-scripts`，不要使用未审查的浮动版本。当前根 pnpm lock 未修改；候选 lock 仍需正式接收，未提供生产自动安装脚本。Node 22.16+。
+使用已合并 #90 的仓库内冻结依赖（pg-boss 12.41.0，24包；隔离验收 audit 0）。Node 22.16+。先确认工作区干净、更新 main 并检查 `git rev-parse HEAD` 包含 #93（de2f520）；不要覆盖本机未提交工作。以下从仓库根目录执行，示例为首次安装；如果目录已存在先核对原目录、版本和运行状态，勿覆盖正在运行的依赖。
+
+```sh
+node workers/intelligence-scheduler/check-lock.mjs
+mkdir -m 700 "$HOME/lifeos-worker-deps"
+cp workers/intelligence-scheduler/package.json workers/intelligence-scheduler/package-lock.json "$HOME/lifeos-worker-deps/"
+(cd "$HOME/lifeos-worker-deps" && npm ci --ignore-scripts && npm audit)
+```
+
+上述命令须成功后才继续。根 pnpm lock 保持独立。禁止提交实际依赖目录、配置或运行数据。
 
 ## 2. 准备专用本机 PostgreSQL 17
 
@@ -35,7 +44,7 @@ FROM pg_database WHERE datname = 'lifeos_queue';
 }
 ```
 
-先安装并启用 AI 情报插件。从 LifeOS 仓库根目录执行：
+先安装并启用 AI 情报插件。#93 已提供任务中心「每日情报调度」的确认授权和撤销；可以使用该界面代替下列两条 schedule-preview / schedule-approve 命令。页面授权只保存批准，不启动进程。必须让 Shell 与 Worker 使用同一私有 store、同一 Unix 账号。CLI 方式从 LifeOS 仓库根目录执行：
 
 ```sh
 export LIFEOS_PLUGIN_HOME=/home/operator/lifeos/.lifeos/plugin-store
@@ -59,4 +68,13 @@ node --experimental-strip-types scripts/kernel-intelligence-worker.mjs reconcile
 
 撤销成功后，现有 publication gate 禁止后续发布；运行中的网络请求可能结束。Worker 观察到撤销时停止并尝试移除定时定义。数据库故障或锁歧义会保守退出，不发放新授权。崩溃遗留 `.worker-lock` 必须由操作者核实旧进程及所有写入者已退出后处理，禁止盲删。任务记录、队列与业务数据默认保留；不要用 DROP DATABASE 或删除目录作为常规卸载。暂未提供多用户认证、用户生产环境自动部署、外部通知及锁自动恢复。恢复/重装后须重新审批。正式启用前确认数据库备份、依赖锁及实际用户环境。
 
-I-28：#87/#89 完整日报已合并，416/416 与真实 PG17 全链路成功；私有 .kernel-daily 保留归档、报告及入箱。#86/#88 原实际子进程生命周期通过但 CI sticky socket 清理失败；本候选保留其原提交，修复仅两个固定测试 socket 的清理，统一冻结依赖，绑定启动 grantId，未知停止保留锁。运行 node workers/intelligence-scheduler/check-lock.mjs，复制冻结 package.json 和 package-lock.json 至私有 0700 目录后 npm ci --ignore-scripts。最终 CI 待验，用户环境未部署。
+I-28：#87/#89 完整日报已合并，416/416 与真实 PG17 全链路成功；私有 .kernel-daily 保留归档、报告及入箱。#86/#88 原实际子进程生命周期通过但 CI sticky socket 清理失败；本候选保留其原提交，修复仅两个固定测试 socket 的清理，统一冻结依赖，绑定启动 grantId，未知停止保留锁。运行 node workers/intelligence-scheduler/check-lock.mjs，复制冻结 package.json 和 package-lock.json 至私有 0700 目录后 npm ci --ignore-scripts。最终 #90 五工作流通过并合并，真实 PG17、socket Worker 生命周期和冻结依赖均已验证；#93 真实 Chromium 授权与撤销通过。用户环境未部署。
+
+## 5. 用户实际验收门禁
+
+- [ ] 主线回归通过，Node/冻结依赖、专用 PostgreSQL 17 和 peer、实际 store 备份及权限核查。
+- [ ] `check` 输出 checked；任务中心明确显示完整日报授权；`run` 输出 running 且 scope 为 daily-local-inbox。
+- [ ] 实际北京时间 08:00–08:59 的同一日期 claim、唯一任务收据、报告/归档/站内入箱及页面一致，记录真实完成或失败。进程锁只作观察，不等于 liveness；外部来源 403 单独记录，不伪造成功。
+- [ ] 撤销后禁止下一次执行，按本指南核实停止/移除定时定义；保留历史和私有数据。
+
+以上仅用户主机能验收；隔离 CI 不代表用户已部署。未完成即暂停扩大权限或新增调度架构。
