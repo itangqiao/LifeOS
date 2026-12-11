@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import {ProductSidebar} from './product-shell';
+import {ProductSidebar,useProductShell} from './product-shell';
 import {PluginAppLinks,PluginAppOverview,PluginSetupOverview,usePluginWorkspace} from './plugin-apps';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Blocks, LayoutDashboard, History, Settings, ChevronDown, ChevronRight, Search, RefreshCw, PanelLeftClose, PanelLeftOpen, Package, Rss, Network, Server } from 'lucide-react';
@@ -10,11 +10,12 @@ import {businessAppRecipes,businessAppState} from '@/src/modules/plugin-apps';
 const icons={情报:Rss,工具:Network,资产:Server};
 const actions={install:'安装登记',enable:'启用',disable:'禁用',uninstall:'卸载登记'};
 const pages=[{name:'概览',icon:LayoutDashboard},{name:'规划目录',icon:Blocks},{name:'操作日志',icon:History},{name:'系统设置',icon:Settings}];
-export default function Workbench({catalog,initial}:{catalog:readonly Manifest[];initial:State}){
+export default function Workbench({catalog,initial,page='概览'}:{catalog:readonly Manifest[];initial:State;page?:string}){
+ const {collapsed,toggleCollapsed}=useProductShell();
  const workspace=usePluginWorkspace();
  const needsSetup=businessAppRecipes.some(r=>businessAppState(workspace.snapshot,r.id)!=='ready');
  const engine=useMemo(()=>createEngine(catalog),[catalog]);
- const [state,setState]=useState(initial),[page,setPage]=useState('概览'),[tab,setTab]=useState('全部模块'),[query,setQuery]=useState(''),[collapsed,setCollapsed]=useState(false);
+ const [state,setState]=useState(initial),[tab,setTab]=useState('全部模块'),[query,setQuery]=useState('');
  const [expanded,setExpanded]=useState<string[]>(catalog.filter(m=>!m.parent).map(m=>m.id)),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const installed=catalog.filter(m=>engine.installed(state,m.id)),active=installed.filter(m=>engine.effective(state,m.id));
  async function refresh(){setBusy(true);setError('');try{const r=await fetch('/api/modules',{cache:'no-store'});if(!r.ok)throw new Error('刷新失败');setState((await r.json()).state);}catch(e){setError(String(e));}finally{setBusy(false);}}
@@ -22,7 +23,7 @@ export default function Workbench({catalog,initial}:{catalog:readonly Manifest[]
  const visible=(m:Manifest):boolean=>matches(m)||catalog.filter(c=>c.parent===m.id).some(visible);
  function moduleRow(m:Manifest,depth=0):ReactNode{if(!visible(m))return null;const children=catalog.filter(c=>c.parent===m.id);const ready=engine.installed(state,m.id),effective=engine.effective(state,m.id),desired=state.entries[m.id]?.desiredEnabled;const Icon=depth?Package:icons[m.category];const open=expanded.includes(m.id)||!!query||tab!=='全部模块';
  return <div key={m.id}><div className="module-row"><div className="module-main" style={{paddingLeft:depth*18}}>{children.length?<button className="icon-btn" aria-label={open?'折叠子模块':'展开子模块'} onClick={()=>setExpanded(v=>v.includes(m.id)?v.filter(x=>x!==m.id):[...v,m.id])}>{open?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</button>:<span className="tree-spacer"/>}<span className="module-icon"><Icon size={19}/></span><div><strong>{m.name}</strong><small>{m.description}</small></div></div><span>{m.version}</span><span className="status">{!ready?'未登记':effective?'历史开启':desired?'历史依赖暂停':'历史关闭'}</span><span className="muted">规划模块</span><div className="actions"><span className="muted">历史记录</span></div></div>{open&&children.map(c=>moduleRow(c,depth+1))}</div>;}
- return <div className={'shell '+(collapsed?'collapsed':'')}><ProductSidebar snapshot={workspace.snapshot} page={page} onPage={name=>{setPage(name);setError('')}}/><main className="main"><header className="topbar"><div><button className="icon-btn" aria-label="切换侧栏" onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button><span className="muted">工作台</span><ChevronRight size={14}/><strong>{page}</strong></div><span className="local-label">● 本地实例</span></header><div className="content"><div className="page-head"><div><h1>{page==='概览'?'我的工作台':page}</h1><p className="muted">{page==='概览'?'今日情报、网络状态与亲属关系':'个人工作台 · 管理与设置'}</p></div><button className="btn" onClick={()=>{workspace.refresh();void refresh();}} disabled={busy}><RefreshCw size={15}/>刷新</button></div>
+ return <div className={'shell '+(collapsed?'collapsed':'')}><ProductSidebar snapshot={workspace.snapshot} pending={workspace.loading} page={page}/><main className="main"><header className="topbar"><div><button className="icon-btn" aria-label="切换侧栏" onClick={toggleCollapsed}>{collapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button><span className="muted">工作台</span><ChevronRight size={14}/><strong>{page}</strong></div><span className="local-label">● 本地实例</span></header><div className="content"><div className="page-head"><div><h1>{page==='概览'?'我的工作台':page}</h1><p className="muted">{page==='概览'?'今日情报、网络状态与亲属关系':'个人工作台 · 管理与设置'}</p></div><button className="btn" onClick={()=>{workspace.refresh();void refresh();}} disabled={busy}><RefreshCw size={15}/>刷新</button></div>
  {error&&<div role="alert" className="alert error">{error}</div>}
  {page==='规划目录'&&<div className="stats">{[['模块目录',catalog.length],['已安装登记',installed.length],['历史开启',active.length],['历史暂停 / 关闭',installed.length-active.length]].map(([name,value])=><div className="stat" key={name}><span className="muted">{name}</span><strong>{value}</strong></div>)}</div>}
  {page==='概览'&&<div className={needsSetup?"home-grid":"home-grid home-grid-ready"}><PluginAppOverview state={workspace}/>{needsSetup&&<PluginSetupOverview snapshot={workspace.snapshot}/>}</div>}
