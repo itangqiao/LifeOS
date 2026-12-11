@@ -160,9 +160,13 @@
 - [x] 成员备注录入、编辑、详情展示及成员搜索。
 - [ ] 下一阶段：原版 3D 关系图本地化复用 Three.js/g3d 布局，完善删除与占位人物工作流。
 
+- 家谱 3D：原版核心移植候选，待 WebGL/移动端/真实用户体验及依赖风险验收；保留 2D。
 
+
+## WebDeck #122 专项续接
 ## WebDeck #122 用户新增专项
 ## WebDeck #122（用户批准新增）
 - [x] P0 W0：6453ce8 三切片真实 CI/浏览器通过；Homarr Grid Engine + dnd-kit + CSS Grid 选型。
 - [ ] P0 W1–W3：真实 PG17/认证/版本 → 独立及嵌入桌面 → 跨设备与生命周期/性能验收。
 - [ ] P1 MV3 与组件；P2 Tauri 暂缓。详见 [WebDeck](docs/workstreams/webdeck.md)。
+W1 23ccb4e 五工作流真实成功：HTTPS48779034880/job149962300342，PG48779034913，W0 48779034898，Foundation48779034889，Business48779034906。真实 TLS/Better Auth 登录、secure cookie、3次/10秒限流与恢复、双会话共享、跨用户隔离、ETag/CAS/幂等、CSRF、注销撤销和禁注册全部通过；npm audit 0。原始认证 lock artifact16516716053 经字节核对，Git blob aa3dbb3c6d78516c584fc9421c42c066f5e13c6e（17742字节，35包）。提交锁并切换 npm ci；冻结版仍需复验。同步 main acfcc83 的家谱3D成果。W2 下一步收藏桌面，正式跨设备物理机/认证数据库备份和生产部署待验。

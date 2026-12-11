@@ -18,7 +18,7 @@ jobs:
       - name: Install pinned auth and PostgreSQL candidate
         working-directory: services/webdeck
         run: |
-          npm install --ignore-scripts --no-fund --no-audit
+          npm ci --ignore-scripts --no-fund --no-audit
           npm audit --omit=dev --audit-level=high
       - name: Actual PostgreSQL and HTTPS sessions
         shell: bash

@@ -170,7 +170,13 @@
 
 - Family Tree CN 核心资料能力：新增家谱名称、按根人物绝对辈分存储的字辈、成员备注；沿用现有加密档案格式版本 1 的向后兼容解析与预检/CAS 写入。
 
+- 家谱原版 3D 核心移植候选：MIT g3d 放射布局/交互及本地 Three.js r128，接入真实路径，支持 2D 回退、切换清理，独立浏览器验证待执行。
 
+- #125 3D 候选补 stage 独立层叠上下文及 context loss 状态保护，增加实际缩放、旋转开关与详情遮挡回归。待 CI。
+- #124 已合并 567e20f（#125 直接后续联合 CI 通过；独立网络阶段两次取消）。#125 首轮四项 CI 成功，57 PNG 视觉复核；补稳定帧、移动取景及背面标签可读性，待最新 CI。
+
+
+## WebDeck #122 专项续接
 ## WebDeck #122 专项记录
 ## WebDeck W1 PG17 验收与认证候选
 - 73e1984 四项真实 CI 全成功：Foundation48768130654（459/459、application/OCI/live成功）、W0 48768130649、Business48768130667（三业务联合及天气HTTP200、artifact16512469949）、W1 48768130643/job149925020315。PG17 实际重启映射32768→32769，受限连接重建成功，持久化与独立库 pg_dump/pg_restore 均通过；driver lock artifact16512234809。
@@ -183,7 +189,6 @@
 ## 2026-12-11 · WebDeck #122 W0 候选
 - W0 源码边界已核查：Homarr v2.16.0 精确 c2a11834 的 packages/boards/src/grid/{engine,placement,types}.ts 仅相互引用，具备跨容器、碰撞、resize、事务取消；完整 section-grid / icon-picker 耦合 Mantine、Homarr context/API/auth/translation，不搬整套。Mue 精确 678e1d7 SortableList/SortableItem/DragHandle 使用 dnd-kit + react-icons；QuickLinks 依赖 localStorage/EventBus、默认 icon.horse 外联，禁止直接复用此存储/图标行为。暂定 CSS Grid+dnd-kit，Homarr 纯算法可选、Mue 交互参考；最终以 W0 真实 CI 为准。
 W1 f44405c 实际 PG17 job149924364552：迁移、两客户端、嵌套收藏、CAS/幂等、RLS/权限负例、输入拒绝与真实回滚全部通过；pg_dump 已执行，docker restart 后旧随机映射端口 32768 返回 ECONNREFUSED，备份恢复未执行。仅修复 CI 连接就绪：每次重启/恢复重新读取 Docker 映射端口，并用真实受限 pg 客户端 SELECT 1 进行有界探测，保留原持久化/恢复断言。新 CI 待验。驱动锁 artifact16512039864。
-
 W1 HTTPS 4c746ef CI48770740734/job149933910447：Better Auth 1.7.30 + pg 8.16.3 实际安装35包、npm audit 0、auth schema 迁移成功；操作者创建账户失败（原错误仅脱敏通用消息，HTTPS登录尚未执行）。定位候选为 fs/promises.readFile(0) 不支持数字文件描述符；改为有界 stdin 流读取，记录固定阶段而不泄露凭据/邮件/SQL。保留全部认证负例。同步 main567e20f 的家谱成果，PR已可合并；新CI待验。锁产物16515756972，待冻结。W2 尚未启动。
-
 4958b67 实际 CI：W0 48770964833、PG17 48770964816、Foundation48770964828、Business48770964815 成功；HTTPS48770964832/job149934681194 认证迁移及两账户初始化成功，两个同账号登录成功，第三次成功登录前因同IP已有一次错误密码请求触发429。实际读取 Better Auth v1.7.30 rate-limiter/index.ts：sign-in 特殊规则3次/10秒。测试保留生产规则，明确断言429与Retry-After并等待真实窗口后登录第二账号；不放宽生产限流。新CI待验，W2暂未开始。
+W1 23ccb4e 五工作流真实成功：HTTPS48779034880/job149962300342，PG48779034913，W0 48779034898，Foundation48779034889，Business48779034906。真实 TLS/Better Auth 登录、secure cookie、3次/10秒限流与恢复、双会话共享、跨用户隔离、ETag/CAS/幂等、CSRF、注销撤销和禁注册全部通过；npm audit 0。原始认证 lock artifact16516716053 经字节核对，Git blob aa3dbb3c6d78516c584fc9421c42c066f5e13c6e（17742字节，35包）。提交锁并切换 npm ci；冻结版仍需复验。同步 main acfcc83 的家谱3D成果。W2 下一步收藏桌面，正式跨设备物理机/认证数据库备份和生产部署待验。
