@@ -1,5 +1,7 @@
 # Changelog
 
+- W0 ebc9706 实际验收失败：Foundation 48763268532/application149908385744 TS2307/TS7006，根 tsconfig 纳入隔离实验尚未下载的 upstream；W0 48763268360/job149908384483 键盘落点公告等待超时（run.mjs:9:883），无完整 browser 结果。两次三种 bundle gzip 均 76050/78160/78388 B，原始 Homarr 算法再次通过，200/1000 项 p95 1.887/5.159ms。修复：根 tsconfig 仅排除隔离实验目录，专用 CI 仍执行上游算法与 bundle；pointer 与 keyboard 分开以干净 document 实际执行，等待激活和两帧再按方向/提交，断言最终顺序并记录实际公告、失败截图。保留真实 CI 门槛；W1 尚未启动。
+
 - W0 第一轮 39b54b8：实际 workflow 48762890978/job149907080953，8 个固定上游文件哈希、依赖安装成功；artifact16511402226 已下载复核，npm audit 0 漏洞，锁元数据 MIT/Apache-2.0/0BSD（react-icons 子图标仍需来源许可确认）。esbuild 三个 bundle gzip direct 76050 B、Mue 78160 B、Homarr 78388 B；原始 Homarr 算法跨容器/取消/循环/resize 通过，20次基准 200项 p95 2.215ms，1000项 p95 6.058ms。真实浏览器首组 pointer 已过，键盘复位等待超时（run.mjs:9:611），整体 CI 失败、无浏览器结果/截图。仅修复拖拽结束动画/焦点/键盘激活及落点公告的实际等待，保留排序断言；移动窄屏补可读 CSS。新 head 仍待实际验收。锁证据仅实验，未写生产依赖、W1 未启动。
 
 ## 2026-12-11 · WebDeck #122 W0 候选
