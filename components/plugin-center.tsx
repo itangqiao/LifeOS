@@ -76,7 +76,7 @@ export default function PluginCenter(){
  const filtered=plugins.filter(m=>{const s=statuses.get(m.id);return (m.name+' '+m.id).toLowerCase().includes(query.trim().toLowerCase())&&(statusFilter==='all'||!activation||statusFilter==='enabled'&&s?.effective||statusFilter==='disabled'&&s&&!s.desiredEnabled||statusFilter==='blocked'&&s?.desiredEnabled&&!s.effective);});
  const locked=!!busy||loading;
  const stateLocked=locked||statusError||!activation;
- return <div className="shell"><ProductSidebar snapshot={activation} page="插件管理"/>
+ return <div className="shell"><ProductSidebar snapshot={activation} pending={loading} page="插件管理"/>
  <main className="main"><header className="topbar"><div><Link href="/" className="muted">工作台</Link><ChevronRight size={14}/><strong>插件管理</strong></div><span className="local-label">本地文件 Supervisor</span></header>
  <div className="content"><div className="page-head"><div><h1>插件管理</h1><p className="muted">独立安装包 · 物理卸载 · 业务文件归属</p></div><button className="btn" disabled={locked} onClick={()=>run('刷新列表',load)}><RefreshCw size={15}/>刷新</button></div>
  <div className="manager-summary" aria-label="插件状态概览"><span>已安装 <strong>{activation?plugins.length:'—'}</strong></span><span>已启用 <strong>{enabledCount??'—'}</strong></span><span>依赖暂停 <strong>{blockedCount??'—'}</strong></span><span>已停用 <strong>{activation?plugins.length-(enabledCount??0)-(blockedCount??0):'—'}</strong></span></div><details className="manager-help"><summary>本机安全与操作说明</summary><p>仅可信本机开发。支持静态文件安装、启停、应用入口与开发者预览；动态执行、权限授予、升级和数据库清理尚未开放。安装包完整性校验不代表发布者可信。</p></details>

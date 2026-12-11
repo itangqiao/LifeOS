@@ -35,9 +35,9 @@ export function usePluginWorkspace(){
  },[revision]);
  return {...state,refresh:()=>{setRevision(n=>n+1);}};
 }
-export function PluginAppLinks({snapshot,currentId}:{snapshot:ActivationSnapshot|null;currentId?:string}){
+export function PluginAppLinks({snapshot,currentId,pending=false}:{snapshot:ActivationSnapshot|null;currentId?:string;pending?:boolean}){
  const apps=enabledPluginApps(snapshot);
- return <nav aria-label="已启用应用" className="app-navigation"><p className="nav-caption">已启用应用</p>{apps.map(({manifest:m})=><Link key={m.id} href={pluginAppHref(m.id)} className={'nav-item '+(currentId===m.id?'selected':'')} aria-current={currentId===m.id?'page':undefined} aria-label={m.name} title={m.name}><AppWindow size={18}/><span>{m.name}</span></Link>)}{!apps.length&&<p className="nav-caption app-nav-empty">暂无已启用应用</p>}</nav>;
+ return <nav aria-label="已启用应用" className="app-navigation"><p className="nav-caption">应用</p>{apps.map(({manifest:m})=>{const Icon=appIcons[m.id as keyof typeof appIcons]??AppWindow;return <Link key={m.id} href={pluginAppHref(m.id)} className={'nav-item '+(currentId===m.id?'selected':'')} aria-current={currentId===m.id?'page':undefined} aria-label={m.name} title={m.name}><Icon size={18}/><span>{m.name}</span></Link>})}{!apps.length&&<p className="nav-caption app-nav-empty">{pending?'正在读取应用…':'暂无已启用应用'}</p>}</nav>;
 }
 const appIcons={ 'ai.intelligence':Rss, 'network.diagnostics':Network, 'family.graph':Users };
 const states={unknown:'状态未知',missing:'未安装',disabled:'已停用',blocked:'依赖暂停',ready:'已启用',unsupported:'入口不可用'};

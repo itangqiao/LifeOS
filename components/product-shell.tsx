@@ -1,21 +1,35 @@
 'use client';
 import Link from 'next/link';
-import {useEffect,useState} from 'react';
+import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
 import {Blocks,LayoutDashboard,Package,History,Settings,Sun,Moon,Monitor} from 'lucide-react';
 import {PluginAppLinks} from './plugin-apps';
 import type {ActivationSnapshot} from '@/src/supervisor/filesystem';
-export function ProductSidebar({snapshot,currentId,page,onPage}:{snapshot:ActivationSnapshot|null;currentId?:string;page?:string;onPage?:(page:string)=>void}){
- const [theme,setTheme]=useState<'dark'|'light'|'system'>('dark');
+type Theme='dark'|'light'|'system';
+const ShellContext=createContext<{snapshot:ActivationSnapshot|null;setSnapshot:(s:ActivationSnapshot|null)=>void;theme:Theme;changeTheme:(t:Theme)=>void;collapsed:boolean;toggleCollapsed:()=>void}|null>(null);
+export function ProductShellProvider({children}:{children:ReactNode}){
+ const [snapshot,setSnapshot]=useState<ActivationSnapshot|null>(null),[theme,setTheme]=useState<Theme>('dark'),[collapsed,setCollapsed]=useState(false);
  useEffect(()=>{
   const media=window.matchMedia('(prefers-color-scheme: dark)');
-  function sync(){let next:'dark'|'light'|'system'='dark';try{const saved=localStorage.getItem('lifeos-theme');if(saved==='light'||saved==='system'||saved==='dark')next=saved;}catch{}setTheme(next);document.documentElement.dataset.theme=next==='system'?(media.matches?'dark':'light'):next;}
+  function sync(){let next:Theme='dark';try{const saved=localStorage.getItem('lifeos-theme');if(saved==='light'||saved==='system'||saved==='dark')next=saved;}catch{}setTheme(next);document.documentElement.dataset.theme=next==='system'?(media.matches?'dark':'light'):next;}
   sync();media.addEventListener('change',sync);window.addEventListener('storage',sync);return()=>{media.removeEventListener('change',sync);window.removeEventListener('storage',sync);};
  },[]);
- function changeTheme(next:'dark'|'light'|'system'){setTheme(next);document.documentElement.dataset.theme=next==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):next;try{localStorage.setItem('lifeos-theme',next);}catch{}}
- function item(name:string,Icon:typeof LayoutDashboard){return <button key={name} type="button" className={'nav-item '+(page===name?'selected':'')} aria-current={page===name?'page':undefined} aria-label={name} title={name} onClick={()=>onPage?.(name)}><Icon size={18}/><span>{name}</span></button>;}
+ function changeTheme(next:Theme){setTheme(next);document.documentElement.dataset.theme=next==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):next;try{localStorage.setItem('lifeos-theme',next);}catch{}}
+ useEffect(()=>{document.documentElement.dataset.sidebar=collapsed?'collapsed':'expanded';},[collapsed]);
+ return <ShellContext.Provider value={{snapshot,setSnapshot,theme,changeTheme,collapsed,toggleCollapsed:()=>setCollapsed(v=>!v)}}>{children}</ShellContext.Provider>;
+}
+export function useProductShell(){const shell=useContext(ShellContext);if(!shell)throw Error('missing product shell');return shell;}
+const homeItems=[{name:'概览',href:'/',Icon:LayoutDashboard},{name:'规划目录',href:'/?page=catalog',Icon:Blocks},{name:'操作日志',href:'/?page=audit',Icon:History},{name:'系统设置',href:'/?page=settings',Icon:Settings}];
+const themes=[{value:'light',label:'浅色主题',Icon:Sun},{value:'dark',label:'深色主题',Icon:Moon},{value:'system',label:'跟随系统主题',Icon:Monitor}] as const;
+export function ProductSidebar({snapshot,pending=false,currentId,page}:{snapshot:ActivationSnapshot|null;pending?:boolean;currentId?:string;page?:string}){
+ const shell=useProductShell(),{setSnapshot,theme,changeTheme}=shell;
+ // A previous confirmed list is presentation-only during route loading.
+ // The destination still uses its own fresh status and server authorization.
+ useEffect(()=>{if(!pending)setSnapshot(snapshot);},[pending,snapshot,setSnapshot]);
+ const visible=pending&&!snapshot?shell.snapshot:snapshot;
+ function item({name,href,Icon}:typeof homeItems[number]){return <Link key={name} href={href} className={'nav-item '+(page===name?'selected':'')} aria-current={page===name?'page':undefined} aria-label={name} title={name}><Icon size={18}/><span>{name}</span></Link>;}
  return <aside className="sidebar"><Link href="/" className="brand" aria-label="LifeOS 首页"><span className="brand-mark"><Blocks size={22}/></span><div className="brand-copy"><strong>LifeOS</strong><small>个人工作台</small></div></Link>
- <nav className="primary-navigation" aria-label="工作空间"><p className="nav-caption">工作空间</p>{onPage?item('概览',LayoutDashboard):<Link href="/" className="nav-item" title="工作台" aria-label="工作台"><LayoutDashboard size={18}/><span>概览</span></Link>}</nav>
- <PluginAppLinks snapshot={snapshot} currentId={currentId}/>
- <nav className="management-navigation" aria-label="管理"><p className="nav-caption">管理</p><Link href="/plugins" aria-label="插件管理" title="插件管理" className={'nav-item '+(page==='插件管理'?'selected':'')} aria-current={page==='插件管理'?'page':undefined}><Package size={18}/><span>插件管理</span></Link>{onPage&&<>{item('规划目录',Blocks)}{item('操作日志',History)}{item('系统设置',Settings)}</>}</nav>
- <div className="sidebar-end"><button type="button" className="nav-item theme-toggle" aria-label={theme==='dark'?'切换浅色主题':'切换深色主题'} title={theme==='dark'?'切换浅色主题':'切换深色主题'} onClick={()=>changeTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>}<span>{theme==='dark'?'浅色主题':'深色主题'}</span></button><button type="button" className="nav-item theme-toggle" aria-label="跟随系统主题" aria-pressed={theme==='system'} title="跟随系统主题" onClick={()=>changeTheme('system')}><Monitor size={18}/><span>跟随系统</span></button><div className="sidebar-bottom">本地实例 · LifeOS</div></div></aside>;
+ <nav className="primary-navigation" aria-label="工作空间"><p className="nav-caption">工作空间</p>{item(homeItems[0])}</nav>
+ <PluginAppLinks snapshot={visible} currentId={currentId} pending={pending&&!visible}/>
+ <nav className="management-navigation" aria-label="管理"><p className="nav-caption">管理</p><Link href="/plugins" aria-label="插件管理" title="插件管理" className={'nav-item '+(page==='插件管理'?'selected':'')} aria-current={page==='插件管理'?'page':undefined}><Package size={18}/><span>插件管理</span></Link>{homeItems.slice(1).map(item)}</nav>
+ <div className="sidebar-end"><div className="theme-choices" role="radiogroup" aria-label="主题">{themes.map(({value,label,Icon})=><label key={value} className="theme-choice" title={label}><input type="radio" name="lifeos-theme" aria-label={label} checked={theme===value} onChange={()=>changeTheme(value)}/><Icon size={18} aria-hidden="true"/></label>)}</div></div></aside>;
 }
