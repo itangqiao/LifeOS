@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
+import {mkdir} from 'node:fs/promises';
+const screenshotDir=process.env.LIFEOS_VISUAL_DIR;
+if(screenshotDir)await mkdir(screenshotDir,{recursive:true});
+async function capture(page,name){if(screenshotDir)await page.screenshot({path:join(screenshotDir,name+'.png'),fullPage:true,animations:'disabled'});}
+async function noOverflow(page){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow at '+page.viewportSize()?.width);}
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const base='http://127.0.0.1:3000', origin='http://127.0.0.1:3001';
 const apps=[{id:'ai.intelligence',name:'AI 产品情报',file:process.argv[2],heading:'AI 产品情报'},{id:'network.diagnostics',name:'网络诊断中心',file:process.argv[3],heading:'网络诊断中心'},{id:'family.graph',name:'亲属关系图谱',file:process.argv[4],heading:'亲属关系图谱'}];
@@ -29,16 +34,31 @@ try{
   await nav(home).getByRole('link',{name:a.name,exact:true}).waitFor();
  }
  assert.equal(await nav(home).getByRole('link').count(),3);await guide.getByText('已启用',{exact:true}).first().waitFor();assert.equal(await guide.getByText('已启用',{exact:true}).count(),3);
- for(const size of [{width:1280,height:900},{width:390,height:844}]){
+ for(const size of [{width:1280,height:900},{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
   const page=await browser.newPage({viewport:size});
   for(const a of apps){
    await page.goto(base);
-   await page.getByRole('region',{name:'我的应用'}).getByRole('link',{name:new RegExp(a.name)}).click();
+   await page.getByRole('button',{name:'切换浅色主题'}).click();
+   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+   await page.getByRole('button',{name:'切换深色主题'}).click();
+   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+   await page.emulateMedia({colorScheme:'light'});
+   await page.getByRole('button',{name:'跟随系统主题'}).click();
+   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+   await page.emulateMedia({colorScheme:'dark'});
+   await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
+   await page.getByRole('button',{name:'切换深色主题'}).click();
+   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+   const appLink=page.getByRole('region',{name:'我的应用'}).getByRole('link',{name:a.name+' · 打开应用',exact:true});
+   await appLink.waitFor();
+   if(a.id==='ai.intelligence'){await noOverflow(page);await capture(page,'home-'+size.width+'-dark');await page.getByRole('button',{name:'切换浅色主题'}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'home-'+size.width+'-light');await page.getByRole('button',{name:'切换深色主题'}).click();}
+   await appLink.click();
    await page.waitForURL(base+'/apps/'+a.id);
    const iframe=page.locator('iframe[title="'+a.name+' 应用页面"]');
    await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');assert.equal(await iframe.getAttribute('src'),origin+'/view/'+a.id);
    const frame=page.frameLocator('iframe[title="'+a.name+' 应用页面"]');
    await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
+   await capture(page,a.id+'-'+size.width+'-dark');
    assert.equal(await frame.locator('script').count(),0);
    const external=page.getByRole('link',{name:'新标签查看'});assert.equal(await external.getAttribute('href'),origin+'/view/'+a.id);assert.equal(await external.getAttribute('rel'),'noopener noreferrer');
    const refreshResponse=page.waitForResponse(r=>r.url()===origin+'/view/'+a.id&&r.status()===200);await page.getByRole('button',{name:'刷新页面',exact:true}).click();await refreshResponse;await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
@@ -46,7 +66,7 @@ try{
     await page.getByRole('button',{name:'任务与每日调度',exact:true}).click();
     const tasks=page.getByRole('region',{name:'业务任务记录'});
     await tasks.waitFor();await tasks.getByRole('region',{name:'每日情报调度设置'}).waitFor();
-    await tasks.getByRole('button',{name:'发起情报刷新'}).waitFor();
+    await tasks.getByRole('button',{name:'发起情报刷新'}).waitFor();await capture(page,'ai-tasks-'+size.width+'-dark');
     assert.equal(await iframe.count(),0);
     assert.equal(await page.getByRole('button',{name:'刷新页面',exact:true}).count(),0);
     assert.equal(await page.getByRole('button',{name:'任务与每日调度',exact:true}).getAttribute('aria-pressed'),'true');
@@ -54,10 +74,19 @@ try{
     await page.getByRole('button',{name:'情报报告',exact:true}).click();
     await iframe.waitFor();await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
     assert.equal(await tasks.count(),0);
+    await page.getByRole('button',{name:'收件箱',exact:true}).click();
+    const inbox=page.getByRole('region',{name:'本地情报收件箱'});await inbox.waitFor();
+    await inbox.getByText('首次实际日报入箱后显示记录。',{exact:true}).waitFor();await capture(page,'ai-inbox-'+size.width+'-dark');
+    assert.equal(await iframe.count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.getByRole('button',{name:'情报报告',exact:true}).click();await iframe.waitFor();
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
-  await page.close();
+  await page.goto(base+'/plugins');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await noOverflow(page);await capture(page,'manager-'+size.width+'-dark');
+  const filter=page.getByRole('combobox',{name:'筛选插件状态'});await filter.selectOption('disabled');await page.getByText('没有匹配插件',{exact:true}).waitFor();await filter.selectOption('enabled');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await filter.selectOption('all');
+  await page.getByRole('button',{name:'切换浅色主题'}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'manager-'+size.width+'-light');await page.reload();await page.getByRole('button',{name:'切换深色主题'}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+  await filter.focus();await page.keyboard.press('Tab');assert.ok(await page.evaluate(()=>document.activeElement instanceof HTMLInputElement&&document.activeElement.getAttribute('aria-label')==='搜索插件'));await noOverflow(page);await page.close();
  }
  await home.getByRole('button',{name:'规划目录',exact:true}).click();
  await home.getByText('历史规划目录仅供查阅',{exact:false}).waitFor();
@@ -66,6 +95,14 @@ try{
  const ai=await browser.newPage();await ai.goto(base+'/apps/'+apps[0].id);
  await ai.getByRole('button',{name:'任务与每日调度',exact:true}).click();
  const aiTasks=ai.getByRole('region',{name:'业务任务记录'});await aiTasks.waitFor();
+ const failHealth=route=>route.fulfill({status:503,contentType:'application/json',body:'{}'});
+ await ai.route(base+'/api/plugins?health=static',failHealth);
+ await ai.waitForResponse(r=>r.url()===base+'/api/plugins?health=static'&&r.status()===503);
+ await aiTasks.waitFor();assert.equal(await aiTasks.count(),1);
+ await ai.getByRole('button',{name:'情报报告',exact:true}).click();
+ await ai.getByText('独立页面服务不可用或存储不匹配。',{exact:false}).waitFor();
+ await ai.getByRole('button',{name:'任务与每日调度',exact:true}).click();await aiTasks.waitFor();
+ await ai.unroute(base+'/api/plugins?health=static',failHealth);
  const failStatus=route=>route.fulfill({status:503,contentType:'application/json',body:'{}'});
  await ai.route(base+'/api/plugins',failStatus);
  await ai.getByRole('heading',{name:'应用状态暂不可用'}).waitFor({timeout:15000});

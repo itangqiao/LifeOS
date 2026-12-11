@@ -44,7 +44,10 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'inbox overflow at '+width);
   await inboxRegion.getByRole('link',{name:'返回 AI 情报',exact:true}).click();
   await page.waitForURL(base+'/apps/ai.intelligence');
-  await page.getByRole('region',{name:'AI 情报工作区'}).waitFor();
+  const workspace=page.getByRole('region',{name:'AI 情报工作区'});await workspace.waitFor();
+  await workspace.getByRole('button',{name:'收件箱',exact:true}).click();
+  const embedded=page.getByRole('region',{name:'本地情报收件箱'});await embedded.getByText(receipt.title,{exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'embedded inbox overflow at '+width);
   console.log('Native AI history and inbox same persisted candidate passed width '+width);
   await page.close();
  }

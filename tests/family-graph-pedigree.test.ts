@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseFamily} from '../plugins/family-graph/src/model.ts';
+import {projectPedigree} from '../plugins/family-graph/src/pedigree.ts';
+const f=parseFamily({focus:'ego',people:[{id:'ego',name:'我',sex:'male'},{id:'dad',name:'父',sex:'male'},{id:'mom',name:'母',sex:'female'},{id:'grand',name:'祖父',sex:'male'},{id:'maternal',name:'外祖母',sex:'female'},{id:'wife',name:'妻',sex:'female'},{id:'inlaw',name:'岳父',sex:'male'},{id:'sib',name:'同胞',sex:'female'},{id:'other',name:'未知',sex:'unknown'}],links:[{from:'dad',to:'ego',kind:'parent'},{from:'mom',to:'ego',kind:'parent'},{from:'grand',to:'dad',kind:'parent'},{from:'maternal',to:'mom',kind:'parent'},{from:'ego',to:'wife',kind:'spouse'},{from:'inlaw',to:'wife',kind:'parent'},{from:'dad',to:'sib',kind:'parent'},{from:'mom',to:'sib',kind:'parent'}]});
+const calculate=({text}:{text:string})=>[text];
+test('generation and side follow recorded paths, preserve disconnected members and regional evidence',()=>{
+ const rows=projectPedigree(f,'ego',calculate,'luzhou','yongchuan','all');
+ const row=(id:string)=>rows.find(r=>r.id===id)!;
+ assert.deepEqual([row('ego').generation,row('ego').side],[0,'core']);
+ assert.deepEqual([row('dad').generation,row('dad').side],[1,'core']);
+ assert.deepEqual([row('grand').generation,row('grand').side],[2,'pat']);
+ assert.deepEqual([row('maternal').generation,row('maternal').side],[2,'mat']);
+ assert.deepEqual([row('inlaw').generation,row('inlaw').side],[1,'inlaw']);
+ assert.deepEqual([row('sib').generation,row('sib').side],[0,'core']);
+ assert.deepEqual([row('other').generation,row('other').side],[null,'unknown']);
+ assert.equal(row('dad').comparison.left[0].term,'老汉儿');
+ assert.equal(row('dad').comparison.right[0].usage,'historical');
+ const shifted=projectPedigree(f,'dad',calculate,'luzhou','yongchuan','all');
+ assert.equal(shifted.find(r=>r.id==='ego')!.generation,-1);
+ assert.equal(f.focus,'ego');
+ assert.throws(()=>projectPedigree(f,'ego',calculate,'luzhou','luzhou','all'));
+});

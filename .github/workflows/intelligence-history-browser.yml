@@ -32,7 +32,11 @@ jobs:
       - name: Install pinned Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/lifeos-ai-history-browser" --no-save --no-package-lock --ignore-scripts playwright@1.56.1
-          "$RUNNER_TEMP/lifeos-ai-history-browser/node_modules/.bin/playwright" install --with-deps chromium
+          # The pinned hosted runner already includes browser libraries. Try the
+          # browser-only install first; if a library is missing, use Playwright's
+          # dependency installer without bypassing package signature checks.
+          "$RUNNER_TEMP/lifeos-ai-history-browser/node_modules/.bin/playwright" install chromium
+          node -e 'const {chromium}=require(process.argv[1]); (async()=>{const b=await chromium.launch();await b.close()})().catch(e=>{console.error(e);process.exit(1)})' "$RUNNER_TEMP/lifeos-ai-history-browser/node_modules/playwright" || "$RUNNER_TEMP/lifeos-ai-history-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Real HTTP and browser with isolated private archive fixture
         shell: bash
         run: |
