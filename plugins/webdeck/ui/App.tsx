@@ -2,10 +2,10 @@ import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from 'react
 import {DndContext,closestCenter,pointerWithin,useDroppable,type CollisionDetection,KeyboardSensor,PointerSensor,useSensor,useSensors,type DragEndEvent} from '@dnd-kit/core';
 import {SortableContext,rectSortingStrategy,sortableKeyboardCoordinates,useSortable} from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
-import {validateWorkspace,revision,type Workspace,type WorkspaceMutation} from '../../../plugins/webdeck/core/model.ts';
-import {tiles,nextPosition,putBoard,putFolder,putBookmark,removeItem,reorderTiles,moveTile,resizeTile,type Tile} from '../../../plugins/webdeck/core/desktop.ts';
+import {validateWorkspace,revision,type Workspace,type WorkspaceMutation} from '../core/model.ts';
+import {tiles,nextPosition,putBoard,putFolder,putBookmark,removeItem,reorderTiles,moveTile,resizeTile,type Tile} from '../core/desktop.ts';
 import {compressImage} from './image-upload';
-import {exportJson,exportHtml,parseImport,mergeImport} from '../../../plugins/webdeck/core/transfer.ts';
+import {exportJson,exportHtml,parseImport,mergeImport} from '../core/transfer.ts';
 type Snapshot={revision:number;workspace:Workspace};
 type Editor={kind:'board'|'folder'|'bookmark';id:string;title:string;url:string;destination:string;image?:string};
 const dropPrefix='folder-drop:';

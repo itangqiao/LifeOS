@@ -12,10 +12,23 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "react": [
+        "./node_modules/@types/react/index.d.ts"
+      ],
+      "react/*": [
+        "./node_modules/@types/react/*"
+      ],
+      "@dnd-kit/*": [
+        "./node_modules/@dnd-kit/*"
+      ]
+    }
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.tsx"
+    "src/**/*.tsx",
+    "../../plugins/webdeck/ui/**/*.ts",
+    "../../plugins/webdeck/ui/**/*.tsx"
   ]
 }

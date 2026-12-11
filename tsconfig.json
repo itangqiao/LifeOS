@@ -39,6 +39,7 @@
   "exclude": [
     "node_modules",
     "experiments/webdeck-w0",
-    "services/webdeck-ui"
+    "services/webdeck-ui",
+    "plugins/webdeck/ui"
   ]
 }
