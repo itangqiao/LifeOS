@@ -31,7 +31,7 @@ try{
  let w=await open(page);await w.getByRole('button',{name:'新建我的家谱'}).waitFor();await capture(page,'family-native-empty-1280');
  const calculator=w.getByRole('region',{name:'称谓计算器'});await calculator.getByRole('button',{name:'男',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.getByText('爷爷',{exact:true}).waitFor();await calculator.getByText('孙子',{exact:true}).waitFor();await calculator.getByRole('button',{name:'退一步',exact:true}).click();await calculator.getByText('爸爸',{exact:true}).last().waitFor();await calculator.getByRole('button',{name:'清空计算',exact:true}).click();
  assert.equal((await snap(page)).family,null);
- await w.getByRole('button',{name:'新建我的家谱'}).click();await w.locator('[data-person="ego"]').waitFor();
+ await w.getByRole('button',{name:'新建我的家谱'}).click();await w.locator('[data-person="ego"]').filter({hasText:'小明'}).waitFor();assert.equal((await snap(page)).family.people[0].name,'小明');
  await edit(w,'虚构本人');await save(w);
  await w.getByRole('button',{name:'添加亲属',exact:true}).click();
  let editor=w.getByRole('region',{name:'家谱编辑'});await editor.getByRole('button',{name:'爸爸',exact:true}).click();assert.equal(await editor.getByLabel('性别',{exact:true}).inputValue(),'male');assert.equal(await editor.getByLabel('亲属关系',{exact:true}).inputValue(),'parent');await editor.getByLabel('姓名',{exact:true}).fill('虚构父亲');await editor.getByLabel('性别',{exact:true}).selectOption('male');await editor.getByLabel('亲属关系',{exact:true}).selectOption('parent');await editor.getByLabel('亲子类型',{exact:true}).selectOption('biological');await editor.getByRole('button',{name:'预检修改'}).click();
