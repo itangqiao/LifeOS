@@ -29,3 +29,8 @@
 - D #108 head 7a3efaa 已提供 /api/network-task 固定 preview/run/GET/cancel 接口，查询时 CI 尚无结果。Core #107 0e1b337 未合并，公共入口由 Core 接入。
 - 新增默认导出 NetworkProductWorkspace（components/network-product-workspace.tsx），实际服务端预览核对规范参数后明确确认；运行期间每 1.5 秒读取真实收据，独立取消；只在 sessionStorage 保留 UUID，不保存网络报告；读取失败隐藏证据并暂停操作，未知响应不自动重试。停止本页跟踪需要明确确认，不删除/重试/取消服务器任务。Core 仅在已启用网络应用正式入口挂载组件，原静态报告兼容保留，生命周期/状态异常须卸载组件。
 - 新切片 CI 与 D/Core 联合 Chromium 待执行。无用户本机网络访问、无真实网络结果；无共享文件、依赖锁、P1/P2 修改。已明确 100 份私有收据上限及保留策略由 D/Core 继续验收。
+
+## B-22 · 联合验收候选
+- #108 343c4c7 Foundation 48733958593、Business 48733958600、Family 48733958624 成功，已合并；#110 fd95936 Foundation 48733805645、Business 48733805644 成功。Core #107 c7cf8b1 Foundation 48734078724、Business 48734078726 成功，查询时尚未合并且正式网络 Tab 未挂载。
+- 本次基于 main 3525edb4f67f7aea7dae85f25875095b37c92c9e 双父同步 #110，仅 B 原有三文件及网络专项验收新增，保留并行成果。新增 live-product-http.mjs，实际 Next 本机 HTTP、安装 fixture 仅作插件资格、生产 collectors 运行固定基础及 MTR IPv4、独立私有临时 store；检查预览/确认/同源/任意目标拒绝/事件/收据权限/重放/停用。日志只输出脱敏状态、数量、目标回应枚举，实际报告不提交、不上传；真实网络成功要求至少一个 TLS 成功与 MTR 有跳点证据。失败保留实际门禁，CI 尚未执行。
+- Core #97 评论 7613094987、D #101 评论 7613095563、#99 评论 7613096209 已协调入口与验收。真实 Chromium 正式网络 Tab、用户本机代理及目标侧双主机仍待；CI runner 网络不能代表用户网络。P1/P2 暂停。

@@ -4,14 +4,48 @@ import {once} from 'node:events';
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
-const server=spawn(process.execPath,['--experimental-strip-types','plugins/family-graph/prototype.mjs'],{stdio:['ignore','pipe','inherit']});
-let browser;
+let browser,server;
+async function start(){
+ server=spawn(process.execPath,['--experimental-strip-types','plugins/family-graph/prototype.mjs'],{stdio:['ignore','pipe','inherit']});
+ return new Promise((resolve,reject)=>{let data='';const timeout=setTimeout(()=>reject(Error('prototype timeout')),10000);server.stdout.on('data',chunk=>{data+=chunk;const m=data.match(/FAMILY_PROTOTYPE_URL=(http:\/\/127\.0\.0\.1:\d+)/);if(m){clearTimeout(timeout);resolve(m[1]);}});server.once('exit',()=>{clearTimeout(timeout);reject(Error('prototype exited'));});});
+}
 try{
- const url=await new Promise((resolve,reject)=>{let data='';const timeout=setTimeout(()=>reject(Error('prototype timeout')),10000);server.stdout.on('data',chunk=>{data+=chunk;const m=data.match(/FAMILY_PROTOTYPE_URL=(http:\/\/127\.0\.0\.1:\d+)/);if(m){clearTimeout(timeout);resolve(m[1]);}});server.once('exit',()=>{clearTimeout(timeout);reject(Error('prototype exited'));});});
  browser=await chromium.launch({headless:true});
  for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
+  const url=await start();
   const page=await browser.newPage({viewport});
   await page.goto(url);
+  await page.locator('.pedigree-card').first().waitFor();
+  assert.equal(await page.locator('.pedigree-card').count(),5);
+  assert.match(await page.locator('.pedigree-table thead').innerText(),/父系.*本家.*母系.*姻亲/s);
+  assert.equal(await page.locator('.pedigree-couple').count(),1);
+  const father=page.locator('.pedigree-card[data-person="father"]');
+  assert.match(await father.innerText(),/老汉儿/);assert.match(await father.innerText(),/爹（历史）/);
+  await father.click();await page.locator('#pedigree-center').click();
+  await page.locator('.pedigree-card[data-person="father"]').getByText('本人',{exact:true}).waitFor();
+  await page.locator('#pedigree-home').click();
+  await page.locator('.pedigree-card[data-person="ego"]').getByText('本人',{exact:true}).waitFor();
+  await page.locator('#pedigree-right').selectOption('hejiang');
+  await page.locator('.pedigree-card[data-person="father"]').getByText(/合江：/).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.locator('.pedigree-card[data-person="ego"]').click();
+  await page.locator('#pedigree-relative').click();
+  assert.equal(await page.locator('#member').inputValue(),'ego');
+  assert.match(await page.locator('#new-id').inputValue(),/^[a-f0-9-]{36}$/);
+  const relativeId=await page.locator('#new-id').inputValue();
+  await page.locator('#relative-direction').selectOption('child');
+  await page.locator('#kind').selectOption('biological');
+  await page.locator('#name').fill('虚构子女');await page.locator('#sex').selectOption('female');
+  await page.locator('#preview').click();await page.locator('#apply:enabled').waitFor();
+  assert.match(await page.locator('#preview-result').innerText(),/成员 5 → 6，关系 5 → 6/);
+  await page.locator('#apply').click();
+  await page.locator('.pedigree-card[data-person="'+relativeId+'"]').waitFor();
+  assert.match(await page.locator('#pedigree-person').innerText(),/虚构子女/);
+  await page.getByRole('button',{name:'成员编辑',exact:true}).click();
+  await page.locator('#undo').click();await page.getByText('已撤销',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'家族辈分谱',exact:true}).click();
+  await page.locator('.pedigree-card').first().waitFor();assert.equal(await page.locator('.pedigree-card').count(),5);
+  await page.getByRole('button',{name:'家谱图谱',exact:true}).click();
   await page.locator('.node').first().waitFor();
   assert.equal(await page.locator('.node').count(),5);
   assert.equal((await page.request.post(url+'/api',{data:{op:'view'}})).status(),403);
@@ -20,6 +54,33 @@ try{
   assert.equal((await page.request.post(url+'/api',{headers:{...headers,origin:'https://example.invalid'},data:{op:'view'}})).status(),403);
   assert.equal((await page.request.post(url+'/api',{headers,data:{op:'apply',revision:'stale',patch:[]}})).status(),409);
   assert.equal((await page.request.post(url+'/api',{headers,data:{op:'dictionary',query:'x'.repeat(33000),scope:'all'}})).status(),413);
+  await page.getByRole('button',{name:'成员目录',exact:true}).click();
+  await page.locator('#directory-search').fill('father');
+  assert.equal(await page.locator('#directory-list button').count(),2); // father and grandfather
+  await page.locator('#directory-search').fill('示例父亲');
+  assert.equal(await page.locator('#directory-list button').count(),1);
+  assert.equal(await page.locator('#directory-list button').first().getAttribute('data-member'),'father');
+  assert.match(await page.locator('#directory-relations').innerText(),/子女/);
+  await page.locator('#directory-search').fill('no-such-member');
+  assert.equal(await page.locator('#directory-name').innerText(),'暂无匹配成员');
+  assert.equal(await page.locator('#directory-actions').isVisible(),false);
+  await page.locator('#directory-search').fill('示例父亲');
+  await page.locator('#directory-edit').click();
+  assert.equal(await page.locator('#member').inputValue(),'father');
+  await page.getByRole('button',{name:'成员目录',exact:true}).click();
+  await page.locator('#directory-link').click();
+  assert.equal(await page.locator('#operation').inputValue(),'add-link');
+  assert.notEqual(await page.locator('#target').inputValue(),'father');
+  await page.getByRole('button',{name:'成员目录',exact:true}).click();
+  await page.locator('#directory-pair').click();
+  await page.locator('#pair-comparison table').waitFor();
+  assert.equal(await page.locator('#from').inputValue(),'father');
+  await page.getByRole('button',{name:'成员目录',exact:true}).click();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.locator('#directory-graph').click();
+  await page.locator('.edge.highlight').first().waitFor();
+  await page.locator('#reset').click();
+  await page.locator('.edge.highlight').first().waitFor({state:'detached'});
   await page.getByRole('button',{name:'放大',exact:true}).click();
   const n=page.locator('.node[data-id="father"]');
   await n.scrollIntoViewIfNeeded();await n.focus();await page.keyboard.press('Enter');
@@ -101,6 +162,7 @@ try{
   assert.equal(await page.locator('#member option[value="'+id+'"]').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.close();
+  if(server.exitCode===null){server.kill();await once(server,'exit');}server=null;
  }
  console.log('Fictional workbench Chromium: graph, zoom, path, pair and in-memory edit passed.');
-}finally{await browser?.close();if(server.exitCode===null){server.kill();await once(server,'exit');}}
+}finally{await browser?.close();if(server&&server.exitCode===null){server.kill();await once(server,'exit');}}
