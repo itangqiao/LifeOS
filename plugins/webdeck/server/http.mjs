@@ -1,7 +1,7 @@
 import {readWorkspace,mutateWorkspace,WorkspaceUnavailable,OperationReuse,WorkspaceCommitUncertain} from './repository.ts';
 import {validateMutation,InvalidWorkspace,limits} from '../core/model.ts';
 import {webdeckEmbedParent,webdeckOrigin} from '../../../src/modules/webdeck-entry.ts';
-const authRoutes=new Map([['/api/auth/sign-in/email','POST'],['/api/auth/sign-out','POST'],['/api/auth/get-session','GET']]);
+const authMethods=[['sign-in/email','POST'],['sign-out','POST'],['get-session','GET']];
 const etag=rev=>'"wd-'+rev+'"';
 function headers(res){res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Cross-Origin-Resource-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');}
 function json(res,status,data,extra={}){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8',...extra});res.end(JSON.stringify(data));}
@@ -18,19 +18,23 @@ function authHeaders(req,origin){
  // Never trust client-supplied forwarded/real-IP headers.
  h.set('x-real-ip',req.socket.remoteAddress||'127.0.0.1');h.set('host',new URL(origin).host);return h;
 }
-export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin,hostActivation}){
+export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin,hostActivation,nativeHost=false}){
  const origin=webdeckOrigin(baseURL);if(!origin)throw Error('WebDeck requires a fixed HTTPS origin');
  const host=new URL(origin).host;
  const parent=webdeckEmbedParent(origin,embedParentOrigin);
  if(embedParentOrigin&&!parent)throw Error('invalid WebDeck embed parent');
- if(hostActivation&&(typeof hostActivation!=='function'||!parent))throw Error('host activation requires an exact embed parent');
+ if(nativeHost&&(typeof hostActivation!=='function'||embedParentOrigin))throw Error('native host requires activation and no embed origin');
+ if(!nativeHost&&hostActivation&&(typeof hostActivation!=='function'||!parent))throw Error('host activation requires an exact embed parent');
+ const authPrefix=nativeHost?'/api/webdeck/auth/':'/api/auth/';
+ const authRoutes=new Map(authMethods.map(([path,method])=>[authPrefix+path,method]));
  const assertActive=async()=>{if(hostActivation&&!await hostActivation())throw new HttpError(403,'plugin_inactive');};
  return async(req,res)=>{
   headers(res);
   try{
    if(!req.socket.encrypted||req.headers.host!==host)throw new HttpError(403,'invalid_host_or_transport');
    if(req.headers.origin!==undefined&&req.headers.origin!==origin)throw new HttpError(403,'invalid_origin');
-   if(req.headers['sec-fetch-site']==='cross-site')throw new HttpError(403,'cross_site');
+   const site=req.headers['sec-fetch-site'];
+   if(site==='cross-site'||(nativeHost&&site!==undefined&&site!=='same-origin'&&site!=='none'))throw new HttpError(403,'cross_site');
    const target=req.url||'/';if(!target.startsWith('/')||target.startsWith('//')||target.includes('\\'))throw new HttpError(400,'invalid_path');
    const url=new URL(target,origin);const path=url.pathname,method=req.method;
    if(url.search||url.hash)throw new HttpError(400,'unexpected_query');
@@ -41,6 +45,12 @@ export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin,h
     await assertActive();
     if(path==='/')throw new HttpError(403,'lifeos_host_required');
    }
+   if(nativeHost&&path==='/api/webdeck/license'){
+    if(method!=='GET')throw new HttpError(405,'method_not_allowed');
+    const asset=assets?.get('/licenses/homarr-grid.txt');if(!asset)throw new HttpError(404,'not_found');
+    res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});res.end(asset.body);return;
+   }
+   if(nativeHost&&!authRoutes.has(path)&&path!=='/api/webdeck/workspace'&&path!=='/api/webdeck/mutations')throw new HttpError(404,'not_found');
    if(path==='/embed'){
     if(!parent||method!=='GET'||req.headers['sec-fetch-dest']!=='iframe'||req.headers['sec-fetch-site']!=='same-site'||!assets?.has('/'))throw new HttpError(403,'embed_denied');
     const asset=assets.get('/');

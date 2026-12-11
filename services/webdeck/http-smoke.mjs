@@ -57,4 +57,22 @@ try{
  assert.equal((await get('/api/webdeck/workspace',a)).status,401);
  assert.equal((await get('/api/webdeck/workspace',b)).status,200);
  console.log('Actual HTTPS Better Auth sign-in, secure cookies, independent sessions, two clients, ETag, CAS, idempotency, owner isolation, CSRF, revoked session and denied signup passed');
+ // Native host transport candidate: reuse the same PG accounts and workspace,
+ // issue a new host-only cookie, reject old isolated cookies and same-site siblings.
+ const prior=await (await get('/api/webdeck/workspace',b)).json();let active=true;
+ const nativeAuth=authInstance({baseURL,secret,database:authPool,nativeHost:true});
+ handler=createWebDeckHandler({baseURL,auth:nativeAuth,db:repositoryDatabase(business),nativeHost:true,hostActivation:async()=>active});
+ assert.equal((await get('/api/webdeck/workspace',b)).status,401);
+ assert.equal((await post('/api/auth/sign-in/email',{email:emails[0],password})).status,404);
+ assert.equal((await post('/api/webdeck/auth/sign-up/email',{email:emails[0],password})).status,404);
+ assert.equal((await post('/api/webdeck/auth/sign-in/email',{email:emails[0],password},undefined,{'Sec-Fetch-Site':'same-site'})).status,403);
+ const login=await post('/api/webdeck/auth/sign-in/email',{email:emails[0],password});assert.equal(login.status,200,await login.clone().text());
+ const nativeCookies=login.headers.getSetCookie();assert.ok(nativeCookies.some(c=>/lifeos-webdeck/.test(c)&&/HttpOnly/i.test(c)&&/Secure/i.test(c)&&/SameSite=Lax/i.test(c)&&!/(?:^|;\s*)Domain=/i.test(c)));
+ const nativeCookie=nativeCookies.map(c=>c.split(';')[0]).join('; ');
+ assert.deepEqual(await (await get('/api/webdeck/workspace',nativeCookie)).json(),prior);
+ assert.equal((await get('/api/webdeck/workspace',nativeCookie,{'Sec-Fetch-Site':'same-site'})).status,403);
+ assert.equal((await save(nativeCookie,99,prior.revision,'Rejected',{Origin:'https://evil.invalid'})).status,403);
+ active=false;assert.equal((await get('/api/webdeck/workspace',nativeCookie)).status,403);
+ active=true;assert.equal((await post('/api/webdeck/auth/sign-out',{},nativeCookie)).status,200);assert.equal((await get('/api/webdeck/workspace',nativeCookie)).status,401);
+ console.log('Native host HTTPS candidate: existing account/workspace preserved, new host-only cookie, old cookie rejected, same-site/CSRF/disable/revoke denied');
 }finally{await new Promise(r=>server.close(r));await Promise.allSettled([admin.end(),authPool.end(),business.end()]);}
