@@ -37,3 +37,7 @@
 
 ### C-01 真实验收与添加亲属
 84a0556 push 48733198937 job149807212757：60/60、80 人/160 边、双视角 2511 ms、加密备份恢复、静态桌面手机通过；动态测试第41行精确姓名为0，原因高度符合两个 viewport 共用同一可修改内存 fixture（前一视口已改名父亲）。改为每个 viewport 独立进程，保留原搜索精确断言。新增卡片「添加亲属」，用现有 revision/preview/apply 原子批次 add-person+add-link；父母/子女方向和亲子类型明确，配偶单独建边，未知默认待确认，随机 UUID，确认后返回辈分谱，撤销一次可移除整批；已有成员关联继续使用原操作。新增真实 Chromium 两视口操作和撤销断言。当前新提交 CI 待验，正式宿主仍由 D/Core 协调；不开放静态沙箱。
+
+## C 正式工作区候选（#100 / #114）
+基线 3ef1a8b，D #114 已合并 4c46594。新增 components/family-product-workspace.tsx（默认导出）及独立样式，固定 /api/family-archive：显式初始化、服务端预检+确认、重读、版本冲突重读且不自动重试；加密文件下载/恢复预检+显式覆盖。复用 #103 projectPedigree/projectGraph/queryPair/dialect、原 patch，不重复存储。按原四分区/待确认行及配偶配对呈现；React 适配原生 Shell，连线为已有投影的固定辈分位置和缩放，独立编辑器 Graphviz 拖拽保留。关系计算器采用同版本 1.2.9 上游 MIT ESM 固定 blob，原版权和来源记录在 vendor；不改根依赖、不请求 CDN。私有档案/口令仅内存，不进入浏览器存储。已有宿主负责停用和卸载 keep/purge。
+新增 tests/family-graph-browser-calculator.test.ts，scripts/family-workspace-browser-smoke.mjs：只允许隔离临时 store，实际 HTTP、Chromium、初始化、亲属、冲突、加密备份/恢复、移动端、停用及重装。Core 注册组件后需在其现有 business workflow 中调用（LIFEOS_DATA_DIR、LIFEOS_PLUGIN_HOME、LIFEOS_BROWSER_TOOLS 与既有 fixture），补 purge 联合验收。未更改共享 plugin-workspace、workflow、锁；未执行本轮 CI/正式浏览器，本机未访问。Core 负责统一共享文档及入口；P1/P2 暂停。
