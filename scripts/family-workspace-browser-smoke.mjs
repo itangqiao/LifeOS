@@ -11,7 +11,7 @@ const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.js
 const base='http://127.0.0.1:3000',id='family.graph',root=process.env.LIFEOS_PLUGIN_HOME;
 assert.ok(root&&process.argv[2]&&process.env.LIFEOS_DATA_DIR,'isolated store required');
 assert.equal(root,join(process.env.LIFEOS_DATA_DIR,'plugin-store'));
-const manager=new FilesystemSupervisor(root),pkg=await readFile(process.argv[2]);
+const manager=new FilesystemSupervisor(root,undefined,undefined,500),pkg=await readFile(process.argv[2]);
 const tmp=await mkdtemp(join(tmpdir(),'family-workspace-'));
 const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 async function enable(){await manager.setEnabled(id,true,(await manager.status()).token);}
