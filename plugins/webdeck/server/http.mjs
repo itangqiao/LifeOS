@@ -45,6 +45,10 @@ export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin,h
     await assertActive();
     if(path==='/')throw new HttpError(403,'lifeos_host_required');
    }
+   if(nativeHost&&path==='/api/webdeck/native-status'){
+    if(method!=='GET')throw new HttpError(405,'method_not_allowed');
+    return json(res,200,{mode:'native-host'});
+   }
    if(nativeHost&&path==='/api/webdeck/license'){
     if(method!=='GET')throw new HttpError(405,'method_not_allowed');
     const asset=assets?.get('/licenses/homarr-grid.txt');if(!asset)throw new HttpError(404,'not_found');

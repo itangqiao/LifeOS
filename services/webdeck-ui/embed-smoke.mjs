@@ -9,6 +9,8 @@ import {authInstance,createPool,repositoryDatabase,checkRuntime} from '../webdec
 import {createWebDeckHandler} from '../webdeck/http.mjs';
 import {loadWebDeckAssets} from '../webdeck/assets.mjs';
 import {createShellHttps} from '../../scripts/webdeck-shell-https.mjs';
+import {FilesystemSupervisor} from '../../src/supervisor/filesystem.ts';
+import {webdeckEnabled} from '../../src/modules/webdeck-entry.ts';
 const env=process.env,deck='https://deck.webdeck.test:3443',parent='https://lifeos.webdeck.test:3444',evil='https://other.webdeck.test:3445';
 const key=await readFile(env.WEBDECK_TLS_KEY),cert=await readFile(env.WEBDECK_TLS_CERT);
 const authPool=createPool(env.WEBDECK_AUTH_DATABASE_URL,true),business=createPool(env.WEBDECK_DATABASE_URL);
@@ -77,4 +79,34 @@ try{
  }finally{await new Promise(r=>occupied.close(r));}
  console.log('Actual managed WebDeck start, stop, restart, persisted data and independent listener protection passed');
  console.log('Real LifeOS HTTPS shell + cross-origin same-site embedded WebDeck: login, host-only cookie, iframe CRUD, two host pages sync, direct entry denied, untrusted framing denied, disabled API/assets denied');
+
+ // Integrated native UI candidate: same real Next shell, existing PG data, no WebDeck listener.
+ await new Promise((ok,fail)=>gateway.close(e=>e?fail(e):ok()));
+ const supervisor=new FilesystemSupervisor(store,undefined,undefined,500);
+ const nativeHandler=createWebDeckHandler({baseURL:parent,auth:authInstance({baseURL:parent,secret:runtimeEnv.WEBDECK_AUTH_SECRET,database:authPool,nativeHost:true}),db:repositoryDatabase(business),assets:await loadWebDeckAssets(),nativeHost:true,hostActivation:async()=>webdeckEnabled(await supervisor.status())});
+ gateway=createShellHttps({origin:parent,deckOrigin:deck,port:3000,key,cert,nativeHandler});await listen(gateway,3444);
+ // Old deck cookie must not authenticate on the new LifeOS origin.
+ const native=await context.newPage();await native.goto(parent+'/apps/webdeck.bookmarks');
+ const region=native.getByRole('region',{name:'网页收藏工作区'});await region.getByLabel('邮箱').waitFor();
+ assert.equal(await region.locator('iframe').count(),0);
+ assert.equal(await native.evaluate(async()=> (await fetch('/api/webdeck/workspace')).status),401);
+ await region.getByLabel('邮箱').fill('second@example.invalid');await region.getByLabel('密码').fill('fixture-Long-password-2026');await region.getByRole('button',{name:'登录',exact:true}).click();
+ await region.getByRole('button',{name:'内嵌验收',exact:true}).waitFor();
+ assert.ok((await context.cookies(parent)).some(c=>c.name.includes('lifeos-webdeck')&&c.httpOnly&&c.secure&&c.sameSite==='Lax'&&c.domain==='lifeos.webdeck.test'));
+ assert.equal(await region.locator('iframe').count(),0);
+ assert.equal(await native.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'网页收藏',exact:true}).count(),1);
+ await region.getByRole('button',{name:'编辑桌面'}).click();await region.getByRole('button',{name:/新建桌面/}).click();await region.getByLabel('名称').fill('原生宿主验收');await region.getByRole('button',{name:'保存',exact:true}).click();await region.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
+ await native.screenshot({path:'services/webdeck-ui/evidence/native-lifeos.png'});
+ const native2=await context.newPage();await native2.goto(parent+'/apps/webdeck.bookmarks');await native2.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
+ assert.equal((await fetch(shellBase+'/api/webdeck/workspace')).status,404);
+ const denied=bad.waitForResponse(r=>r.url()===parent+'/api/webdeck/workspace');await bad.evaluate(async url=>{await fetch(url,{mode:'no-cors'});},parent+'/api/webdeck/workspace');assert.equal((await denied).status(),403);
+ await manager.reload();await row.getByText('已启用',{exact:true}).waitFor();
+ await row.getByRole('button',{name:'停用',exact:true}).click();await native.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
+ assert.equal(await native.evaluate(async()=> (await fetch('/api/webdeck/workspace')).status),403);
+ await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
+ assert.equal(await native.evaluate(async()=> (await fetch('/api/webdeck/workspace')).status),403);
+ await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
+ await row.getByText('已停用',{exact:true}).waitFor();await row.getByRole('button',{name:'启用',exact:true}).click();
+ await native.reload();await native.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
+ console.log('Native LifeOS browser: real same-origin HTTPS login, existing PG data, native React mount, no iframe, two pages, sibling rejection, disable and keep-data reinstall passed');
 }finally{await browser?.close();for(const s of [attacker,gateway,service])if(s)await new Promise(r=>s.close(r));shell.kill('SIGTERM');await new Promise(r=>{if(shell.exitCode!==null||shell.signalCode!==null)r();else shell.once('exit',r);});await Promise.allSettled([authPool.end(),business.end()]);await rm(root,{recursive:true,force:true});}

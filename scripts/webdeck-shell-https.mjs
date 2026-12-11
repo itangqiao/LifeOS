@@ -1,4 +1,4 @@
-// Optional loopback-only TLS frontend for the existing LifeOS shell. No authentication proxy.
+// Loopback TLS frontend. The optional fixed native plugin handler terminates its own authenticated requests; ordinary shell proxy still strips cookies.
 import {createServer} from 'node:https';
 import {request} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -9,7 +9,8 @@ function clean(headers){
  const named=new Set(String(headers.connection||'').toLowerCase().split(',').map(s=>s.trim()));
  return Object.fromEntries(Object.entries(headers).filter(([k])=>!hop.has(k)&&!named.has(k)&&!k.startsWith('x-forwarded-')&&!['forwarded','x-real-ip','cookie','set-cookie','referer'].includes(k)));
 }
-export function createShellHttps({origin,deckOrigin,port,key,cert}){
+const nativePaths=new Set(['/api/webdeck/native-status','/api/webdeck/auth/sign-in/email','/api/webdeck/auth/sign-out','/api/webdeck/auth/get-session','/api/webdeck/workspace','/api/webdeck/mutations','/api/webdeck/license']);
+export function createShellHttps({origin,deckOrigin,port,key,cert,nativeHandler=undefined}){
  const parent=webdeckEmbedParent(webdeckOrigin(deckOrigin),origin);
  if(!parent)throw Error('distinct configured HTTPS hostnames required');
  const host=new URL(parent).host,upstream='127.0.0.1:'+parseShellPort(String(port));
@@ -18,6 +19,11 @@ export function createShellHttps({origin,deckOrigin,port,key,cert}){
   const deny=(code)=>{res.writeHead(code,{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'});res.end('LifeOS local HTTPS request denied');};
   if(req.headers.host!==host||!target.startsWith('/')||target.startsWith('//')||target.includes('\\')||!['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS'].includes(method))return deny(403);
   if((site&&site!=='same-origin'&&!(safe&&site==='none'))||(req.headers.origin!==undefined&&req.headers.origin!==parent)||(!safe&&req.headers.origin!==parent))return deny(403);
+  if(nativeHandler&&nativePaths.has(target)){
+   // Dispatch only these exact paths after real TLS host/origin and Fetch Metadata checks.
+   // Never forward authenticated plugin cookies or credentials to the Next shell.
+   Promise.resolve(nativeHandler(req,res)).catch(()=>{if(!res.headersSent)deny(503);else res.destroy();});return;
+  }
   const headers=clean(req.headers);headers.host=upstream;
   if(req.headers.origin===parent)headers.origin='http://'+upstream;
   const proxy=request({hostname:'127.0.0.1',port:Number(upstream.split(':')[1]),method,path:target,headers,timeout:15000},incoming=>{
