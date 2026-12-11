@@ -32,14 +32,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve isolated dependency lock and audit
+      - name: Install reviewed frozen dependencies and audit
         shell: bash
         run: |
           set -euo pipefail
           mkdir -m 700 "$RUNNER_TEMP/lifeos-worker-deps"
-          cp workers/intelligence-scheduler/package.json "$RUNNER_TEMP/lifeos-worker-deps/"
+          node workers/intelligence-scheduler/check-lock.mjs
+          cp workers/intelligence-scheduler/package.json workers/intelligence-scheduler/package-lock.json "$RUNNER_TEMP/lifeos-worker-deps/"
           cd "$RUNNER_TEMP/lifeos-worker-deps"
-          npm install --package-lock-only --ignore-scripts
           npm ci --ignore-scripts
           npm audit --omit=dev --audit-level=high
           npm ls --all
