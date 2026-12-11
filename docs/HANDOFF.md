@@ -145,3 +145,8 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ## P0 插件交付续接（2026-12-12）
 - 基线 main 1a212a0；#123 已合并。独立 product/builtin-webdeck-delivery 候选：固定可信 WebDeck 包一键安装，沿用本机安全门禁、SDK 打包、事务 Supervisor、默认停用及导航；外部包上传保留。实际测试、构建、本机 PG/HTTPS 和浏览器未执行（运行环境 GitHub DNS 不通，无法访问用户本机）；CI 先验，禁止宣称完成。
 - P0：核验一键安装候选 CI/浏览器，随后实现安全版本发现/升级事务、授权依赖检查及 WebDeck 专用 PG/TLS 初始化和服务管理，真实本机验收后停止。其他业务包的私有数据及联网授权保持原样。P1/P2 暂停。详见 workstreams/webdeck.md。
+
+
+## P0 #126 第二轮
+- cef6245 Foundation core 473/473、OCI、Web API 通过；application 150157770716 因空状态提示文案断言超时；live probe 150157770611 外部403；Business 48834585929 查询中。同步旧文案断言。
+- 候选：固定 WebDeck 0.1.0→0.1.1 注册元数据升级，现有锁/graph preflight/原子收据替换，校验旧 token、源码包摘要、相同载荷/契约、无资源/依赖/业务目录；保留启用及独立数据库。其他内容升级仍禁止。新增实际浏览器回归候选，未验。
