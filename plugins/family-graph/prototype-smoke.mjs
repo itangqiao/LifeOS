@@ -36,13 +36,15 @@ try{
   assert.equal((await page.request.post(url+'/api',{headers,data:{op:'dictionary',query:'x'.repeat(33000),scope:'all'}})).status(),413);
   await page.getByRole('button',{name:'成员目录',exact:true}).click();
   await page.locator('#directory-search').fill('father');
+  assert.equal(await page.locator('#directory-list button').count(),2); // father and grandfather
+  await page.locator('#directory-search').fill('示例父亲');
   assert.equal(await page.locator('#directory-list button').count(),1);
   assert.equal(await page.locator('#directory-list button').first().getAttribute('data-member'),'father');
   assert.match(await page.locator('#directory-relations').innerText(),/子女/);
   await page.locator('#directory-search').fill('no-such-member');
   assert.equal(await page.locator('#directory-name').innerText(),'暂无匹配成员');
   assert.equal(await page.locator('#directory-actions').isVisible(),false);
-  await page.locator('#directory-search').fill('father');
+  await page.locator('#directory-search').fill('示例父亲');
   await page.locator('#directory-edit').click();
   assert.equal(await page.locator('#member').inputValue(),'father');
   await page.getByRole('button',{name:'成员目录',exact:true}).click();
