@@ -22,7 +22,9 @@ try{
  const link=home.getByRole('link',{name:'网页收藏',exact:true});await link.waitFor();assert.equal(await link.getAttribute('href'),'/apps/webdeck.bookmarks');assert.equal(await link.count(),1);assert.equal(await home.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'网页收藏',exact:true}).count(),1);assert.ok(await link.evaluate(el=>{const primary=document.querySelector('.primary-navigation'),management=document.querySelector('.management-navigation');return el.closest('.app-navigation')!==null&&el.getBoundingClientRect().y>=primary.getBoundingClientRect().bottom&&el.getBoundingClientRect().bottom<=management.getBoundingClientRect().top&&el===el.closest('.app-navigation').querySelector('.nav-item:last-child');}));
  await link.click();await home.getByRole('region',{name:'网页收藏工作区'}).waitFor();await home.getByText('网页收藏需要已配置的 LifeOS HTTPS 工作台。',{exact:true}).waitFor();
  assert.equal(await home.getByRole('link',{name:'打开收藏桌面'}).count(),0);assert.equal(await home.getByRole('link',{name:'独立打开'}).count(),0);assert.equal(await home.locator('iframe').count(),0);
- const entry=await (await fetch(base+'/api/webdeck/entry')).json();assert.equal(entry.mode,'configuration-required');assert.equal(entry.origin,null);
+ // Configuration is independent of the current page origin: the HTTPS gateway forwards to the same loopback API.
+ const entry=await (await fetch(base+'/api/webdeck/entry')).json();assert.equal(entry.mode,'https-embed');assert.equal(entry.origin,'https://127.0.0.1:3443');assert.equal(entry.parent,'https://lifeos.webdeck.test:3444');
+ // The actual HTTP page must still refuse to embed or link to the service (asserted above).
  if(process.env.LIFEOS_VISUAL_DIR)await home.screenshot({path:join(process.env.LIFEOS_VISUAL_DIR,'webdeck-formal-entry.png')});
  assert.equal((await fetch(base+'/api/webdeck/entry',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
  await row.getByRole('button',{name:'停用',exact:true}).click();await home.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();await link.waitFor({state:'detached'});assert.equal((await fetch(base+'/api/webdeck/entry')).status,403);
