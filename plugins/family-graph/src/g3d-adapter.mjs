@@ -270,7 +270,7 @@ export function createFamily3D(slot,onSelect){
       g.el.style.visibility = v.z > 1 ? 'hidden' : 'visible';
       g.el.style.transform = 'translate(' + ((v.x + 1) / 2 * w).toFixed(1) + 'px,' + ((1 - v.y) / 2 * h).toFixed(1) + 'px) translate(-50%,-50%)';
     });
-    renderer.render(scene, camera);stage.dataset.ready='true';stage.dataset.camera=[cam.theta,cam.phi,cam.r].map(function(n){return n.toFixed(3);}).join(',');
+    renderer.render(scene, camera);if(!running)return;stage.dataset.ready='true';stage.dataset.camera=[cam.theta,cam.phi,cam.r].map(function(n){return n.toFixed(3);}).join(',');
   }
 
   function signature(all){return JSON.stringify([S.center,DATA.root,document.documentElement.getAttribute('data-theme'),all.rows]);}
