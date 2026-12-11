@@ -3,6 +3,7 @@ on:
   push:
     branches: ['feat/**', main]
     paths:
+      - 'workers/intelligence-scheduler/**'
       - 'src/supervisor/kernel-scheduled-task.ts'
       - 'src/supervisor/kernel-schedule-authority.ts'
       - 'plugins/ai-intelligence/src/daily-task.ts'
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'workers/intelligence-scheduler/**'
       - 'src/supervisor/kernel-scheduled-task.ts'
       - 'src/supervisor/kernel-schedule-authority.ts'
       - 'plugins/ai-intelligence/src/daily-task.ts'
@@ -34,13 +36,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Pinned candidate in isolated runner directory
+      - name: Frozen queue dependencies (shared reviewed worker lock)
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/lifeos-queue-tools"
+          node workers/intelligence-scheduler/check-lock.mjs
+          mkdir -m 700 "$RUNNER_TEMP/lifeos-queue-tools"
+          cp workers/intelligence-scheduler/package.json workers/intelligence-scheduler/package-lock.json "$RUNNER_TEMP/lifeos-queue-tools/"
           cd "$RUNNER_TEMP/lifeos-queue-tools"
-          printf '{"name":"lifeos-queue-ci","version":"1.0.0","private":true}' > package.json
-          npm install --save-exact --ignore-scripts pg-boss@12.41.0
+          npm ci --ignore-scripts --no-audit
+          npm audit --omit=dev --audit-level=high
           npm ls --all
       - name: Isolated real PostgreSQL 17 queue acceptance
         shell: bash

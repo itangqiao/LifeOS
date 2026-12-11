@@ -129,12 +129,13 @@ export type IntelligenceSchedulerQueue={
  unschedule:(name:string)=>Promise<unknown>;
  work:(name:string,options:{batchSize:number;pollingIntervalSeconds:number},handler:(jobs:{id:string;data:unknown}[])=>Promise<unknown>)=>Promise<unknown>;
 };
-export async function reconcileIntelligenceSchedule(root:string,boss:IntelligenceSchedulerQueue,requireDaily=false){
+export async function reconcileIntelligenceSchedule(root:string,boss:IntelligenceSchedulerQueue,requireDaily=false,expectedGrantId?:string){
  await boss.createQueue(INTELLIGENCE_QUEUE,{policy:'exclusive',retryLimit:0,expireInSeconds:120});
  const dir=await directory(root,false);
  if(!dir){await boss.unschedule(INTELLIGENCE_QUEUE);return {scheduled:false};}
  return locked(root,false,async path=>{
   const g=await read(path);
+  if(expectedGrantId!==undefined&&g?.id!==expectedGrantId)return {scheduled:false};
   if(!g||g.state!=='approved'||(requireDaily&&g.scope!=='daily-local-inbox')){await boss.unschedule(INTELLIGENCE_QUEUE);return {scheduled:false};}
   const binding=await bindIntelligenceJob(root);
   if(binding.revision!==g.revision){await boss.unschedule(INTELLIGENCE_QUEUE);return {scheduled:false};}
@@ -142,8 +143,8 @@ export async function reconcileIntelligenceSchedule(root:string,boss:Intelligenc
   return {scheduled:true};
  });
 }
-export async function startIntelligenceScheduleWorker(root:string,boss:IntelligenceSchedulerQueue,collect?:()=>Promise<ReleaseReport>,clock=()=>new Date(),dailyFixture?:DailyTaskOptions,requireDaily=false){
- const configured=await reconcileIntelligenceSchedule(root,boss,requireDaily);
+export async function startIntelligenceScheduleWorker(root:string,boss:IntelligenceSchedulerQueue,collect?:()=>Promise<ReleaseReport>,clock=()=>new Date(),dailyFixture?:DailyTaskOptions,requireDaily=false,expectedGrantId?:string){
+ const configured=await reconcileIntelligenceSchedule(root,boss,requireDaily,expectedGrantId);
  if(!configured.scheduled)return configured;
  await boss.work(INTELLIGENCE_QUEUE,{batchSize:1,pollingIntervalSeconds:1},async jobs=>{
   if(jobs.length!==1)throw Error('one scheduled delivery required');
