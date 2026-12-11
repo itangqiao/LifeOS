@@ -156,6 +156,7 @@ for(const id of ['pedigree-left','pedigree-right','pedigree-scope'])$(id).onchan
 $('pedigree-center').onclick=()=>run(()=>pedigreeCenter(pedigreeSelected));
 $('pedigree-add').onclick=()=>directoryEdit('add-person');
 $('pedigree-edit').onclick=()=>{directorySelected=pedigreeSelected;directoryEdit('update-person');};
+$('pedigree-relative').onclick=()=>{if(!pedigreeSelected)return;directorySelected=pedigreeSelected;directoryEdit('add-relative');$('new-id').value=crypto.randomUUID();invalidate();};
 $('pedigree-link').onclick=()=>{directorySelected=pedigreeSelected;directoryEdit('add-link');};
 $('pedigree-pair').onclick=()=>{if(!pedigreeSelected)return;const s=pedigreeSelection();openPanel('pair');$('from').value=s.focus;$('to').value=pedigreeSelected;$('pair-left').value=s.left;$('pair-right').value=s.right;$('pair-scope').value=s.scope;clearPairResults();$('query').click();};
 $('pedigree-graph').onclick=()=>run(async()=>{selected=pedigreeSelected;$('search').value='';$('depth').value='';openPanel('graph');await load();});
@@ -190,7 +191,7 @@ function renderDirectory(){
  if(!titles.children.length)add(titles,'暂无家庭确认称谓');
 }
 $('directory-search').oninput=renderDirectory;
-function directoryEdit(op){const id=directorySelected;openPanel('edit');$('operation').value=op;if(id)$('member').value=id;if(op==='add-link')$('target').value=members.find(p=>p.id!==id)?.id||'';fillMember();}
+function directoryEdit(op){const id=directorySelected;openPanel('edit');$('operation').value=op;if(id)$('member').value=id;if(op==='add-link')$('target').value=members.find(p=>p.id!==id)?.id||'';if(op==='add-relative'){$('relative-direction').value='parent';$('kind').value='unspecified';}fillMember();}
 $('directory-add').onclick=()=>directoryEdit('add-person');
 $('directory-edit').onclick=()=>directoryEdit('update-person');
 $('directory-link').onclick=()=>directoryEdit('add-link');
@@ -199,8 +200,8 @@ $('directory-pair').onclick=()=>{if(!directorySelected||members.length<2)return;
 
 function openPanel(id){const b=document.querySelector('nav button[data-panel="'+id+'"]');if(b)b.click();}
 function invalidate(){editEpoch++;pending=null;$('apply').disabled=true;$('preview-result').textContent='';}
-const fieldKeys=['member','id','name','sex','year','target','kind','title'];
-const fields={'update-person':['member','name','sex','year'],'add-person':['id','name','sex','year'],'remove-person':['member'],'add-link':['member','target','kind'],'remove-link':['member','target'],'set-title':['member','target','title'],'remove-title':['member','target'],'set-focus':['member']};
+const fieldKeys=['member','id','name','sex','year','target','direction','kind','title'];
+const fields={'update-person':['member','name','sex','year'],'add-person':['id','name','sex','year'],'add-relative':['member','id','name','sex','year','direction','kind'],'remove-person':['member'],'add-link':['member','target','kind'],'remove-link':['member','target'],'set-title':['member','target','title'],'remove-title':['member','target'],'set-focus':['member']};
 function recordList(){
  const id=$('member').value,list=$('edit-records');list.replaceChildren();
  const name=x=>members.find(p=>p.id===x)?.name||x;
@@ -210,18 +211,26 @@ function recordList(){
  if(!list.children.length)add('暂无关联记录');
 }
 function fillMember(){
- const p=members.find(x=>x.id===$('member').value),op=$('operation').value,adding=op==='add-person';
+ const p=members.find(x=>x.id===$('member').value),op=$('operation').value,adding=op==='add-person'||op==='add-relative';
  $('name').value=adding?'':p?.name||'';$('sex').value=adding?'unknown':p?.sex||'unknown';$('year').value=adding?'':p?.birthYear??'';
  const title=records.titles.find(t=>t.from===$('member').value&&t.to===$('target').value);$('title').value=title?.title||'';
- for(const k of fieldKeys)$('field-'+k).hidden=!fields[op].includes(k);
- $('edit-hint').textContent=op==='remove-person'?'删除前须移除全部关联；档案中心不可直接删除。':op==='add-link'||op==='remove-link'?'亲子方向为成员（父母）→ 目标（子女）；配偶可双向删除。':op.includes('title')?'称谓方向为成员 → 目标。':'预检成功后才可确认修改。';
+ for(const k of fieldKeys)$('field-'+k).hidden=!fields[op].includes(k);syncRelativeKind();
+ $('edit-hint').textContent=op==='add-relative'?'一次预检同时新增成员及明确关系；亲子类型须确认，其他亲属关系通过已记录关系推算。':op==='remove-person'?'删除前须移除全部关联；档案中心不可直接删除。':op==='add-link'||op==='remove-link'?'亲子方向为成员（父母）→ 目标（子女）；配偶可双向删除。':op.includes('title')?'称谓方向为成员 → 目标。':'预检成功后才可确认修改。';
  recordList();invalidate();
+}
+function syncRelativeKind(){
+ const relative=$('operation').value==='add-relative';
+ const spouseOption=$('kind').querySelector('option[value=spouse]');
+ spouseOption.disabled=relative;
+ if(relative&&$('kind').value==='spouse')$('kind').value='unspecified';
+ if(relative)$('field-kind').hidden=$('relative-direction').value==='spouse';
 }
 function buildPatch(){
  const op=$('operation').value,id=$('member').value,to=$('target').value;
- if(op==='add-person'||op==='update-person'){
-  const person={id:op==='add-person'?$('new-id').value.trim():id,name:$('name').value,sex:$('sex').value};
+ if(op==='add-person'||op==='update-person'||op==='add-relative'){
+  const person={id:op==='update-person'?id:$('new-id').value.trim(),name:$('name').value,sex:$('sex').value};
   if($('year').value!=='')person.birthYear=Number($('year').value);
+  if(op==='add-relative'){const direction=$('relative-direction').value,kind=$('kind').value;const link=direction==='spouse'?{from:id,to:person.id,kind:'spouse'}:{from:direction==='parent'?person.id:id,to:direction==='parent'?id:person.id,kind:'parent',parentType:kind};return [{op:'add-person',person},{op:'add-link',link}];}
   return [{op,person}];
  }
  if(op==='remove-person'||op==='set-focus')return [{op,id}];
@@ -276,11 +285,11 @@ async function querySelectedPair(){
 }
 $('query').onclick=()=>run(querySelectedPair);
 for(const id of ['from','to','pair-left','pair-right','pair-scope'])$(id).onchange=()=>{clearPairResults();status('选择已更新，请点击双向查询');};
-$('operation').onchange=fillMember;$('member').onchange=fillMember;$('target').onchange=()=>{const t=records.titles.find(t=>t.from===$('member').value&&t.to===$('target').value);$('title').value=t?.title||'';invalidate();};
+$('relative-direction').onchange=()=>{syncRelativeKind();invalidate();};$('operation').onchange=fillMember;$('member').onchange=fillMember;$('target').onchange=()=>{const t=records.titles.find(t=>t.from===$('member').value&&t.to===$('target').value);$('title').value=t?.title||'';invalidate();};
 for(const id of ['name','new-id','sex','year','kind','title'])$(id).oninput=invalidate;
 $('refresh').onclick=()=>run(async()=>{await refreshEditor();status('已刷新数据');});
 for(const action of ['undo','redo'])$(action).onclick=()=>run(async()=>{await api({op:action,revision});await refreshEditor();status(action==='undo'?'已撤销':'已重做');});
 $('preview').onclick=()=>run(async()=>{invalidate();const epoch=editEpoch,expected=revision,patch=buildPatch();const result=await api({op:'preview',revision:expected,patch});if(epoch!==editEpoch)return;pending=result.changed?{revision:expected,patch}:null;$('apply').disabled=!result.changed;const c=result.counts;$('preview-result').textContent=result.changed?'校验通过：成员 '+c.peopleBefore+' → '+c.peopleAfter+'，关系 '+c.linksBefore+' → '+c.linksAfter+'，称谓 '+c.titlesBefore+' → '+c.titlesAfter+'。预检后需核对 '+result.quality.review+' 项，待补充 '+result.quality.incomplete+' 项。':'资料无变化';});
-$('apply').onclick=()=>run(async()=>{if(!pending)return;await api({op:'apply',...pending});pending=null;$('apply').disabled=true;await refreshEditor();status(storage.local?'已修改，尚未保存':'已修改内存示例');});
+$('apply').onclick=()=>run(async()=>{if(!pending)return;const addingRelative=$('operation').value==='add-relative',added=addingRelative?pending.patch[0].person.id:null,previousFocus=$('focus').value;await api({op:'apply',...pending});pending=null;$('apply').disabled=true;await refreshEditor();if(added){if(members.some(p=>p.id===previousFocus))$('focus').value=previousFocus;pedigreeSelected=added;$('pedigree-focus').value=$('focus').value;openPanel('pedigree');await loadPedigree();}status(storage.local?'已修改，尚未保存':'已修改内存示例');});
 $('save').onclick=()=>run(async()=>{const r=await api({op:'save',revision});showStorage(r);await load();status(r.dirty?'已保存一个版本，当前仍有未保存修改':'已保存新版本');});
 run(async()=>{await load();fillMember();});
