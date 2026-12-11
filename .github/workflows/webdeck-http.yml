@@ -51,6 +51,7 @@ jobs:
           REVOKE ALL ON SCHEMA webdeck_auth FROM PUBLIC;
           SQL
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0001-workspace.sql
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0002-appearance.sql
           port=$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')
           export WEBDECK_ADMIN_DATABASE_URL="postgresql://postgres:webdeck-admin-ci-fixture@127.0.0.1:$port/webdeck"
           export WEBDECK_DATABASE_URL="postgresql://webdeck_runtime:webdeck-runtime-ci-fixture@127.0.0.1:$port/webdeck"

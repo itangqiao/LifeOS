@@ -46,6 +46,7 @@ jobs:
           CREATE TABLE foreign_data.secret(id int);
           SQL
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0001-workspace.sql
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck < plugins/webdeck/server/migrations/0002-appearance.sql
           docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d webdeck -c "INSERT INTO webdeck.workspace(owner_id) VALUES('00000000-0000-4000-8000-000000000100'),('00000000-0000-4000-8000-000000000200')"
           export LIFEOS_PG_TEST_TOOLS="$RUNNER_TEMP/webdeck-pg-tools"
           wait_runtime() {
