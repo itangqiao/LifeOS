@@ -1,6 +1,6 @@
 # 窗口 A · #98 AI 情报产品化（第一轮）
 
-2026-12-11。固定 main 1d0e79faf55211cf26513bcc279a5a73a690d2f0，#96 尚在途；基于独立分支，不触及 Core Shell、根依赖、全局文档、D 的授权、采集及发布链。保留七项排除。以 #96 PRODUCT_ACCEPTANCE 为验收门禁。
+2026-12-11。固定 main 1d0e79faf55211cf26513bcc279a5a73a690d2f0，#96 后续已合并；基于独立分支，不触及 Core Shell、根依赖、全局文档、D 的授权、采集及发布链。保留七项排除。以 #96 PRODUCT_ACCEPTANCE 为验收门禁。
 
 ## 变更
 - A-01/02：现有沙箱报告加入主题导航与原生 radio 主题筛选；保留官方证据、日期精度、候选与失败状态。无需新脚本、依赖或沙箱扩权；独立离线日报同步注入相同筛选样式。
@@ -16,3 +16,9 @@
 - P1 A-06 外部通知仅独立授权后实施。P2 暂停。
 
 本轮变更记录由本文件承接，Core 统一合并至 CHANGELOG/ROADMAP/HANDOFF。
+
+## 第二轮（2026-12-11）
+- e7a5d26 Foundation 48732476489：core 149804969526 旧断言禁止所有 anchor，新增固定片段导航触发；收紧为只允许预期片段 anchor，仍禁止脚本及外部链接。application/OCI 成功；live 149804970089 官方 GitHub 四请求 HTTP 403，独立来源故障；Kernel 48732476419 成功。业务 48732476670 查询时运行中。新提交待 CI。
+- 新增 product-workspace.ts 纯业务投影（既有 historyIndex/buildDailyDigest/attemptReport；按日期计算、候选与证据独立、来源状态与精度、固定官方链接、失败不伪装旧证据）。新增 IntelligenceProduct 原生列表详情、日期、主题、文本筛选和分页；需要 D 固定 GET /api/intelligence-history 及 Core 挂载，当前未接入正式路由。#104 独立原生收件箱复用，不新增收件箱 API。无共享 Shell、根锁、授权或采集变更。
+- D 接口：GET 无参默认北京时间今天，或唯一 day=YYYY-MM-DD（拒绝其他、重复或未来日期）；固定静态 store/.kernel-daily 的 product-history/membership-history/review，复用现有读函数、私有路径及启用门禁、catalog lock；目录不存在返回空数组，损坏/锁冲突 503、停用 403，无缓存。调用 buildIntelligenceProductView(products,members,day)，复用 reviewDigest 对 view.digest 的候选读取，返回 {...view,reviews:Object.fromEntries(rows.map(r=>[r.candidate.id,r.state]))}。不接收路径、URL，不写入任何档案；最多 366/200 次尝试的既有边界、每日 200 候选、单次最后观测原有索引边界，客户端每页25。历史日期覆盖所有保留观测日。D 负责固定 API 门禁，Core 挂载 IntelligenceProduct 并传入刷新 revision，保留静态兼容报告、现有任务、#104 收件箱。
+- P0 继续：CI、D 真实接口、Core 工作区挂载、浏览器日期/筛选/来源/失败/停用验收、刷新闭环与真实 08:00 Worker。A-01~05 均未标 V。P1/P2 暂停。
