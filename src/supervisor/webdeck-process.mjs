@@ -77,6 +77,11 @@ export async function createWebdeckController(env,shellPort){
   if(Date.now()-lastHealth>12000){state='degraded';stage='health-timeout';healthPending=false;}
   if(!healthPending&&child.connected){healthPending=true;child.send({type:'webdeck-check'},e=>{if(e)healthPending=false;});}
  },4000);timer.unref();
+ const control=await createWebdeckControlServer({snapshot,start,stop,token});
+ return {env:control.env,close(){closing=true;clearInterval(timer);control.close();stop();}};
+}
+
+export async function createWebdeckControlServer({snapshot,start,stop,token=randomBytes(32).toString('hex')}){
  const server=createServer((req,res)=>{
   const supplied=req.headers.authorization||'';
   const expected='Bearer '+token;
@@ -89,5 +94,5 @@ export async function createWebdeckController(env,shellPort){
  });
  server.requestTimeout=3000;server.headersTimeout=3000;
  await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok);});
- return {env:{LIFEOS_WEBDECK_CONTROL_PORT:String(server.address().port),LIFEOS_WEBDECK_CONTROL_TOKEN:token},close(){closing=true;clearInterval(timer);server.close();stop();}};
+ return {env:{LIFEOS_WEBDECK_CONTROL_PORT:String(server.address().port),LIFEOS_WEBDECK_CONTROL_TOKEN:token},close(){server.close();}};
 }

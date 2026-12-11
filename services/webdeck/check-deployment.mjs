@@ -10,6 +10,11 @@ import {createPool,checkRuntime} from './auth.mjs';
 const env=process.env,root=fileURLToPath(new URL('../../',import.meta.url));
 let pools=[],stage='configuration';
 try{
+ if(env.LIFEOS_WEBDECK_NATIVE==='1'){
+  const {checkNativeDeployment}=await import('../../plugins/webdeck/server/native-runtime.mjs');
+  await checkNativeDeployment(env,parseShellPort(env.LIFEOS_SHELL_PORT));
+  console.log('LifeOS native deployment preflight passed: host TLS, PG17 roles and initialized schema. No listener started.');
+ }else{
  const config=managedWebdeckConfig(env,parseShellPort(env.LIFEOS_SHELL_PORT));
  if(!config.enabled)throw Error('managed opt-in required');
  const issues=[...config.missing];
@@ -30,6 +35,7 @@ try{
  }
  console.log('WebDeck deployment preflight passed: runtime dependencies, TLS key/certificate hostname and validity, PG17 roles and initialized schema.');
  console.log('Browser trust, DNS resolution, port availability and actual service start still require runtime verification.');
+ }
 }catch{
  console.error('WebDeck deployment preflight blocked at '+stage+'; verify local configuration. No database changes were performed.');
  process.exitCode=1;

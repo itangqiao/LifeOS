@@ -1,5 +1,9 @@
 # LifeOS — 当前开发交接
 
+## WebDeck 生产宿主收敛候选（P0）
+- #137 5a90e9a：实际主构建、PG17、core、OCI、家谱、四插件生命周期回归通过；Foundation browser tool apt Microsoft 403、Business Open-Meteo 503 已针对原 Job 重跑。外部 AI 来源 HTTP403 保留。原生 HTTPS Job 尚未确认完成。
+- 新切片：LifeOS launcher 原生模式 LIFEOS_WEBDECK_NATIVE=1 + LIFEOS_HTTPS_ORIGIN/KEY/CERT，固定同源 HTTPS handler，无独立 WebDeck 监听；复用原随机凭证控制面、有效启用、专用 DB 角色、真实健康、停止/重启、停用自动停止及原账号数据。只读预检可检查单一宿主 TLS/PG17。新增真实生产 launcher Chromium 迁移验收候选，未经新 CI 禁止切默认或移除旧隔离兼容路径。无需独立 UI 产物的原生 runtime 保留现有固定 auth 依赖和许可。用户本机未访问，未修改用户数据。
+
 ## WebDeck 标准插件联合候选（P0）
 2026-12-12 P0 独立联合候选：基线 #132 00b94ee（含 #131 main b8d7578、#130 d1ae954），合入 #133 3ddea07 的只读预检、#134 ec230a0 已通过四项 CI 的宿主限制、#135 3739b4d 的原生组件与根依赖候选及 #136 b9d62a4 的同源认证策略。保留 #132 注册安全凭证、#133 证书/PG17/角色预检和双方真实测试；处理 http-smoke 预检 parent 配置及原生身份测试冲突，删除旧 UI 源码副本与 npm 独立 start。联合候选已接通固定 HTTPS 宿主 handler 与 Next 原生组件，真实 fixture 增加原生登录、旧数据、双页面、同站拒绝、停用/保留卸载重装；尚未验证新 CI，生产 launcher 统一原生模式与服务控制仍待接通，禁止提前合并或删除数据/认证/隔离服务。此集成候选尚未验证新 CI。P0 验证依赖、根锁与真实 PG/HTTPS/Chromium，安全等价后删除临时构建和服务；P1/P2 暂停。
 

@@ -10,9 +10,9 @@ function clean(headers){
  return Object.fromEntries(Object.entries(headers).filter(([k])=>!hop.has(k)&&!named.has(k)&&!k.startsWith('x-forwarded-')&&!['forwarded','x-real-ip','cookie','set-cookie','referer'].includes(k)));
 }
 const nativePaths=new Set(['/api/webdeck/native-status','/api/webdeck/auth/sign-in/email','/api/webdeck/auth/sign-out','/api/webdeck/auth/get-session','/api/webdeck/workspace','/api/webdeck/mutations','/api/webdeck/license']);
-export function createShellHttps({origin,deckOrigin,port,key,cert,nativeHandler=undefined}){
- const parent=webdeckEmbedParent(webdeckOrigin(deckOrigin),origin);
- if(!parent)throw Error('distinct configured HTTPS hostnames required');
+export function createShellHttps({origin,deckOrigin,port,key,cert,nativeHandler=undefined,nativeOnly=false}){
+ const parent=nativeOnly?webdeckOrigin(origin):webdeckEmbedParent(webdeckOrigin(deckOrigin),origin);
+ if(!parent||nativeOnly&&!nativeHandler)throw Error('fixed HTTPS host configuration required');
  const host=new URL(parent).host,upstream='127.0.0.1:'+parseShellPort(String(port));
  const server=createServer({key,cert,minVersion:'TLSv1.2'},(req,res)=>{
   const method=req.method||'GET',target=req.url||'/',safe=method==='GET'||method==='HEAD',site=req.headers['sec-fetch-site'];

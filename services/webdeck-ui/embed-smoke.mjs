@@ -110,3 +110,5 @@ try{
  await native.reload();await native.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
  console.log('Native LifeOS browser: real same-origin HTTPS login, existing PG data, native React mount, no iframe, two pages, sibling rejection, disable and keep-data reinstall passed');
 }finally{await browser?.close();for(const s of [attacker,gateway,service])if(s)await new Promise(r=>s.close(r));shell.kill('SIGTERM');await new Promise(r=>{if(shell.exitCode!==null||shell.signalCode!==null)r();else shell.once('exit',r);});await Promise.allSettled([authPool.end(),business.end()]);await rm(root,{recursive:true,force:true});}
+
+await import('./native-launcher-smoke.mjs');

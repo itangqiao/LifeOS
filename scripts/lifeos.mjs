@@ -66,11 +66,13 @@ try{
  const staticChild=launch('Static origin',['--experimental-strip-types',resolve('scripts/plugin-serve.ts')]);
  await ready('http://127.0.0.1:3001/health',r=>r.headers.get('x-lifeos-service')==='lifeos-static-v1'&&r.headers.get('x-lifeos-store')===store,staticChild);
  if(!stopping){
- webdeck=await createWebdeckController(process.env,shellPort);
+ webdeck=process.env.LIFEOS_WEBDECK_NATIVE==='1'
+  ?await (await import('../plugins/webdeck/server/native-runtime.mjs')).createNativeWebdeckController({...process.env,LIFEOS_PLUGIN_HOME:canonical},shellPort)
+  :await createWebdeckController(process.env,shellPort);
  if(stopping){webdeck.close();}else{
  const app=launch('LifeOS',[next,mode,'--hostname','127.0.0.1','--port',String(shellPort)],webdeck.env);
  await ready(`${shellUrl}/api/modules`,()=>true,app);
- if(!stopping)console.log(`LifeOS ready: ${shellUrl} (static origin 3001)`);
+ if(!stopping)console.log(`LifeOS ready: ${webdeck.origin??shellUrl} (static origin 3001)`);
  }
  }
  }

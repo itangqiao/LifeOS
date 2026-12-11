@@ -10,6 +10,10 @@ export async function GET(req:NextRequest){try{
  checkLocalRequest(req.headers,false);
  const snapshot=await new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'),undefined,undefined,500).status();
  if(!webdeckEnabled(snapshot))return reply({error:'插件未有效启用'},403);
+ if(process.env.LIFEOS_WEBDECK_NATIVE==='1'){
+  const parent=webdeckOrigin(process.env.LIFEOS_HTTPS_ORIGIN);
+  return reply({origin:null,parent,mode:parent?'native-host':'configuration-required'});
+ }
  const origin=webdeckOrigin(process.env.LIFEOS_WEBDECK_ORIGIN);
  const parent=webdeckEmbedParent(origin,process.env.LIFEOS_WEBDECK_PARENT_ORIGIN);
  return reply({origin:parent?origin:null,parent,mode:parent?'https-embed':'configuration-required'});
