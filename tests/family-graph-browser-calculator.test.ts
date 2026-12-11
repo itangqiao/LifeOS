@@ -22,3 +22,7 @@ test('standalone kinship calculator uses pinned forward/reverse calculation and 
  assert.equal(calculateKinship([],0).forward.length,0);
  assert.throws(()=>calculateKinship(Array(13).fill('爸爸'),1));
 });
+
+import {siblingPatch} from '../plugins/family-graph/src/relative-entry.ts';
+import {applyEdits} from '../plugins/family-graph/src/archive.ts';
+test('sibling entry uses only explicitly selected recorded parents',()=>{const person={id:'sister',name:'虚构姐姐',sex:'female' as const,birthYear:1990};assert.throws(()=>siblingPatch(family,'ego',person,[],'biological'));assert.throws(()=>siblingPatch(family,'ego',person,['grand'],'biological'));const next=applyEdits(family,siblingPatch(family,'ego',person,['dad'],'biological'));assert.deepEqual(next.links.filter(l=>l.to==='sister').map(l=>l.from),['dad']);assert.equal(family.people.length,3);});
