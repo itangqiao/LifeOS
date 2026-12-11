@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node --experimental-strip-types start.mjs",
     "provision": "node --experimental-strip-types provision.mjs",
-    "initialize": "node --experimental-strip-types initialize.mjs"
+    "initialize": "node --experimental-strip-types initialize.mjs",
+    "check:deployment": "node --experimental-strip-types check-deployment.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.30",
