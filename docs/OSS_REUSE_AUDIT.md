@@ -69,3 +69,6 @@ P2（暂停）
 I-28：#87/#89 已复用 A 门禁和 pg-boss 单一处理器完成完整日报隔离验收；#88 锁定实际24包依赖（artifact16487957675），MIT/Apache-2.0/ISC/(MIT OR CC0-1.0)，原npm audit 0。#90 复用D Worker并统一两个专项冻结锁，保留根pnpm lock；移除重复部署实现。最终CI及用户环境待验，外部通知关闭。
 
 I-28 收尾：#90 固定0c604dd 五工作流通过，Foundation48719013830 core149760532154 419/419，真实本机socket Worker48719013924 job149760532863 通过身份、重复进程、SIGTERM、重启、撤销、移除定义；真实PG17完整日报48719013878 job149760532420 通过归档/入箱/CAS及cron、每日claim。两个专项冻结24包安装及npm audit 0 vulnerabilities。#90 merge800222a，#86随之合并；#88 86f2522 原始提交为祖先（behind=0），已评论7610981467关闭重复PR，分支保留；#91 merge5439beb。#90 合并后主线两个专项48720679132/48720679113成功，Foundation48720679048已取消，家谱48720679168查询时运行；最新main回归仍待确认。#84独立证据保留，#60暂停。实际用户环境、peer认证、08:00真实运行仍待操作者部署验收，外部通知关闭。
+
+## WebDeck #122（2026-12-11 新授权）
+详细初审见 [WebDeck 专项](workstreams/webdeck.md)：Homarr v2.16.0 Apache-2.0（实际 LICENSE/package catalog 核查）、Mue BSD-3-Clause React 19（实际 package.json）、dnd-kit/RGL MIT 为主要候选；Homepage/nightTab/Tabliss GPL、Linkwarden/Karakeep AGPL 只做参考；Dashy/Sun-Panel 技术栈不同；Tabset NewTab 未确认许可不复制。固定源码 import graph、依赖/许可证、真实 POC/性能对照尚待；不添加依赖、不整站 fork。LifeOS 根目录暂无可见 LICENSE/NOTICE，正式分发或代码移植前确认许可与归属。

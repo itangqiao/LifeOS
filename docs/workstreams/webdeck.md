@@ -1,0 +1,89 @@
+# WebDeck #122 — 独立网页收藏桌面
+
+2026-12-11；设计候选，尚无 WebDeck 运行代码。审查基线 LifeOS cd8dca5095f945dc779b1079003f9ddff9349e89。用户明确批准统一 React/Next.js/TypeScript/PostgreSQL，首版数据库持久化和跨设备共享；独立运行、嵌入、浏览器标签页及未来 Tauri 桌面共用业务实现。
+
+## 产品与视觉
+
+以用户两张截图为依据：独立网页收藏入口位于左侧品牌区下方、概览上方；启用时才显示。嵌入模式保留 LifeOS 左栏，点击后内容区整体呈现收藏桌面（隐藏概览卡片及多余通用页头）；右侧窄栏显示可命名、可排序的页面分组，例如工作、学习、生活、工具。右栏支持折叠、窄屏下拉/抽屉，键盘可操作。独立模式去掉 LifeOS Shell，保留同一桌面和右栏。收藏桌面以用户示例的图标密集网格、半透明分组面板、可选本地壁纸和居中搜索为主；图标组是文件夹/容器，页面分组是切换整张桌面的导航，二者分别建模。
+- 首屏搜索：本地收藏按名称/网址/标签查找；明确选择搜索引擎时才发送搜索词，支持键盘、搜索模板与外链。默认无搜索词遥测。
+- 单个网站卡片/图标：名称、URL、图标、打开方式；文件夹及页面分组增删改、移动、排序、拖拽/键盘替代。子文件夹有限深度，防循环；桌面布局采用响应式逻辑网格，避免两台设备不同尺寸互相覆盖。初始空态、示例可选择导入，不自动注入私人网址。
+- 背景：纯色或用户上传静态壁纸、透明度/遮罩，轻量模式降低图像分辨率和动画；首版关闭远程背景与自动探测。支持深浅主题、收藏密度、图标大小；首版不复刻整套 OS 窗口管理。
+- 导入：浏览器 Netscape HTML（保留目录结构）、WebDeck 版本化 JSON（布局/分组/图标引用）、导出、预览冲突与选择合并/跳过/新建；导入是原子批次，默认合并保护原有数据。原标签页产品的专用格式先确认用户实际导出样本再适配；禁止猜测私有格式。LifeOS 首页旧 localStorage 收藏只允许用户显式预览迁移，不自动迁移/删除；后续首页可引用 WebDeck 的同一数据，避免永久双份。
+- P1 小组件：复用现有 home-dashboard 时间计算/倒计时的纯函数（验证边界），新增模块自己的 UI 适配，按需读取；计划、便签和天气按明确数据契约决定共享。节假日/农历需核对来源。桌面优先，移动适配不需要复刻桌面尺寸。
+- 七项排除保留。URL 收藏本地/远程服务只进行用户点击打开；不恢复独立服务器管理、容器监控、数字资产、网页全文归档、AI 标签、通用第三方脚本/插件市场。
+
+## 开源复用调查（2026-12-11，GitHub 元数据及上游文档/部分源文件）
+
+本轮为实查资料与源码清单，尚未安装、构建、测内存或完成候选 POC；星标及 pushed_at 为观察快照，不是质量证明。以下许可证为当时 GitHub 元数据或实际 LICENSE；固定选定版本仍须递归审计。LifeOS 根目录当前无可见 LICENSE/NOTICE；正式引入第三方源码或分发前由集成确认项目许可与署名策略，保留第三方原许可证/NOTICE/修改说明；不因公开仓库就假定任意复制权。
+
+| 项目 | 栈/能力及观察 | 复用决定 |
+|---|---|---|
+| [Homarr](https://github.com/homarr-labs/homarr) v2.16.0（dev head 23c8161，5531 stars） | TypeScript/Next.js、可编辑网格、认证；[数据库环境变量](https://homarr.dev/docs/advanced/environment-variables/)支持 PostgreSQL，v2 去 MySQL；实际读取 tag 的 LICENSE 为 Apache-2.0，package catalog 含 dnd-kit、Drizzle 相关包、Mantine、tRPC 等大量依赖 | 首选局部复用/二开候选：先实际定位 board layout、拖拽、图标/编辑模式的可分离代码，审查依赖与许可，验证能否无完整 Homarr 运行时移植；整站 fork/独立服务对照仅做上限基线 |
+| [Mue](https://github.com/mue/mue) head 678e1d7（777 stars） | BSD-3-Clause；读取 package.json：React 19.2.3、Vite、dnd-kit core/sortable、背景与快速链接；仓库版本 7.6.0、最新 release v7.6.1-beta | 首选扩展参考：本地 bundle、快捷链接、背景/搜索、离线启动；局部复用先排除额外字体、遥测与服务 |
+| [Homepage](https://github.com/gethomepage/homepage)（34033 stars） | GPL-3.0、Next.js、服务入口及书签、YAML 配置 | 借鉴密度与分类；配置方式与多设备可编辑桌面不同，不复制代码或引入服务 |
+| [Dashy](https://github.com/lissy93/dashy)（27197 stars） | MIT、Vue、编辑器、图标/主题、组件 | 功能/交互参考，技术栈差异大，暂不 fork |
+| [Sun-Panel](https://github.com/hslr-s/sun-panel)（5448 stars） | MIT、Vue、个人导航与服务入口 | 中文导航体验参考；不切换 React |
+| [Linkwarden](https://github.com/linkwarden/linkwarden)（20661 stars） | AGPL-3.0、Next.js/TS、收藏、归档与扩展 | 导入/数据设计参考；避免未审计的网络 copyleft 源码合并，不部署全文归档 |
+| [Karakeep](https://github.com/karakeep-app/karakeep)（31179 stars） | AGPL-3.0、Next.js/TS、收藏及导入器、扩展、全文搜索 | 导入/跨端体验参考；不引入抓取/AI 索引/额外服务 |
+| [linkding](https://github.com/sissbruecker/linkding)（11510 stars） | MIT、Python、轻量自托管收藏管理 | HTML 导入导出语义/API 参考；不引入第二套数据库与后端 |
+| [nightTab](https://github.com/zombieFox/nightTab) / [Tabliss](https://github.com/joelshepherd/tabliss) | GPL-3.0；背景、组件及标签页布局；元数据最后 push 分别 2024-10-19 / 2024-08-19 | 视觉参考，不作为当前代码底座 |
+| [Tabset NewTab](https://github.com/tabset/newtab) head 0c1b2a7（4 stars） | React/TS/Vite/MV3，Dock、收藏、壁纸和搜索；元数据无明确 license，读取 LICENSE 404 | 仅看公开功能，不复制任何代码；排除作为底座 |
+
+成熟基础库：候选 [dnd-kit](https://github.com/clauderic/dnd-kit) MIT（head ccaf3d5，17936 stars）；优先验证 core@6.3.1 + sortable@10.0.0（Homarr/Mue 已采用的直接候选，不代表 LifeOS 已锁定），拖拽、跨文件夹移动、键盘；[react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) MIT（head 0952c56，release 2.4.0，22504 stars）仅当确需自由尺寸、碰撞压缩时与 CSS Grid + dnd-kit 对比。默认只引入一套布局拖拽实现；P0 使用真实数据验证排序、文件夹及断点，失败后换方案。WXT（MIT，head 777f1c5）作为 P1 extension 打包候选；React/Next/TS/pnpm 保持现有主栈，扩展无需加载 Next runtime。Drizzle + node-postgres（与现有设计和 PG 能力兼容）及 Better Auth 为 P0 数据/身份候选：固定版本、审计、安全配置与现有 authority 的适配尚待实测；不自研密码/会话协议。
+
+### 首轮比较实验（尚未执行）
+A. Homarr v2.16.0 选 board/edit/grid/图标相关源文件，列 import graph、许可证/NOTICE、独立运行需 Mantine/tRPC 等包的范围；原版独立运行作为性能/维护成本上限，禁止接入真实 Docker/服务凭据。
+B. Mue 局部提取静态组件及浏览器入口，去除遥测、网络背景、无关字体；比较 CSS Grid + dnd-kit 与 A 的可分离核心；统一虚构数据 200/1000 收藏、10 页面、两层文件夹、静态壁纸。
+C. 同一 React 19、TS、Next 16 主栈生产构建及静态 extension bundle，真实 Chromium 拖拽、触屏、键盘、移动断点；记录 bundle gzip、启动时间、内存、实际依赖/锁、直接和传递许可证、升级回退。优先采用可分离上游代码，不能分离或预算超限则仅复用成熟库；禁止直接整站引入几十种集成、额外 Redis/搜索服务。批准前不提交 vendor 代码或依赖锁。
+
+## 架构：业务归属与宿主分离
+
+保持现有根 Next.js 应用和 pnpm workspace，避免一次性搬迁所有目录。建议 plugins/webdeck/ 下保存 manifest、core（纯 TS 领域模型、验证、导入导出）、ui（React、独立 CSS token、注入 adapter）、server（仅服务器 service/repository/migration/auth adapter）、entrypoints（独立网页、扩展、Tauri）。后续必要时将包移到 packages/，保持单向 import：ui→core + transport interface，server→core，宿主→adapter。core/ui 不引用 next/link、Node、数据库或全局 LifeOS store；宿主注入 navigation、settings/auth、网络 client、文件读写和 lifecycle。共享组件/主题 token 按接口复用而非深层 import 整个 Shell。
+- 建议 ID webdeck.bookmarks（待注册验证），LifeOS /apps/webdeck.bookmarks 在真实有效启用时挂载固定可信组件；Core 独占顶部菜单注册、共享锁。当前原生静态包禁止数据库资源及动态任意代码，正式方案需 D/Kernel 仅支持固定受信 WebDeck 模块及有界 DB 权限，参考 family-archive-host、已有 namespace/transaction/migration/authority。不得把受信入口扩展为任意插件执行，也不得假装现有安装器支持 DB。
+- 先共享一套 server/数据库与两个网页入口（嵌入/独立）。独立网页进程由同一 WebDeck 代码构建运行，可在 LifeOS 整体停止后继续连接同一服务端 DB；也可由 LifeOS 进程宿主提供同一 API，切换采用明确单一权威服务配置，禁止两套独立数据库同时写入。独立部署不需 AI Worker/其他插件；剥离不要求停止 LifeOS 使用。
+- P1 Chrome/Edge Manifest V3，本地打包 React 组件（WXT 或薄 Vite 构建），chrome_url_overrides.newtab；远端只传数据，禁止下载执行 JS，授权仅限配置的 WebDeck API origin；导入原生书签需要单独 bookmarks 权限，默认可使用 HTML。扩展无需常驻定时刷新；首屏读取分用户缓存、前台按需同步。参考 [Chrome extension 安全文档](https://developer.chrome.com/docs/extensions/develop/migrate/improve-security)。
+- P2 Tauri 2 打包同一轻量 React 静态 UI，系统 WebView；通过同一认证 API，而非内置 PG、完整 Next 或 Electron；仅开放必要系统能力，外链交系统浏览器，关闭远程内容的 native bridge；Mac 先行，其他平台根据使用需求。
+- 分发/剥离演练：相同 DB 备份恢复到独立进程，LifeOS 嵌入仍可连同一个权威后端；停止 LifeOS 后独立页可读写并在恢复后显示同一版本。浏览器离线可查看缓存，编辑离线队列待 P1 实测，首版离线明确只读，不虚报同步。
+
+## PostgreSQL 17 + 跨设备数据（P0 必须）
+
+当前 PG17 Worker 是专用调度数据库/角色，数据库内部契约已有隔离 fixture；生产业务连接、认证及授权仍未全面接通。复用同一 PostgreSQL 17 实例/安装，不借用 Worker 队列数据库、账户或把其角色升权。建议独立 webdeck 数据库（可独立 pg_dump/restore）及 webdeck schema、独立 migration owner 和最小权限运行角色；既有 namespace authority 只在业务适配明确完成时使用。独立授权、配置及迁移均由可信操作者办理；初期无需 Redis、WebSocket 常驻或额外 DB 实例。
+- user/account/session：复用成熟 auth 库与 server-validated session；单用户起步，所有业务实体显式 owner_id，禁止客户端指定信任主体。浏览器同源 HttpOnly Secure/SameSite session + CSRF；扩展/桌面经授权码或显式绑定设备的短期 scoped token，凭据放扩展 storage/系统 keychain，撤销/过期/退出清理缓存。具体 token 流 P1 单独验证；禁止明文 DB 凭据进客户端。
+- board: id, owner_id, name, position, revision；folder: id, owner_id, board_id, parent_id, name, position；bookmark: id, owner_id, board_id, folder_id, title, url, icon_asset_id, position, updated_at, revision。跨表复合 owner/FK、唯一约束、树深/循环校验；移动、重排、导入事务化。
+- tile/layout: id, owner_id, board_id, kind, entity_id, breakpoint, x/y/w/h 或 position, config_version, config jsonb；最小 typed schema 校验，禁止 HTML/JS/SQL 任意执行。assets: owner_id, sha256, mime, size, private storage key, reference count/ownership；settings: owner_id, theme, search engine, density, wallpaper ref, revision；device/revocation 及幂等 mutation receipt。类型/表名仍为逻辑设计，待 SQL 审核，不承诺具体实现。
+- API v1：GET boards/snapshot（ETag/If-None-Match、压缩、分页/有界快照）；POST validated mutations（operation ID、base revision/If-Match），201/200/409/401/403/422 明确语义；单事务检查 owner、revision、变更并递增。冲突返回服务器版本，客户端显示重载/重新应用，禁止无提示最后写入覆盖。P0 前台切换/编辑后/手动刷新 + 可见时低频条件请求（目标 15–30s；后台 0 次）；两个设备在线可在操作后刷新看到相同布局，P1 再优化多标签共用缓存与离线重放。
+- 上传壁纸/图标：限制大小、尺寸、MIME 并解码重编码安全栅格；文件用私有持久卷 + DB 元数据，资产同步读经鉴权；JSON/HTML 导入不执行内容，限制文件/数量/深度、过滤 URL（HTTP/HTTPS，允许正常 LAN 收藏，禁 script/file/data/凭据 URL）；不自动向任意 URL 抓 favicon 或发服务器请求，默认字母图标/用户上传/经核验许可的本地图标，避免 SSRF 与隐私外泄。搜索仅固定 allowlist 或严格验证的模板，不能变成后端代理。
+- 跨设备访问 P0：默认保持现有 LifeOS 127.0.0.1 及 checkLocalRequest；禁止简单改为 0.0.0.0 或将整个 Shell 对外暴露。只公开独立 WebDeck 认证服务，经可信 LAN/VPN + HTTPS/明确代理信任与允许来源；不暴露其他插件 API/DB 端口，连接密钥不入 Git。两个真实设备或两个隔离 browser context 的跨设备验收分别记录；真实 MacBook/Mac Studio 需操作者确认。越权、CSRF、撤销、重放、缓存串号、并发及断线必须有负例。
+- 卸载：嵌入停用/卸载只停止该宿主入口、撤销其授权；独立实例若仍被用户明确授权使用，保留共享服务和数据（显示共享引用）。最终卸载默认保留数据库/资产；确认 purge 需展示所有客户端影响、检查无共享引用、备份与单独二次确认；不删除其他 schema 或 Worker。版本化 JSON 导出及真实 pg_dump/restore+资产一致性校验，迁移回退/兼容策略；异常时不报告成功。
+
+## 性能验收预算（目标，非实测）
+
+参考机器：用户 MacBook Air/Mac Studio，分别记录型号、OS、Chrome 版本、壁纸、fixture、生产构建、硬件加速及缓存。CI Linux Chromium 只验证相对性能与交互，不能代替真实 macOS 内存。固定 fixture 200/1000 网站、10 页面、两层文件夹、200KB 静态壁纸/无壁纸两组；冷/暖启动 5 次以上取中位数和 p95（正式 p95 至少 20 次）；基准空白新标签、完整 LifeOS、候选 WebDeck。分别新开 1/5/10/20 个标签、前台/隐藏 60 秒后观测，报告实际进程树/渲染器合计和增量，避免按标签假设线性独占。macOS 使用 Chrome Task Manager/Activity Monitor 及可用进程指标；JS heap 仅辅助，不代替 RSS/内存压力。
+| 指标 | 初始验收目标 |
+|---|---|
+| 独立新标签首屏本地缓存可用 | p95 ≤ 300 ms（暖）；冷 p95 ≤ 800 ms |
+| 初始 JS gzip | 扩展 ≤ 150 KiB（含 React），独立 web ≤ 250 KiB；分块统计总下载量 |
+| 渲染器增量 | 单页相对空白目标 ≤ 30 MiB，20 页整体增量目标 ≤ 600 MiB；记录共享进程，超预算需减重/重新评估，非保证 |
+| 隐藏页 | 0 周期业务轮询、0 动画/秒级时钟；60秒平均 CPU 目标 <1% 单核，记录唤醒/CPU 样本 |
+| 后端 | 本地读快照 p95 ≤ 200 ms、写入 p95 ≤ 300 ms（200条，20次）；1000条分页；DB pool 上限初始 5（后续按实测） |
+| 断网/停服 | 缓存可查看；状态清晰，无白屏；P0 服务重启后数据一致；P1 离线缓存和冲突重放正式验收 |
+
+启动不加载完整 Shell、插件管理、家谱、诊断、Worker；UI lazy load 编辑器、隐藏文件夹和重组件；图标本地复用/懒加载，静态壁纸压缩、停用模糊/动画可选；只渲染当前 board，必要时虚拟化；刷新采用 ETag、页面隐藏暂停；P1 跨标签合并刷新/缓存，禁止新标签每次拉全量。保留可访问性、键盘、拖拽替代，1280/1440/390/320 四视口深浅/高密度实际截图。
+
+## 交付计划及停止条件
+
+P0 必须（按顺序，实际数据/安全门禁）
+- [ ] W0：上游固定 tag/文件 import graph、许可证/传递依赖、Homarr 局部与 Mue/成熟拖拽对照 POC，记录实际构建、性能、选定复用范围；没有源码复用许可就只依赖合规库。
+- [ ] W1：独立领域包、PG17 业务数据库最小迁移、auth/owner/transaction/版本/导入安全，真实隔离 PostgreSQL 两客户端并发、重启、备份恢复和越权/回滚。Core/D 审核固定可信入口与最小生命周期授权，保护 Worker。先独立 API 冒烟，避免完整泛化 broker。
+- [ ] W2：页面分组、文件夹、图标、拖拽、搜索、壁纸、HTML/JSON 导入导出，独立网页 + 嵌入入口同源业务组件；用真实 PG 数据而非纯原型，深浅/四视口、键盘、空错忙态，原三个插件回归。
+- [ ] W3：跨设备经认证独立服务（HTTPS/LAN/VPN）真实测试，数据同步与冲突、断网/重启、停用/保留重装/备份恢复/显式清除；独立运行演练及当前首页收藏显式迁移选择；P0 性能基线实测、用户截图复核。通过后首版可日常使用，停止 P0 代码扩展。
+P1（主要）
+- [ ] W4：MV3 浏览器新标签页、离线只读缓存到安全重放、失联回退、1/5/10/20 页性能硬门禁，扩展安全/权限/撤销；本地书签导入授权可选。
+- [ ] W5：轻量小组件（日期、倒计时、时间进度，复用现有逻辑），自定义图标/尺寸及设置同步；按需要接入今日计划等数据，避免第二套生活模块。
+P2（暂停）
+- [ ] W6：Tauri 2 桌面独立客户端、Mac 打包签名及最小权限审核；更多平台、插件市场、复杂联动暂缓。
+
+窗口：WebDeck 专项持有 plugins/webdeck、专题文档及自有测试；Core 持有 Shell 注册、共享依赖和发布；D 只提供实际缺口的 DB/认证/生命周期安全；其他业务保持原状态。不需要多窗口同时重复实现。单一验收 PR 逐步提交，实际 CI/截图通过才合并。每轮保留真实证据/已知问题/必要下一步。
+
+## 交接
+本轮仅立项与资料/部分源文件核查，无运行代码、依赖、PG 迁移或本机部署；未运行任何候选 POC，不能称已完成性能或可剥离性。#120 已实际合并 cd8dca5；既有首页 453/453、真实天气 HTTP200、实际 CI/截图证据在 PR #120，用户本机仍待验。下一步 W0 对照实验，不开启其他 P1/P2，不提前注册假入口或开放网络。
