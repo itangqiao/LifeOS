@@ -38,22 +38,26 @@ try{
   const page=await browser.newPage({viewport:size});
   for(const a of apps){
    await page.goto(base);
-   await page.getByRole('button',{name:'切换浅色主题'}).click();
+   await page.getByRole('radio',{name:'浅色主题'}).check();
    assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
-   await page.getByRole('button',{name:'切换深色主题'}).click();
+   await page.getByRole('radio',{name:'深色主题'}).check();
    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
    await page.emulateMedia({colorScheme:'light'});
-   await page.getByRole('button',{name:'跟随系统主题'}).click();
+   await page.getByRole('radio',{name:'跟随系统主题'}).check();
    assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
    await page.emulateMedia({colorScheme:'dark'});
    await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
-   await page.getByRole('button',{name:'切换深色主题'}).click();
+   await page.getByRole('radio',{name:'深色主题'}).check();
    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
    const appLink=page.getByRole('region',{name:'我的应用'}).getByRole('link',{name:a.name+' · 打开应用',exact:true});
    await appLink.waitFor();
-   if(a.id==='ai.intelligence'){await noOverflow(page);await capture(page,'home-'+size.width+'-dark');await page.getByRole('button',{name:'切换浅色主题'}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'home-'+size.width+'-light');await page.getByRole('button',{name:'切换深色主题'}).click();}
+   if(a.id==='ai.intelligence'){await noOverflow(page);await capture(page,'home-'+size.width+'-dark');await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'home-'+size.width+'-light');await page.getByRole('radio',{name:'深色主题'}).check();}
    await appLink.click();
    await page.waitForURL(base+'/apps/'+a.id);
+   for(const name of ['概览','插件管理','规划目录','操作日志','系统设置'])await page.getByRole('link',{name,exact:true}).waitFor();
+   assert.equal(await nav(page).getByRole('link').count(),3);
+   assert.equal(await page.getByRole('radio',{name:'深色主题'}).isChecked(),true);
+   assert.equal(await page.locator('.theme-choices input:checked').count(),1);
    if(a.id==='family.graph'){
     const native=page.getByRole('region',{name:'家族辈分谱工作区'});await native.getByRole('button',{name:'新建我的家谱'}).waitFor();await noOverflow(page);
     assert.equal(await page.locator('iframe').count(),0);await page.getByRole('button',{name:'已保存报告',exact:true}).click();
@@ -89,7 +93,7 @@ try{
   }
   await page.goto(base+'/plugins');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await noOverflow(page);const healthCopy=page.locator('.plugin-health-copy');assert.ok((await healthCopy.boundingBox()).width>=120,'health text crushed at '+size.width);if(size.width<=390){await page.getByText('横向滑动查看完整状态及操作。',{exact:true}).waitFor();assert.ok(await page.locator('.manager-table-scroll').evaluate(e=>e.scrollWidth>e.clientWidth));assert.ok((await page.locator('#installed-plugins').boundingBox()).y<(await page.locator('#install-guide').boundingBox()).y);}await capture(page,'manager-'+size.width+'-dark');
   const filter=page.getByRole('combobox',{name:'筛选插件状态'});await filter.selectOption('disabled');await page.getByText('没有匹配插件',{exact:true}).waitFor();await filter.selectOption('enabled');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await filter.selectOption('all');
-  await page.getByRole('button',{name:'切换浅色主题'}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'manager-'+size.width+'-light');await page.reload();await page.getByRole('button',{name:'切换深色主题'}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+  await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'manager-'+size.width+'-light');await page.reload();await page.getByRole('radio',{name:'浅色主题'}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
   // Reload initially renders the status filter disabled until the real catalog read.
   // Wait for readiness and prove focus was acquired before pressing the single Tab.
   await page.waitForFunction(()=>{const e=document.querySelector('select[aria-label="筛选插件状态"]');return e instanceof HTMLSelectElement&&!e.disabled;});
@@ -97,7 +101,7 @@ try{
   await page.keyboard.press('Tab');
   assert.ok(await page.evaluate(()=>document.activeElement instanceof HTMLInputElement&&document.activeElement.getAttribute('aria-label')==='搜索插件'),'filter-to-search Tab order at '+size.width);await noOverflow(page);await page.close();
  }
- await home.getByRole('button',{name:'规划目录',exact:true}).click();
+ await home.getByRole('link',{name:'规划目录',exact:true}).click();
  await home.getByText('历史规划目录仅供查阅',{exact:false}).waitFor();
  assert.equal(await home.getByRole('switch').count(),0);assert.equal(await home.getByRole('button',{name:'安装登记',exact:true}).count(),0);
  // Native task UI remains subject to actual installed/effective status.
@@ -142,6 +146,6 @@ try{
   await row(manager,a).waitFor({state:'detached'});await row(other,a).waitFor({state:'detached'});
   assert.equal((await fetch(origin+'/view/'+a.id)).status,404);
  }
- await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('button',{name:'概览',exact:true}).click();await guide.getByText('未安装',{exact:true}).first().waitFor();assert.equal(await guide.getByText('未安装',{exact:true}).count(),3);
+ await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('link',{name:'概览',exact:true}).click();await guide.getByText('未安装',{exact:true}).first().waitFor();assert.equal(await guide.getByText('未安装',{exact:true}).count(),3);
  console.log('Three real business packages: install/enable, desktop/mobile workspace, cross-tab management, read-only planning, disable/uninstall passed.');
 }finally{await browser.close();}
