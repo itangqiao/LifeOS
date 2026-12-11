@@ -25,7 +25,7 @@ export default function NetworkProduct({start,busy=false,events=[],result=null,e
  {pending&&<div className="alert info"><strong>确认 {labels[pending.kind]}</strong><p>检测将对固定公共目标发出网络请求；目标可观察来源 IP。确认参数：{JSON.stringify(pending)}</p><button className="btn primary" disabled={!start||busy} onClick={()=>{const request=pending;setPending(null);start?.(request);}}>确认执行</button> <button className="btn" onClick={()=>setPending(null)}>取消</button></div>}
  {busy&&<p role="status">检测任务执行中，请勿重复提交。</p>}{error&&<p className="alert error" role="alert">{error}</p>}
  {!!rows.length&&<details open><summary>实际执行阶段</summary><ol>{rows.map((e,i)=><li key={i}>{stageLabels[e.stage]} · {e.state==='running'?'开始':e.state==='completed'?'采集返回':'采集异常'} · {new Date(e.at).toLocaleTimeString('zh-CN')}</li>)}</ol></details>}
- {result&&<p role="status">采集状态：{result.state==='completed'?'已返回（各探测成功情况见证据）':result.state==='partial'?'部分阶段异常':'采集失败'}</p>}
+ {result&&<p role="status">采集状态：{result.state==='completed'?'已返回（各探测成功情况见证据）':result.state==='partial'?'部分阶段异常':result.state==='cancelled'?'已取消，未发布报告':'采集失败'}</p>}
  {report&&<>
  <h3>本机连接</h3><p>{report.platform} · {report.target} · DNS {report.dnsServers.join('、')||'未发现'}</p>
  <div className="table-scroll"><table className="plugin-table"><thead><tr><th>地址族</th><th>默认网关</th><th>DNS</th><th>直连 TLS</th></tr></thead><tbody>{report.families.map(f=><tr key={f.family}><td>IPv{f.family}</td><td>{evidence(f.gateway,v=>v.map(g=>(g.gateway??'未知')+' / '+(g.interface??'未知')).join('；')||'无默认路由')}</td><td>{evidence(f.dns,v=>v.join('、'))}</td><td>{evidence(f.tls,v=>v.address)}</td></tr>)}</tbody></table></div>
