@@ -39,7 +39,7 @@ export function parseFamily(value: unknown): Family {
     const words=record(raw.generationWords);
     for(const [key,value] of Object.entries(words)){
       const generation=Number(key);
-      if(!/^-?(?:0|[1-9]|1[0-2])$/.test(key)||!Number.isInteger(generation)||generation < -12||generation > 12)throw Error('invalid generation word key');
+      if(!/^(?:0|[1-9]|1[0-2]|-(?:[1-9]|1[0-2]))$/.test(key)||String(generation)!==key||!Number.isInteger(generation)||generation < -12||generation > 12)throw Error('invalid generation word key');
       generationWords[key]=label(value,2);
     }
   }
