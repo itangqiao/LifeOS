@@ -40,8 +40,14 @@ try{
  const receipt=await (await page.request.get(base+'/api/network-task?id='+plan.id)).json();
  assert.ok(['completed','partial'].includes(receipt.state));assert.ok(receipt.result?.report?.interfaces?.length>0);
  assert.equal((await stat(join(root,'.kernel-network',plan.id+'.json'))).mode&0o077,0);
+ for(const width of [390,320]){
+  await page.setViewportSize({width,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  const title=page.locator('.app-workspace .topbar strong');
+  assert.equal(await title.textContent(),'网络诊断中心');
+  assert.ok(await title.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&getComputedStyle(e).textOverflow!=='ellipsis'),'workspace title must remain readable');
+ }
  await page.setViewportSize({width:390,height:844});
- assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.reload();await workspace.getByRole('button',{name:'实时诊断',exact:true}).click();
  await region.getByRole('heading',{name:'本机连接',exact:true}).waitFor();
  await manager.setEnabled(id,false,(await manager.status()).token);

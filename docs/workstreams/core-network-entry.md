@@ -3,3 +3,6 @@
 
 ## 同轮合并 AI 原生历史
 #111 f906bd12 完成 Foundation/Business workspace/AI native history browser 后合并 2314fe6；#112 视觉修复已合并 d0467b9。同步 main 2314fe668d6d275ea00171bb38a22c237d15d531，复用 IntelligenceProduct 接入统一 Shell 的“历史与日报”Tab，保留已启用门禁与独立历史深链接。复用原 history browser fixture 增加正式入口历史筛选及 1280/390/320 溢出检查。保留 #112 的共享 smoke、视觉修复和原业务测试。网络与 AI 新联合候选待 CI；家谱可信编辑仍需 C/D。无新增底层扩展。
+
+## 视觉复核补充
+实际下载 #112 artifact 16495634697（36张，3.74MB），复核 320px 首页由 1411px 高减至 808px；管理健康状态正常横排、列表前置，横滑提示可见。原 390/320 业务标题截断及 Tab 隐藏仍需修复。本次只追加独立 CSS module，窄屏标题占整行，报告按钮次行，业务 Tab 换行；增加真实网络组件 390/320 标题及无溢出断言。保留 #113 已有 A/B 挂载和实际探测专项，不重复执行器。新 head 待 CI 和截图复验。
