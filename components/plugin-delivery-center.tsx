@@ -24,7 +24,18 @@ export default function PluginDeliveryCenter({snapshot}:{snapshot:ActivationSnap
  serial.current++;setRemote(null);setRemoteError('');setRemoteBusy(false);setDraft({id:row?.id??null,record:input,revision:data.revision});setTab('task');setError('');setNotice('');}
  useEffect(()=>{if(draft&&!dialog.current?.open)dialog.current?.showModal();},[draft]);
  function close(){serial.current++;dialog.current?.close();setDraft(null);setRemote(null);setRemoteBusy(false);}
- function change<K extends keyof DeliveryInput>(key:K,value:DeliveryInput[K]){setDraft(d=>d?{...d,record:{...d.record,[key]:value}}:d);if(key==='pr'){serial.current++;setRemote(null);setRemoteBusy(false);setRemoteError('');}}
+ function change<K extends keyof DeliveryInput>(key:K,value:DeliveryInput[K]){
+ setDraft(d=>{
+  if(!d)return d;
+  const next={...d.record,[key]:value};
+  if((key==='pr'||key==='pluginId')&&d.id!==null&&d.record[key]!==value){
+   next.acceptance='pending';next.evidenceSha='';next.steps='';next.result='';
+   if(next.state==='done')next.state='todo';
+  }
+  return {...d,record:next};
+ });
+ if(key==='pr'||key==='pluginId'){serial.current++;setRemote(null);setRemoteBusy(false);setRemoteError('');}
+}
  async function save(){if(!draft||pending.current)return;pending.current=true;setBusy(true);setError('');try{const result=await request<DeliverySnapshot>(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(draft)});setData(result);setNotice('交付记录已保存');close();}catch(e){setError(e instanceof Error?e.message:'保存失败');}finally{pending.current=false;setBusy(false);}}
  async function refreshGithub(){if(!draft?.record.pr||remoteBusy)return;const n=draft.record.pr,epoch=++serial.current;setRemote(null);setRemoteBusy(true);setRemoteError('');try{const r=await request<GithubDelivery>(endpoint+'?pr='+n);if(epoch===serial.current)setRemote(r);}catch(e){if(epoch===serial.current)setRemoteError(e instanceof Error?e.message:'GitHub 不可用');}finally{if(epoch===serial.current)setRemoteBusy(false);}}
  const conflicts=deliveryConflicts(data?.rows??[]);
@@ -44,11 +55,11 @@ export default function PluginDeliveryCenter({snapshot}:{snapshot:ActivationSnap
  {record&&draft&&<><div className={styles.head}><h2>{draft.id?'交付任务详情':'新增交付任务'}</h2><button className="btn" onClick={close} disabled={busy}>关闭</button></div>
  <ProductTabs items={[{id:'task',label:'任务'},{id:'github',label:'GitHub'},{id:'acceptance',label:'验收'}]} value={tab} onChange={setTab} label="交付详情分类"/>
  {tab==='task'&&<div className={styles.fields}>
- <label>插件<select value={record.pluginId} onChange={e=>change('pluginId',e.target.value)}>{plugins.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+ <label>插件<select aria-label="插件" value={record.pluginId} onChange={e=>change('pluginId',e.target.value)}>{plugins.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
  <label>任务<input value={record.title} maxLength={160} onChange={e=>change('title',e.target.value)}/></label>
  <label>窗口<input value={record.window} maxLength={48} onChange={e=>change('window',e.target.value)}/></label>
- <label>优先级<select value={record.priority} onChange={e=>change('priority',e.target.value as DeliveryInput['priority'])}>{deliveryPriorities.map(v=><option key={v}>{v}</option>)}</select></label>
- <label>交付状态<select value={record.state} onChange={e=>change('state',e.target.value as DeliveryInput['state'])}>{deliveryStates.map(v=><option value={v} key={v}>{states[v]}</option>)}</select></label>
+ <label>优先级<select aria-label="优先级" value={record.priority} onChange={e=>change('priority',e.target.value as DeliveryInput['priority'])}>{deliveryPriorities.map(v=><option key={v}>{v}</option>)}</select></label>
+ <label>交付状态<select aria-label="交付状态" value={record.state} onChange={e=>change('state',e.target.value as DeliveryInput['state'])}>{deliveryStates.map(v=><option value={v} key={v}>{states[v]}</option>)}</select></label>
  </div>}
  {tab==='github'&&<div className={styles.fields}><label>关联 PR 编号<input type="number" min={1} max={9999999} value={record.pr??''} onChange={e=>change('pr',e.target.value?Number(e.target.value):null)}/></label>
  <button className="btn" disabled={!record.pr||remoteBusy} onClick={()=>void refreshGithub()}>{remoteBusy?'查询中…':'查询 GitHub 实时状态'}</button>
@@ -59,7 +70,7 @@ export default function PluginDeliveryCenter({snapshot}:{snapshot:ActivationSnap
  {remote.runs.map(run=><div className={styles.run} key={run.id}><a href={repo+'/actions/runs/'+run.id} target="_blank" rel="noreferrer">{run.name}</a><span>{run.conclusion??run.status} · attempt {run.attempt}</span>{run.stepsUnavailable&&<small>浏览器步骤查询失败</small>}{run.browserSteps?.map(step=><small key={step.jobId+step.name}><a href={repo+'/actions/runs/'+run.id+'/job/'+step.jobId} target="_blank" rel="noreferrer">{step.name}</a> · {step.conclusion??'未完成'}</small>)}</div>)}
  <p className="muted">CI 步骤状态来自 GitHub 当前提交；浏览器日志、截图与真实本机验收须单独核对。</p></>}
  </div>}
- {tab==='acceptance'&&<div className={styles.fields}><label>人工验收结果<select value={record.acceptance} onChange={e=>change('acceptance',e.target.value as DeliveryInput['acceptance'])}>{acceptanceStates.map(v=><option value={v} key={v}>{acceptance[v]}</option>)}</select></label><label>验收提交 SHA<input maxLength={40} value={record.evidenceSha} onChange={e=>change('evidenceSha',e.target.value)}/></label><label>验收步骤<textarea rows={5} maxLength={1200} value={record.steps} onChange={e=>change('steps',e.target.value)}/></label><label>实际结果与证据（脱敏）<textarea rows={5} maxLength={1200} value={record.result} onChange={e=>change('result',e.target.value)}/></label></div>}
+ {tab==='acceptance'&&<div className={styles.fields}><label>人工验收结果<select aria-label="人工验收结果" value={record.acceptance} onChange={e=>change('acceptance',e.target.value as DeliveryInput['acceptance'])}>{acceptanceStates.map(v=><option value={v} key={v}>{acceptance[v]}</option>)}</select></label><label>验收提交 SHA<input maxLength={40} value={record.evidenceSha} onChange={e=>change('evidenceSha',e.target.value)}/></label><label>验收步骤<textarea rows={5} maxLength={1200} value={record.steps} onChange={e=>change('steps',e.target.value)}/></label><label>实际结果与证据（脱敏）<textarea rows={5} maxLength={1200} value={record.result} onChange={e=>change('result',e.target.value)}/></label></div>}
  {error&&<p role="alert" className="alert error">{error}</p>}<div className={styles.footer}><button className="btn" disabled={busy} onClick={close}>取消</button><button className="btn primary" disabled={busy||!record.title.trim()||!record.window.trim()} onClick={()=>void save()}>{busy?'保存中…':'保存记录'}</button></div></>}
  </dialog>
  </section>;

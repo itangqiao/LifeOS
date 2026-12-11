@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,stat,symlink,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,stat,symlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {parseDeliveryInput,saveDelivery,readDelivery,fetchDeliveryGithub,DeliveryConflict,DeliveryInvalid} from '../src/supervisor/plugin-delivery.ts';
@@ -42,4 +42,17 @@ test('GitHub observation scopes current exact head and records actual browser jo
  const v=await fetchDeliveryGithub(133,fake);assert.equal(v.head,sha);assert.equal(v.runs.length,1);assert.equal(v.runs[0].browserSteps?.[0].conclusion,'failure');assert.equal(calls.length,3);
  await assert.rejects(fetchDeliveryGithub(-1,fake),DeliveryInvalid);
  await assert.rejects(fetchDeliveryGithub(133,async()=>new Response('',{status:403})));
+});
+
+test('relinking a delivery requires a new acceptance record, preserves existing record on rejection',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'lifeos-delivery-relink-'));
+ try{
+  const passed={...input,state:'done',acceptance:'passed',evidenceSha:'a'.repeat(40),steps:'fixture steps',result:'fixture pass'} as DeliveryInput;
+  const a=await saveDelivery(root,{revision:0,id:null,record:passed});
+  await assert.rejects(saveDelivery(root,{revision:1,id:a.rows[0].id,record:{...passed,pr:134}}),DeliveryInvalid);
+  await assert.rejects(saveDelivery(root,{revision:1,id:a.rows[0].id,record:{...passed,pluginId:'family.graph'}}),DeliveryInvalid);
+  assert.deepEqual(await readDelivery(root),a);
+  const b=await saveDelivery(root,{revision:1,id:a.rows[0].id,record:{...input,pr:134,state:'todo'}});
+  assert.equal(b.rows[0].acceptance,'pending');assert.equal(b.rows[0].evidenceSha,'');
+ }finally{await rm(root,{recursive:true,force:true});}
 });

@@ -57,7 +57,9 @@ export async function saveDelivery(root:string,raw:unknown):Promise<DeliverySnap
  try{
  const old=await read(dir);if(old.revision!==v.revision)throw new DeliveryConflict('交付记录已变化，请刷新后再提交');
  const row:DeliveryRow={...input,id:typeof v.id==='string'?v.id:randomUUID(),updatedAt:new Date().toISOString()};
- if(v.id!==null&&!old.rows.some(r=>r.id===v.id))throw new DeliveryConflict('记录已变化');
+ const previous=old.rows.find(r=>r.id===v.id);
+ if(v.id!==null&&!previous)throw new DeliveryConflict('记录已变化');
+ if(previous&&(previous.pr!==input.pr||previous.pluginId!==input.pluginId)&&(input.acceptance!=='pending'||input.evidenceSha||input.steps||input.result))throw new DeliveryInvalid('更换插件或 PR 后需重新记录验收');
  const rows=v.id===null?[...old.rows,row]:old.rows.map(r=>r.id===v.id?row:r);
  if(rows.length>maxRows)throw new DeliveryInvalid('记录达到上限');
  const next=parseSnapshot({revision:old.revision+1,rows}),bytes=Buffer.from(JSON.stringify(next));
