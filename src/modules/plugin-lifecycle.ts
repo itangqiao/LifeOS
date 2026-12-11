@@ -9,7 +9,7 @@ export function lifecycleRows(catalog:CatalogSnapshot|null,snapshot:ActivationSn
   const local=snapshot?.statuses.find(s=>s.manifest.id===entry.id);
   const coherent=!!local&&local.manifest.version===entry.version&&local.desiredEnabled===entry.desiredEnabled&&local.effective===entry.staticEffective;
   return {id:entry.id,name:entry.name,source:entry.source,entry,version:entry.version,
-   activation:entry.source==='managed'?(entry.draining?'draining':entry.eligibility==='blocked'?'blocked':entry.eligibility==='eligible'?(entry.desiredEnabled?'eligible':'disabled'):'unknown'):!coherent?'unknown':local.effective?'enabled':local.desiredEnabled?'blocked':'disabled',
+   activation:entry.source==='managed'?(entry.draining?'draining':!entry.desiredEnabled?'disabled':entry.eligibility==='blocked'?'blocked':entry.eligibility==='eligible'?'eligible':'unknown'):!coherent?'unknown':local.effective?'enabled':local.desiredEnabled?'blocked':'disabled',
    navigation:entry.source==='managed'?'none':!coherent?'unknown':nav.has(entry.id)?'registered':'hidden'};
  });
  for(const recipe of businessAppRecipes)if(!result.some(r=>r.id===recipe.id)){

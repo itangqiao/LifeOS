@@ -16,7 +16,8 @@ export default function UnifiedCatalog({snapshot=null,health=null,onManage}:{sna
  const dialog=useRef<HTMLDialogElement>(null),seq=useRef(0);
  async function load(){
   const version=++seq.current;setLoading(true);setError('');setBuiltin(null);setWebdeck(null);
-  const [catalog,available,service]=await Promise.allSettled([get<CatalogSnapshot>('/api/plugin-catalog'),get<BuiltinObservation>('/api/plugins?builtin=catalog'),get<WebdeckServiceStatus>('/api/plugins?health=webdeck')]);
+  const [catalog]=await Promise.allSettled([get<CatalogSnapshot>('/api/plugin-catalog')]);
+  const [available,service]=await Promise.allSettled([get<BuiltinObservation>('/api/plugins?builtin=catalog'),get<WebdeckServiceStatus>('/api/plugins?health=webdeck')]);
   if(version!==seq.current)return;
   if(catalog.status==='fulfilled'){setData(catalog.value);setObservedToken(snapshot?.token??null);}else setError('插件目录暂不可读取，请核查注册表或依赖关系');
   if(available.status==='fulfilled')setBuiltin(available.value);
@@ -27,7 +28,7 @@ export default function UnifiedCatalog({snapshot=null,health=null,onManage}:{sna
  useEffect(()=>{if(selected&&!dialog.current?.open)dialog.current?.showModal();},[selected]);
  const close=()=>{dialog.current?.close();setSelected(null);};
  const all=lifecycleRows(data,snapshot);
- const stale=!!error||loading||observedToken!==snapshot?.token;
+ const stale=!data||!snapshot||!!error||loading||observedToken!==snapshot.token;
  const rows=all.filter(r=>(source==='all'||r.source===source)&&(status==='all'||!stale&&r.activation===status)&&(r.name+' '+r.id).toLowerCase().includes(query.trim().toLowerCase()));
  const chosen=all.find(e=>e.id===selected),detail=chosen?.entry,impact=data&&detail?catalogImpact(data,detail.id):null;
  const currentBuiltin=!stale&&builtin?.token===snapshot?.token?builtin:null;
