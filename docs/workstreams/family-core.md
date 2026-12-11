@@ -54,3 +54,9 @@
 - 对照 Family Tree CN `calcHTML/renderDrawer/openAdd/addRel`，新增双向称谓计算器、成员详情抽屉、快捷关系入口、显式共同父母选择、弹窗式编辑与预检确认。复用固定 `relationship.js`、地区词典、家谱宿主私有档案/CAS，不引入新运行依赖。
 - 新建档案默认中心人物“小明”，ID `ego`、性别未知、空关系保持不变；仅作用于新初始化，现有档案和恢复备份不迁移、不重写。
 - 下一步 P0：祖辈/孙辈/姻亲向导、完整资料编辑/删除预检及撤销、真实用户浏览器验收。P1：家族名称、字辈、备注。上游 3D 图谱须单独核验许可证、依赖安全和卸载生命周期。
+
+
+## Family Tree CN 元数据能力
+- 新增可选 `Family.title`、`Family.generationWords` 和 `Person.note`；字辈以原始 `family.focus` 为基准的绝对辈分键保存，切换当前视角时只转换显示键，不改变归属。
+- 使用 archive v1 可选字段保持旧档案兼容；新增 `set-family-title`、`set-generation-word` 预检写操作，备注复用 `update-person`。
+- 下一阶段：复用上游 `g3d.js` 环形分代布局和 Three.js 本地资源，单独完成 WebGL/移动端/主题/插件卸载验收。
