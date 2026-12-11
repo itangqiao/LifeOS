@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
 import {bindIntelligenceJob} from '../src/supervisor/kernel-scheduled-task.ts';
-import {approveIntelligenceSchedule,revokeIntelligenceSchedule,dispatchAuthorizedIntelligenceJob} from '../src/supervisor/kernel-schedule-authority.ts';
+import {approveIntelligenceSchedule,revokeIntelligenceSchedule,dispatchAuthorizedIntelligenceJob,reconcileIntelligenceSchedule} from '../src/supervisor/kernel-schedule-authority.ts';
 import {listKernelTasks,requestIntelligenceTaskCancellation} from '../src/supervisor/kernel-intelligence-task.ts';
 import {buildIntelligencePackage} from '../plugins/ai-intelligence/src/report.ts';
 import {MEMBERSHIP_SOURCES,parseMembershipArticle,type MembershipSnapshot} from '../plugins/ai-intelligence/src/membership.ts';
@@ -44,3 +44,5 @@ test('daily inbox failure retains archives and report without declaring success 
  assert.equal((await listKernelTasks(root))[0].state,'unconfirmed');assert.equal((await readdir(join(dest,'reports'))).length,1);assert.equal((await s.staticRefreshPlan(manifest.id)).sha256,before.sha256);
  await assert.rejects(dispatchAuthorizedIntelligenceJob(root,{id:randomUUID(),data:{...b,grantId:g.id}},async()=>assert.fail(),clock,{},true),/already claimed/);
 }));
+
+test('worker registration cannot silently adopt a different grant',()=>fixture(async(root)=>{const b=await bindIntelligenceJob(root),old=await approveIntelligenceSchedule(root,b.revision);await revokeIntelligenceSchedule(root,old.id);const next=await approveIntelligenceSchedule(root,b.revision,'daily-local-inbox');let registrations=0,removals=0;const boss={createQueue:async()=>{},schedule:async()=>{registrations++;},unschedule:async()=>{removals++;},work:async()=>{}};assert.deepEqual(await reconcileIntelligenceSchedule(root,boss,false,old.id),{scheduled:false});assert.equal(registrations,0);assert.equal(removals,0);assert.deepEqual(await reconcileIntelligenceSchedule(root,boss,true,next.id),{scheduled:true});assert.equal(registrations,1);}));
