@@ -46,7 +46,20 @@ try{
  await p.getByLabel('选择收藏导入文件').setInputFiles({name:'bookmarks.html',mimeType:'text/html',buffer:Buffer.from(importHtml)});await p.getByRole('region',{name:'导入预览'}).waitFor();assert.match(await p.getByRole('region',{name:'导入预览'}).innerText(),/66 个收藏/);await p.getByRole('button',{name:'确认导入'}).click();await waitRev(p,9);
  await p.getByRole('button',{name:'学习',exact:true}).click();await p.getByRole('button',{name:/英语.*文件夹/}).waitFor();assert.equal(await p.locator('.folder-preview .glyph').count(),54);assert.equal(await p.locator('.folder-preview').count(),6);assert.equal(await p.locator('[data-tile-id]').count(),18);
  for(const format of ['JSON','HTML']){const dl=p.waitForEvent('download');await p.getByRole('button',{name:'导出 '+format}).click();const file=await dl;assert.equal(file.suggestedFilename(),'webdeck-bookmarks.'+format.toLowerCase());const bytes=await readFile(await file.path());assert.ok(bytes.length>100);if(format==='JSON'){const json=JSON.parse(bytes.toString());assert.equal(json.format,'webdeck');assert.equal(json.workspace.boards.length,2);assert.ok(json.workspace.boards.some(b=>b.wallpaper));}else assert.match(bytes.toString(),/NETSCAPE-Bookmark-file-1/);}
- await p.getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'dense-folder.png'});
+ await p.getByRole('button',{name:'完成编辑'}).click();
+ // Real mini-link click opens an independent tab. Intercept the explicitly
+ // requested fixture navigation; the original page still makes zero external requests.
+ const shortcuts=p.getByRole('group',{name:'英语 快捷入口'});
+ assert.equal(await shortcuts.getByRole('link').count(),9);
+ const mini=shortcuts.getByRole('link',{name:'打开 词典',exact:true});
+ assert.equal(await mini.getAttribute('href'),'https://example.invalid/0');
+ assert.equal(await mini.getAttribute('rel'),'noopener noreferrer');
+ let opened=false;
+ await c1.route('https://example.invalid/0',async route=>{opened=true;await route.fulfill({status:200,contentType:'text/plain',body:'fixture direct shortcut'});});
+ const popupPromise=c1.waitForEvent('page');await mini.click();const popup=await popupPromise;
+ await popup.waitForLoadState();assert.equal(await popup.locator('body').innerText(),'fixture direct shortcut');assert.ok(opened);await popup.close();await c1.unroute('https://example.invalid/0');
+ await p.getByRole('button',{name:'英语 文件夹',exact:true}).click();await p.getByRole('link',{name:/词典/}).waitFor();await p.getByRole('button',{name:'上一级',exact:true}).click();
+ await p.screenshot({path:evidence+'dense-folder.png'});
  await p.getByLabel('搜索范围').selectOption('web');await p.getByLabel('网页搜索').fill('fixture');await p.getByLabel('搜索范围').selectOption('local');await p.getByLabel('搜索收藏').waitFor();
  await p.getByRole('button',{name:'编辑桌面'}).click();await p.getByRole('button',{name:'桌面设置'}).click();
  await p.getByLabel('桌面壁纸').setInputFiles({name:'wall.png',mimeType:'image/png',buffer:Buffer.from(wallpaper,'base64')});await p.getByAltText('壁纸预览').waitFor();await p.getByRole('button',{name:'保存',exact:true}).click();await waitRev(p,10);await p.getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'dense-wallpaper.png'});
