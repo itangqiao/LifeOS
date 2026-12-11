@@ -62,7 +62,7 @@ try{
  await page.getByRole('button',{name:'安装与管理',exact:true}).click();
  await page.getByText('页面服务就绪',{exact:true}).waitFor();
  await page.getByRole('button',{name:'检测服务',exact:true}).click();
- await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
+ await page.getByText('暂无已安装插件，请查看内置插件安装引导或选择安装包。').waitFor();
  async function install(file=process.argv[2]){
   await page.locator('input[type=file]').setInputFiles(file);
   await page.getByRole('button',{name:'检查安装包',exact:true}).click();
@@ -136,7 +136,7 @@ try{
  await page.getByRole('button',{name:'下一步',exact:true}).click();
  assert.equal(await page.getByRole('radio',{name:'保留业务数据（默认）'}).isChecked(),true);
  await page.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();
- await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
+ await page.getByText('暂无已安装插件，请查看内置插件安装引导或选择安装包。').waitFor();
  assert.equal(await readFile(note,'utf8'),'retained through reinstall');
  await install();
  await row.getByText('已停用',{exact:true}).waitFor();
@@ -149,7 +149,7 @@ try{
  const confirmation=page.getByLabel('输入插件 ID ci.web 以二次确认删除');
  await confirmation.fill('wrong.id');assert.equal(await purge.isDisabled(),true);
  await confirmation.fill('ci.web');await purge.click();
- await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
+ await page.getByText('暂无已安装插件，请查看内置插件安装引导或选择安装包。').waitFor();
  await assert.rejects(access(note),e=>e.code==='ENOENT');
  assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
  console.log('Chromium plugin interaction, isolated static page, retention, reinstall and purge smoke passed');
@@ -282,7 +282,7 @@ try{
   await intel.getByRole('button',{name:'卸载',exact:true}).click();
   await page.getByRole('button',{name:'下一步',exact:true}).click();
   await page.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();
-  await page.getByText('暂无已安装插件，请先选择安装包。').waitFor();
+  await page.getByText('暂无已安装插件，请查看内置插件安装引导或选择安装包。').waitFor();
   assert.equal((await fetch('http://127.0.0.1:3001/view/ai.intelligence')).status,404);
   console.log('AI intelligence independent plugin browser lifecycle passed (deterministic fixture)');
  }
