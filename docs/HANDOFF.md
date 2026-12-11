@@ -150,3 +150,5 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ## P0 #126 第二轮
 - cef6245 Foundation core 473/473、OCI、Web API 通过；application 150157770716 因空状态提示文案断言超时；live probe 150157770611 外部403；Business 48834585929 查询中。同步旧文案断言。
 - 候选：固定 WebDeck 0.1.0→0.1.1 注册元数据升级，现有锁/graph preflight/原子收据替换，校验旧 token、源码包摘要、相同载荷/契约、无资源/依赖/业务目录；保留启用及独立数据库。其他内容升级仍禁止。新增实际浏览器回归候选，未验。
+
+- 并行合并：#126 cef6245 已合并 a95d667，旧 CI application 失败证据保留。后续代码走新 PR。PG17 首次初始化 CLI `services/webdeck/initialize.mjs`：显式 check/initialize-empty、专用库 owner/角色检查、固定三个迁移单事务、拒绝已有 schema；原 auth provision/HTTPS 不变。新 PG workflow 修改受工具限制，未取得真实初始化测试，服务管理与本机部署仍待完成。
