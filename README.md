@@ -3,7 +3,7 @@
 AI 驱动的个人插件化应用平台。主要参考 1Panel 的管理界面与应用生命周期。
 
 ## 当前状态
-V0.1 Foundation 开发中。主分支至 PR #17 已具备静态插件安装/启停/隔离预览/物理卸载、保留与二次清除业务文件、文件事务恢复、受控 OCI 离线工具 CLI、独立审批/运行收据、真实停止/恢复及统一只读目录和依赖影响预览。正式跨注册表协调、数据库、认证与常驻服务仍待建设。
+V0.1 Foundation 开发中。已提供 AI 情报、网络诊断、家谱和 WebDeck 网页收藏插件的正式宿主入口与生命周期；WebDeck 原生插件及统一 HTTPS 宿主已在 #137 合并，个人本机部署待验。通用插件认证与运行权限仍按实际契约提供，禁止公网部署。
 
 ## 本地开发
 Node.js >=22.16，pnpm 10.11.0。
@@ -12,8 +12,12 @@ corepack enable
 pnpm install --frozen-lockfile
 pnpm dev
 ```
-访问 http://127.0.0.1:3000。仅本机开发，禁止公网部署。
+访问 http://127.0.0.1:3000（普通本机开发）。WebDeck 正式部署需统一 HTTPS，见 [WebDeck 本机部署](docs/SETUP.md#webdeck-正式本机部署137-已合并)。仅本机使用，禁止公网部署。
 `pnpm test`、`pnpm typecheck`、`pnpm build` 用于验收。已通过远程依赖安装、类型检查、生产构建与 HTTP smoke；锁定依赖后的 CI 48558465434 已通过，PR #2 已合并。
+
+## WebDeck 正式部署
+
+WebDeck 已使用 LifeOS 原生界面、统一 HTTPS 与插件中心安装/启停。根工程使用 pnpm 冻结依赖，PG/Better Auth 使用保留的 services/webdeck 冻结依赖；独立 WebDeck UI 构建和生产启动入口已删除。已有账号与数据库按 [正式本机部署指南](docs/SETUP.md#webdeck-正式本机部署137-已合并) 保留，先备份、只读预检，再构建启动。
 
 ## 插件开发
 SDK API v1、独立打包、静态/受控 OCI 生命周期详见 [插件规范](docs/PLUGIN_SPEC.md) 与 [Supervisor](docs/SUPERVISOR.md)。当前进度以 HANDOFF、版本档案和实际 CI 为准。

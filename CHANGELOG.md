@@ -1,5 +1,14 @@
 # Changelog
 
+## WebDeck #137 最终交付与部署验收（P0）
+
+2026-12-12：#137 已合并 `d1f2a6f`，最终 head `2d5f188` 的 Foundation 48867365737（476/476）、PG17 48867365824、HTTPS 48867365588、家谱 48867365635、业务 48867365601 全部成功；合并后 Foundation 48868759653、家谱 48868759778 成功。实际 HTTPS job 150276466313 验证原生生产 launcher、既有 fixture 账号与数据库、原生收藏界面、无独立 WebDeck 监听、停用自动停止、保留数据重装；截图 artifact 16565761817 已下载复核。个人 Mac、实际账号及收藏未验，保持 P0；无新增业务、运行代码或数据库变更。
+
+- 当前唯一部署入口：[SETUP](docs/SETUP.md#webdeck-正式本机部署137-已合并)。旧候选和旧双域说明仅为历史记录。
+- [x] 最终五项 CI、合并后主线回归、真实 fixture 浏览器与截图复核。
+- [ ] P0 用户 Mac：保留本地改动，备份原库及私有配置，统一 HTTPS 预检、启动与实际登录/收藏/其他插件验证。
+- P1/P2 暂停；远端开发已无明确新增功能需求，等待本机操作者验收。#138–#140 由其他窗口推进，整合共享文档时保留其记录。
+
 ## WebDeck 原生交付与旧架构清理（P0）
 2026-12-12 #137 5e44ca4 五项 CI 全绿；真实 PG17/HTTPS Job 150242010229 验证既有账号、原生 React、无 iframe、单一 HTTPS、无独立监听、启停重装。基于该验收删除独立服务、构建和 UI 回退，原生为唯一生产模式。LifeOS 启动时配置 LIFEOS_HTTPS_ORIGIN、LIFEOS_HTTPS_KEY、LIFEOS_HTTPS_CERT；保留 WEBDECK_DATABASE_URL、WEBDECK_AUTH_DATABASE_URL、WEBDECK_AUTH_SECRET 和离线初始化/迁移/预检，旧 WEBDECK_ORIGIN、WEBDECK_TLS_*、LIFEOS_WEBDECK_* 不再作为产品入口（旧 managed 配置明确提示迁移）。保留两套 PG 运行角色和所有数据；原用户重新登录，不自动迁移 cookie。统一宿主代理仍剥离非插件请求 cookie，固定插件 API 接管认证。独立 React/esbuild 锁与构建删除；Playwright 固定版本作为纯测试依赖，原有真实拖拽/导入导出/移动/尺寸等用例迁到原生生产 launcher，同一既有账号数据进行停用/重装/端口保护回归。保留隔离旧认证路径仅用于兼容回归，生产不暴露；保留唯一实际需要的 Better Auth/PG 驱动及离线操作工具。新 SHA 必须完成全量 CI 和真实截图，未通过前保持 Draft，禁止删库/提前合并。
 
