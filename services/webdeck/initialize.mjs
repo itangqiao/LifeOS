@@ -24,8 +24,10 @@ try{
  stage='database_preflight';
  await client.query('BEGIN');
  await client.query("SELECT pg_advisory_xact_lock(184630273, 126)");
- const schemas=await client.query("SELECT nspname FROM pg_namespace WHERE nspname NOT IN ('public','information_schema') AND nspname NOT LIKE 'pg_%'");
- const publicObjects=await client.query("SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' LIMIT 1");
+ const schemas=await client.query("SELECT nspname FROM pg_namespace WHERE nspname NOT IN ('public','information_schema','pg_catalog','pg_toast')");
+ const publicObjects=await client.query("SELECT 1 FROM pg_depend WHERE refclassid='pg_namespace'::regclass AND refobjid=(SELECT oid FROM pg_namespace WHERE nspname='public') LIMIT 1");
+ const publicAccess=await client.query("SELECT 1 FROM pg_roles WHERE rolname IN ('webdeck_runtime','webdeck_auth_runtime') AND (has_schema_privilege(rolname,'public','USAGE') OR has_schema_privilege(rolname,'public','CREATE')) LIMIT 1");
+ if(publicAccess.rowCount)throw Error('public schema privileges must be revoked');
  if(schemas.rowCount||publicObjects.rowCount)throw Error('database is not empty; preserve existing schemas');
  const roles=await client.query("SELECT rolname,rolinherit FROM pg_roles WHERE rolname IN ('webdeck_runtime','webdeck_auth_runtime')");
  const memberships=await client.query("SELECT 1 FROM pg_auth_members WHERE member IN (SELECT oid FROM pg_roles WHERE rolname IN ('webdeck_runtime','webdeck_auth_runtime')) LIMIT 1");
