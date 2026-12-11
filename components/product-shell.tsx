@@ -1,8 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
-import {Blocks,LayoutDashboard,Package,History,Settings,Sun,Moon,Monitor,Bookmark} from 'lucide-react';
-import {webdeckEnabled,WEBDECK_ID} from '@/src/modules/webdeck-entry';
+import {Blocks,LayoutDashboard,Package,History,Settings,Sun,Moon,Monitor} from 'lucide-react';
 import {PluginAppLinks} from './plugin-apps';
 import type {ActivationSnapshot} from '@/src/supervisor/filesystem';
 type Theme='dark'|'light'|'system';
@@ -29,7 +28,6 @@ export function ProductSidebar({snapshot,pending=false,currentId,page}:{snapshot
  const visible=pending&&!snapshot?shell.snapshot:snapshot;
  function item({name,href,Icon}:typeof homeItems[number]){return <Link key={name} href={href} className={'nav-item '+(page===name?'selected':'')} aria-current={page===name?'page':undefined} aria-label={name} title={name}><Icon size={18}/><span>{name}</span></Link>;}
  return <aside className="sidebar"><Link href="/" className="brand" aria-label="LifeOS 首页"><span className="brand-mark"><Blocks size={22}/></span><div className="brand-copy"><strong>LifeOS</strong><small>个人工作台</small></div></Link>
- {webdeckEnabled(visible)&&<Link href="/apps/webdeck.bookmarks" className={'nav-item '+(currentId===WEBDECK_ID?'selected':'')} aria-current={currentId===WEBDECK_ID?'page':undefined} aria-label="网页收藏" title="网页收藏"><Bookmark size={18}/><span>网页收藏</span></Link>}
  <nav className="primary-navigation" aria-label="工作空间"><p className="nav-caption">工作空间</p>{item(homeItems[0])}</nav>
  <PluginAppLinks snapshot={visible} currentId={currentId} pending={pending&&!visible}/>
  <nav className="management-navigation" aria-label="管理"><p className="nav-caption">管理</p><Link href="/plugins" aria-label="插件管理" title="插件管理" className={'nav-item '+(page==='插件管理'?'selected':'')} aria-current={page==='插件管理'?'page':undefined}><Package size={18}/><span>插件管理</span></Link>{homeItems.slice(1).map(item)}</nav>

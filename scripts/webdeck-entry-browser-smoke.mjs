@@ -14,7 +14,7 @@ try{
  const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();
  assert.equal(await home.getByRole('link',{name:'网页收藏',exact:true}).count(),0);
  await row.getByRole('button',{name:'启用',exact:true}).click();
- const link=home.getByRole('link',{name:'网页收藏',exact:true});await link.waitFor();assert.equal(await link.getAttribute('href'),'/apps/webdeck.bookmarks');assert.ok(await link.evaluate(el=>el.getBoundingClientRect().y<document.querySelector('.primary-navigation').getBoundingClientRect().y));
+ const link=home.getByRole('link',{name:'网页收藏',exact:true});await link.waitFor();assert.equal(await link.getAttribute('href'),'/apps/webdeck.bookmarks');assert.equal(await link.count(),1);assert.equal(await home.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'网页收藏',exact:true}).count(),1);assert.ok(await link.evaluate(el=>{const primary=document.querySelector('.primary-navigation'),management=document.querySelector('.management-navigation');return el.closest('.app-navigation')!==null&&el.getBoundingClientRect().y>=primary.getBoundingClientRect().bottom&&el.getBoundingClientRect().bottom<=management.getBoundingClientRect().top&&el===el.closest('.app-navigation').querySelector('.nav-item:last-child');}));
  await link.click();await home.getByRole('region',{name:'网页收藏工作区'}).waitFor();const open=home.getByRole('link',{name:'打开收藏桌面'});await open.waitFor();
  assert.equal(await open.getAttribute('href'),'https://127.0.0.1:3443/');assert.equal(await open.getAttribute('rel'),'noopener noreferrer');assert.equal(await home.locator('iframe').count(),0);
  if(process.env.LIFEOS_VISUAL_DIR)await home.screenshot({path:join(process.env.LIFEOS_VISUAL_DIR,'webdeck-formal-entry.png')});
