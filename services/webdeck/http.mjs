@@ -1,5 +1,6 @@
 import {readWorkspace,mutateWorkspace,WorkspaceUnavailable,OperationReuse,WorkspaceCommitUncertain} from '../../plugins/webdeck/server/repository.ts';
 import {validateMutation,InvalidWorkspace,limits} from '../../plugins/webdeck/core/model.ts';
+import {webdeckEmbedParent} from '../../src/modules/webdeck-entry.ts';
 import {configuredOrigin} from './auth.mjs';
 const authRoutes=new Map([['/api/auth/sign-in/email','POST'],['/api/auth/sign-out','POST'],['/api/auth/get-session','GET']]);
 const etag=rev=>'"wd-'+rev+'"';
@@ -18,8 +19,10 @@ function authHeaders(req,origin){
  // Never trust client-supplied forwarded/real-IP headers.
  h.set('x-real-ip',req.socket.remoteAddress||'127.0.0.1');h.set('host',new URL(origin).host);return h;
 }
-export function createWebDeckHandler({baseURL,auth,db,assets}){
+export function createWebDeckHandler({baseURL,auth,db,assets,embedParentOrigin}){
  const origin=configuredOrigin(baseURL),host=new URL(origin).host;
+ const parent=webdeckEmbedParent(origin,embedParentOrigin);
+ if(embedParentOrigin&&!parent)throw Error('invalid WebDeck embed parent');
  return async(req,res)=>{
   headers(res);
   try{
@@ -30,6 +33,14 @@ export function createWebDeckHandler({baseURL,auth,db,assets}){
    const url=new URL(target,origin);const path=url.pathname,method=req.method;
    if(url.search||url.hash)throw new HttpError(400,'unexpected_query');
    if(method==='POST'&&req.headers.origin!==origin)throw new HttpError(403,'origin_required');
+   if(path==='/embed'){
+    if(!parent||method!=='GET'||req.headers['sec-fetch-dest']!=='iframe'||req.headers['sec-fetch-site']!=='same-site'||!assets?.has('/'))throw new HttpError(403,'embed_denied');
+    const asset=assets.get('/');
+    // Only the explicitly opted-in document can be framed. Its API and normal entry retain default headers.
+    res.removeHeader('X-Frame-Options');
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self' https://www.google.com; base-uri 'none'; frame-ancestors "+parent);
+    res.writeHead(200,{'Content-Type':asset.type});res.end(asset.body);return;
+   }
    if(assets?.has(path)){
     if(method!=='GET')throw new HttpError(405,'method_not_allowed');
     const asset=assets.get(path);

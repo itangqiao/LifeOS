@@ -78,10 +78,16 @@ try{
  await dragTo(p.getByRole('button',{name:'移动 示例站点',exact:true}),p.locator('[data-drop-target="root"]'));await waitRev(p,12);
  await p.getByRole('button',{name:'上一级',exact:true}).click();
  const size=p.getByRole('button',{name:'调整尺寸 示例站点',exact:true});await size.focus();await p.keyboard.press('ArrowRight');await waitRev(p,13);
- await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,13);await q.getByRole('button',{name:'工作',exact:true}).click();
- const dimensions=await q.getByRole('link',{name:/示例站点/}).first().locator('xpath=ancestor::article').evaluate(el=>el.style.getPropertyValue('--tile-w'));assert.equal(dimensions,'2');
+ // Actual pointer resize: move one logical column and row using the rendered grid geometry.
+ const rect=await size.boundingBox();assert.ok(rect);
+ const unit=await p.locator('.grid').evaluate(el=>{const s=getComputedStyle(el);return {w:parseFloat(s.gridTemplateColumns)+parseFloat(s.columnGap),h:parseFloat(s.gridAutoRows)+parseFloat(s.rowGap)};});
+ assert.ok(unit.w>0&&unit.h>0);const before=await p.getByRole('link',{name:/示例站点/}).first().locator('xpath=ancestor::article').boundingBox();
+ await p.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);await p.mouse.down();await p.mouse.move(rect.x+rect.width/2+unit.w,rect.y+rect.height/2+unit.h,{steps:16});await p.mouse.up();await waitRev(p,14);
+ const after=await p.getByRole('link',{name:/示例站点/}).first().locator('xpath=ancestor::article').boundingBox();assert.ok(before&&after&&after.width>before.width&&after.height>before.height);
+ await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,14);await q.getByRole('button',{name:'工作',exact:true}).click();
+ const dimensions=await q.getByRole('link',{name:/示例站点/}).first().locator('xpath=ancestor::article').evaluate(el=>el.style.getPropertyValue('--tile-w'));assert.equal(dimensions,'3');assert.equal(await q.getByRole('link',{name:/示例站点/}).first().locator('xpath=ancestor::article').evaluate(el=>el.style.getPropertyValue('--tile-h')),'2');console.log('Real pointer resize increased geometry and persisted width/height in second browser context');
  await p.getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'resized-desktop.png'});
- await p.getByRole('button',{name:'退出',exact:true}).click();await p.getByRole('button',{name:'登录',exact:true}).waitFor();await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,13);
+ await p.getByRole('button',{name:'退出',exact:true}).click();await p.getByRole('button',{name:'登录',exact:true}).waitFor();await q.getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,14);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log('W2 actual Chromium: login, board/folder/bookmark creation, drag, move, cross-session sync, search, reload, logout, mobile, appearance, import preview, export and zero external requests passed');
 }finally{await browser.close();await new Promise(r=>server.close(r));await Promise.allSettled([authPool.end(),business.end()]);}

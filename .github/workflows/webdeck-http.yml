@@ -2,14 +2,14 @@ name: WebDeck W1 authenticated HTTPS
 on:
   pull_request:
     branches: [main]
-    paths: ['plugins/webdeck/**','services/webdeck/**','services/webdeck-ui/**','.github/workflows/webdeck-http.yml']
+    paths: ['plugins/webdeck/**','services/webdeck/**','services/webdeck-ui/**','scripts/webdeck-shell-https.mjs','components/webdeck-entry.tsx','src/modules/webdeck-entry.ts','app/api/webdeck/entry/route.ts','.github/workflows/webdeck-http.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   authenticated-https:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +28,11 @@ jobs:
           npm run typecheck
           npm run build
           npx playwright install --with-deps chromium
+      - uses: pnpm/action-setup@v4
+      - name: Build actual LifeOS shell for embedded browser test
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
       - name: Actual PostgreSQL and HTTPS sessions
         shell: bash
         run: |
@@ -62,6 +67,7 @@ jobs:
           export NODE_EXTRA_CA_CERTS="$WEBDECK_TLS_CERT"
           node --experimental-strip-types services/webdeck/http-smoke.mjs
           node --experimental-strip-types services/webdeck-ui/browser-smoke.mjs
+          node --experimental-strip-types services/webdeck-ui/embed-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

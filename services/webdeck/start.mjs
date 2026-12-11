@@ -9,7 +9,7 @@ try{
  await checkRuntime(authPool,'webdeck_auth_runtime');await checkRuntime(businessPool,'webdeck_runtime');
  const auth=authInstance({baseURL,secret:env.WEBDECK_AUTH_SECRET,database:authPool});
  const assets=await loadWebDeckAssets();
- const server=createServer({key:await readFile(env.WEBDECK_TLS_KEY),cert:await readFile(env.WEBDECK_TLS_CERT),minVersion:'TLSv1.2'},createWebDeckHandler({baseURL,auth,db:repositoryDatabase(businessPool),assets}));
+ const server=createServer({key:await readFile(env.WEBDECK_TLS_KEY),cert:await readFile(env.WEBDECK_TLS_CERT),minVersion:'TLSv1.2'},createWebDeckHandler({baseURL,auth,db:repositoryDatabase(businessPool),assets,embedParentOrigin:env.WEBDECK_EMBED_PARENT_ORIGIN}));
  server.requestTimeout=15000;server.headersTimeout=10000;server.maxHeadersCount=50;
  const port=Number(env.WEBDECK_PORT||new URL(baseURL).port||443);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid port');
  // LAN binding must be explicitly configured by operator; never modify LifeOS Shell.
