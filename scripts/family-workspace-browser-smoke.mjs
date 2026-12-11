@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {readFile,mkdtemp,rm,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
+import {encryptBackup} from '../plugins/family-graph/src/encrypted-backup.ts';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const base='http://127.0.0.1:3000',id='family.graph',root=process.env.LIFEOS_PLUGIN_HOME;
 assert.ok(root&&process.argv[2]&&process.env.LIFEOS_DATA_DIR,'isolated store required');
@@ -22,7 +23,7 @@ async function open(p){await p.goto(base+'/apps/'+id);const w=scope(p);if(!await
 async function edit(w,name){await w.getByRole('button',{name:'修改资料',exact:true}).click();const editor=w.getByRole('region',{name:'家谱编辑'});await editor.getByLabel('姓名',{exact:true}).fill(name);await editor.getByRole('button',{name:'预检修改'}).click();await w.getByRole('button',{name:'确认保存',exact:true}).waitFor();}
 async function save(w){await w.getByRole('button',{name:'确认保存',exact:true}).click();await w.getByText('已保存，档案已重新读取。',{exact:true}).waitFor();}
 const visual=process.env.LIFEOS_VISUAL_DIR;
-async function capture(p,name){if(visual){await mkdir(visual,{recursive:true});await p.screenshot({path:join(visual,name+'.png'),fullPage:true,animations:'disabled'});}}
+async function capture(p,name){if(visual){await mkdir(visual,{recursive:true});await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:join(visual,name+'.png'),fullPage:true,animations:'disabled'});}}
 let installed=false;
 try{
  await manager.install(pkg);installed=true;await enable();
@@ -36,6 +37,9 @@ try{
  await w.getByText(/成员 1 → 2；关系 0 → 1/).waitFor();await save(w);
  const before=await snap(page);assert.equal(before.family.people.length,2);assert.equal(before.family.links.length,1);assert.equal(before.family.links[0].to,'ego');
  await w.locator('[data-person]').filter({hasText:'虚构父亲'}).waitFor();await w.getByRole('button',{name:'查看双向称谓'}).click();await w.getByText(/A → B · 虚构父亲/).waitFor();
+ await w.getByRole('button',{name:'四川泸州',exact:true}).click();assert.equal(await w.getByRole('button',{name:'四川泸州',exact:true}).getAttribute('aria-pressed'),'true');await w.locator('[data-person]').filter({hasText:'虚构父亲'}).getByText(/老汉儿/).first().waitFor();
+ await w.getByRole('button',{name:'重庆永川',exact:true}).click();await w.locator('[data-person]').filter({hasText:'虚构父亲'}).getByText(/历史记载/).waitFor();
+ await w.getByRole('button',{name:'地区对照',exact:true}).click();await w.getByLabel('地区 A').waitFor();await w.getByLabel('地区 B').waitFor();await w.getByRole('button',{name:'标准称谓',exact:true}).click();
  await w.getByRole('button',{name:'切换为此人视角'}).click();assert.equal(await w.getByLabel('当前视角').inputValue(),before.family.links[0].from);await w.getByRole('button',{name:'回到我的视角'}).click();
  await capture(page,'family-native-pedigree-1280');
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await capture(page,'family-native-pedigree-'+width);}
@@ -45,7 +49,7 @@ try{
  await edit(w,'虚构更新本人');await save(w);
  await ow.getByRole('button',{name:'确认保存',exact:true}).click();await ow.getByRole('alert').filter({hasText:'档案版本冲突'}).waitFor();await ow.locator('[data-person="ego"]').filter({hasText:'虚构更新本人'}).waitFor();assert.equal(await ow.getByRole('button',{name:'确认保存',exact:true}).count(),0);
  const password='fictional-test-passphrase-2026',backup=join(tmp,'encrypted.json');
- await w.getByLabel('备份口令').fill(password);const download=page.waitForEvent('download');await w.getByRole('button',{name:'下载加密备份'}).click();await (await download).saveAs(backup);
+ await w.getByRole('button',{name:'设置与备份',exact:true}).click();await w.getByLabel('备份口令').fill(password);const download=page.waitForEvent('download');await w.getByRole('button',{name:'下载加密备份'}).click();await (await download).saveAs(backup);
  await w.getByText(/加密备份已生成/).waitFor();
  await edit(w,'虚构恢复前');await save(w);
  await w.getByLabel('恢复文件').setInputFiles(backup);await w.getByLabel('备份口令').fill(password);await w.getByRole('button',{name:'预检恢复'}).click();await w.getByRole('button',{name:'确认覆盖恢复'}).waitFor();await w.getByRole('button',{name:'确认覆盖恢复'}).click();await w.getByText('加密档案已恢复并重新读取。',{exact:true}).waitFor();
@@ -60,5 +64,36 @@ try{
  const purge=manage.getByRole('button',{name:'确认卸载并删除数据',exact:true});assert.ok(await purge.isDisabled());
  await manage.getByLabel('输入插件 ID '+id+' 以二次确认删除').fill(id);await purge.click();await row.waitFor({state:'detached'});installed=false;
  await manager.install(pkg);installed=true;await enable();w=await open(page);await w.getByRole('button',{name:'新建我的家谱'}).waitFor();assert.equal((await snap(page)).family,null);await manage.close();
+ // A separate, explicitly fictional full pedigree on the isolated test store.
+ // Use the production encrypted restore flow, not a mock or direct file write.
+ const fixture={focus:'ego',people:[
+  ['ego','虚构本人','male',1995],['father','虚构父亲','male',1968],['mother','虚构母亲','female',1970],
+  ['pgf','虚构祖父','male',1940],['pgm','虚构祖母','female',1943],
+  ['mgf','虚构外祖父','male',1945],['mgm','虚构外祖母','female',1947],
+  ['uncle','虚构伯父','male',1965],['aunt','虚构伯母','female',1967],
+  ['wife','虚构配偶','female',1996],['wfather','虚构岳父','male',1969],['wmother','虚构岳母','female',1971],
+  ['child','虚构孩子','female',2020]
+ ].map(([id,name,sex,birthYear])=>({id,name,sex,birthYear})),links:[
+  ...[['father','ego'],['mother','ego'],['pgf','father'],['pgm','father'],['mgf','mother'],['mgm','mother'],['pgf','uncle'],['pgm','uncle'],['wfather','wife'],['wmother','wife'],['ego','child'],['wife','child']].map(([from,to])=>({from,to,kind:'parent',parentType:'biological'})),
+  ...[['father','mother'],['pgf','pgm'],['mgf','mgm'],['uncle','aunt'],['ego','wife'],['wfather','wmother']].map(([from,to])=>({from,to,kind:'spouse'}))
+ ]};
+ const empty=await snap(page),fixtureBackup=encryptBackup(fixture,Buffer.from(password)).toString('base64');
+ const seed={version:empty.version,installationRevision:empty.installationRevision,backup:fixtureBackup,passphrase:password};
+ const preview=await page.request.post(base+'/api/family-archive',{headers:{origin:base},data:{action:'restore-preview',...seed}});assert.equal(preview.status(),200);
+ const plan=await preview.json();assert.equal(plan.counts.people,13);
+ const commit=await page.request.post(base+'/api/family-archive',{headers:{origin:base},data:{action:'restore',...seed,candidateDigest:plan.candidateDigest,confirm:plan.candidateDigest}});assert.equal(commit.status(),200);
+ w=await open(page);await w.locator('[data-person="wife"]').waitFor();
+ const chart=w.getByLabel('家族辈分表');
+ assert.equal(await chart.locator('tbody tr').count(),4);
+ for(const side of ['pat','core','mat','inlaw'])assert.ok(await chart.locator('td[data-side="'+side+'"] [data-person]').count()>0,'missing '+side+' group');
+ assert.ok(await chart.locator('[data-person="ego"]').locator('..').locator('[data-person="wife"]').count(),'recorded spouses must be paired');
+ for(const width of [1280,1440,390,320]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await capture(page,'family-reference-full-'+width+'-dark');}
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('radio',{name:'浅色主题'}).check();await capture(page,'family-reference-full-1440-light');
+ await w.getByRole('button',{name:'四川泸州',exact:true}).click();await capture(page,'family-reference-luzhou-1440-light');
+ await w.getByRole('button',{name:'重庆永川',exact:true}).click();await capture(page,'family-reference-yongchuan-1440-light');
+ assert.equal((await snap(page)).version,(await commit.json()).version,'region tabs must not write family data');
+ await disable();const fixturePlan=await manager.plan(id);await manager.uninstall(id,{token:fixturePlan.token,data:'purge',confirmPurge:id});installed=false;
+ console.log('Family reference visual fixture: four generations, four sides, spouse pair, dark/light and regional tabs passed.');
  console.log('Family native workspace: real initialize, relative edit, two-tab conflict, encrypted download/restore, four viewport evidence, disable, keep/reinstall and explicit UI purge passed.');
 }finally{await browser.close();if(installed){const s=await manager.status();if(s.statuses.some(x=>x.manifest.id===id&&x.desiredEnabled))await disable();await keep();}await rm(tmp,{recursive:true,force:true});}

@@ -41,3 +41,10 @@
 ## C 正式工作区候选（#100 / #114）
 基线 3ef1a8b，D #114 已合并 4c46594。新增 components/family-product-workspace.tsx（默认导出）及独立样式，固定 /api/family-archive：显式初始化、服务端预检+确认、重读、版本冲突重读且不自动重试；加密文件下载/恢复预检+显式覆盖。复用 #103 projectPedigree/projectGraph/queryPair/dialect、原 patch，不重复存储。按原四分区/待确认行及配偶配对呈现；React 适配原生 Shell，连线为已有投影的固定辈分位置和缩放，独立编辑器 Graphviz 拖拽保留。关系计算器采用同版本 1.2.9 上游 MIT ESM 固定 blob，原版权和来源记录在 vendor；不改根依赖、不请求 CDN。私有档案/口令仅内存，不进入浏览器存储。已有宿主负责停用和卸载 keep/purge。
 新增 tests/family-graph-browser-calculator.test.ts，scripts/family-workspace-browser-smoke.mjs：只允许隔离临时 store，实际 HTTP、Chromium、初始化、亲属、冲突、加密备份/恢复、移动端、停用及重装。Core 注册组件后需在其现有 business workflow 中调用（LIFEOS_DATA_DIR、LIFEOS_PLUGIN_HOME、LIFEOS_BROWSER_TOOLS 与既有 fixture），补 purge 联合验收。未更改共享 plugin-workspace、workflow、锁；未执行本轮 CI/正式浏览器，本机未访问。Core 负责统一共享文档及入口；P1/P2 暂停。
+
+## 本机反馈：Family Tree CN 视觉重做（2026-12-11）
+用户截图要求尽量贴近 Family Tree CN 辈分表（MIT）。直接核查上游 main 的 家族辈分谱.html 与 src/app.js；沿用其印章/宋体标题、深绿/浅纸色、四分区彩线、辈分轴、同辈红色、配偶连线及移动单列布局的设计，不引入上游 localStorage/发布模式/远程字体/3D 脚本。顶部地区 Tab：标准、四川泸州、重庆永川、四川合江、合江历史、地区对照；现有词典及历史证据边界保留，默认标准称谓，未知候选明确标记。只改现有可信 React UI/样式和浏览器回归，#114 存储/权限与 #116 关系算法不动。未执行新 CI，用户真实数据未访问。
+
+### #119 联合视觉复验
+2fdb35b 的 Foundation 48746185661 / Business 48746185718 均成功，451/451。实际 41 张 artifact 16501114675 中原生家谱 5 张已下载复核；印章、主题、四区、同辈、手机分区正常，但原虚构场景仅 2 人，未充分覆盖夫妻/四区。基于已合并 #118 465c88d，补 13 人四辈四区虚构档案的真实加密恢复及实际截图、地区切换不改写档案断言；删除隐藏的重复返回按钮；对照联合 CI 待复验。
+- a6f924e Foundation 48747315644 成功；Business 48747315649 job149854101649 在新增侧栏拦截脚本出现 route.continue: Route is already handled，未到完整家谱截图。修复测试拦截：等待请求确实进入，释放后等待 handler 完成再注销；保留真实请求与几何断言。新 CI 待确认。
