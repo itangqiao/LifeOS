@@ -1,5 +1,10 @@
 # 窗口 D · 插件引擎交接
 
+## D-12a：P0 Worker 最终验收；P1 可视化日报调度授权
+- #86/#88 的 sticky socket 清理失败已由集成 #90 修复并保留原提交、冻结依赖；#90 0c604dd 合并 800222a，实际 PG17 子进程 48719013924 job149760532863 通过 identity、duplicate、SIGTERM、restart、revoke、schedule removal（daily scope）；Foundation 48719013830 core419/419、application/OCI/live probe 均通过，真实 PG 48719013878、三业务48719013876、Family48719013873 成功。合并后 Worker 48720679132、pg-boss 48720679113、Family48720679168 成功；Foundation 48720679048 取消，最新 main 5439beb 的 48720746317 查询时执行中。#89 完整日报及站内入箱已合并，不另造业务执行器。
+- 新增同源本机 /api/kernel-schedule GET/POST，严格2KiB/字段/固定每日完整日报 scope；preview+显式授权/撤销，authority 同一短锁中比较预览时 priorGrantId 防止跨授予/撤销的陈旧确认。旧 refresh grant 不扩权，需先撤销再确认；时区/cron 固定，不能提交命令、路径、数据库或外部渠道。状态投影仅显示安装状态、审批/范围、最近 claim、关联收据、advisory worker lock（不宣称 liveness）；未授权默认关闭。读取失败暂停 UI 操作；授权不启动 Worker，仍显式本机 CLI 部署。保留现有任务中心，不修改共享依赖或 #84。
+- 2项确定性权限/状态测试及真实 Chromium 授权二次确认、撤销、跨源/任意操作拒绝、读取故障恢复验收。新 CI 未确认；本机真实部署仍需操作者，外部通知未授权。P0 新CI/必要修复及集成合并；P1 实际用户部署和反馈（不新增额外界面）；P2 暂缓。
+
 ## D-11d：P0 #83 完成；P1 本机 Worker 正式启动/部署入口
 - #83 2dd7c4d 已合并，main 8fb6e17；PG-boss 48634454525 job149466912364 授权 worker、单日 claim、撤销/移除通过；Foundation core 408/408、OCI/application 成功，旧独立 live probe 失败（外部来源可用性），真实任务 48634454481、三业务48634454465、Family48634454754 成功；合并后 main 48634937213/216/264 成功。#84 独立复用验收不修改其文件。
 - 新增明确本机 worker check/run/reconcile，严格私有配置、专用固定 lifeos_queue DB/role、Unix socket、实际 DB oid/cluster/当前主体与受限角色核验、拒绝 PG 环境覆盖，使用已安装的 pg-boss 12.41.0 / 受审 lockfile，不自动安装。前台运行、独立进程锁、SIGTERM 停止、撤销观察后移除 schedule，复用现有授权/收据，不自动重启/授予权限；故障保守退出。可信宿主/socket/DB 管理员仍是边界。

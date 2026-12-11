@@ -58,11 +58,13 @@ export async function inspectIntelligenceSchedule(root:string){
  const dir=await directory(root,false),grant=dir?await read(dir):null;
  return {task:'ai.intelligence.refresh' as const,cron:INTELLIGENCE_DAILY_CRON,timezone:INTELLIGENCE_DAILY_ZONE,grant,advisory:true as const};
 }
-export async function approveIntelligenceSchedule(root:string,expectedRevision:string,scope?:'daily-local-inbox'){
+export async function approveIntelligenceSchedule(root:string,expectedRevision:string,scope?:'daily-local-inbox',expectedPriorGrantId?:string|null){
+ if(expectedPriorGrantId!==undefined&&expectedPriorGrantId!==null&&!idPattern.test(expectedPriorGrantId))throw Error('invalid prior schedule approval ID');
  if(scope!==undefined&&scope!=='daily-local-inbox')throw Error('invalid schedule scope');
  return locked(root,true,async dir=>{
   const binding=await bindIntelligenceJob(root),old=await read(dir);
   if(binding.revision!==expectedRevision)throw Error('stale schedule approval preview');
+  if(expectedPriorGrantId!==undefined&&(old?.id??null)!==expectedPriorGrantId)throw Error('stale schedule approval preview');
   if(old?.state==='approved')throw Error('revoke existing schedule approval first');
   const now=new Date().toISOString();
   const next:Grant={schema:1,id:randomUUID(),revision:binding.revision,state:'approved',approvedAt:now,updatedAt:now,lastDay:old?.lastDay??null,lastDelivery:old?.lastDelivery??null,...(scope?{scope}:{})};

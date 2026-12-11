@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState,useRef} from 'react';
 import {RefreshCw} from 'lucide-react';
+import KernelScheduleSettings from './kernel-schedule-settings';
 import type {KernelTaskSnapshot} from '@/src/supervisor/kernel-intelligence-task';
 const labels={running:'执行记录未终结',unconfirmed:'结果未确认',succeeded:'已完成',cancelled:'已取消'};
 export default function KernelTasks(){
@@ -50,6 +51,7 @@ export default function KernelTasks(){
  const rows=data?.records.filter(r=>(filter==='all'||r.state===filter)&&('AI 情报刷新 '+(r.mode==='daily'?'AI 每日情报 ':'')+r.task+' '+r.id).toLowerCase().includes(query.trim().toLowerCase()))??[];
  return <section className="panel table-panel" aria-label="业务任务记录">
  <div className="toolbar"><div><h2>业务任务记录</h2><p className="muted">AI 情报刷新 · 本机操作 · 每 5 秒刷新</p></div><button className="btn" disabled={loading} onClick={()=>void load()}><RefreshCw size={15}/>刷新任务</button></div>
+ <KernelScheduleSettings/>
  <div className="toolbar"><button className="btn primary" disabled={!readHealthy||!data||data.locked||data.running>0||executing||preparing||!!plan} onClick={()=>void preview()}>发起情报刷新</button>{executing&&<span role="status">等待任务结果，请勿重复提交</span>}</div>
  {plan&&<div className="alert info"><strong>确认刷新 AI 情报</strong><p>采集官方来源并更新已启用的情报页面；当前版本已绑定。采集阶段可请求取消，提交阶段不可撤销。</p><button className="btn primary" disabled={!readHealthy||data?.locked||!!data?.running} onClick={()=>void execute()}>确认执行</button> <button className="btn" onClick={()=>setPlan(null)}>返回</button></div>}
  {cancelId&&<div className="alert info"><strong>确认取消当前任务</strong><p>已开始的请求可能继续到结束；接受取消后本任务禁止发布。</p><button className="btn" disabled={cancelBusy||!readHealthy} onClick={()=>void cancel()}>确认取消</button> <button className="btn" disabled={cancelBusy} onClick={()=>setCancelId(null)}>返回</button></div>}
