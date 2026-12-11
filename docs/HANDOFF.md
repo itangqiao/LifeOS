@@ -46,3 +46,5 @@
 
 ## Core #97 堆叠候选
 见 [产品 UI 交接](workstreams/core-product-ui.md)。先完成 #96，再验收 #97；未执行用户本机部署或截图验收。各业务窗口保持独立，P0 真实产品验收优先。
+
+Core #97 第六轮候选：基于 70c0411，保留并行修复及 AI 收件箱；管理真实统计/筛选与公共组件，扩展四视口截图 artifact。详见 workstreams/core-product-ui.md。待 CI/视觉证据，不重复实现 #102。
