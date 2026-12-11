@@ -4,13 +4,14 @@ import {ProductSidebar} from './product-shell';
 import {useState} from 'react';
 import KernelTasks from './kernel-tasks';
 import IntelligenceInbox from './intelligence-inbox';
+import IntelligenceProduct from './intelligence-product';
 import NetworkProductWorkspace from './network-product-workspace';
 import {Blocks,LayoutDashboard,Package,RefreshCw,ChevronRight,ExternalLink} from 'lucide-react';
 import {enabledPluginApps,staticPluginHref} from '@/src/modules/plugin-apps';
 import {PluginAppLinks,usePluginWorkspace} from './plugin-apps';
 export default function PluginWorkspace({id}:{id:string}){
  const state=usePluginWorkspace();
- const [view,setView]=useState<'report'|'tasks'|'inbox'|'diagnose'>('report');
+ const [view,setView]=useState<'report'|'tasks'|'inbox'|'diagnose'|'history'>('report');
  const [reportRevision,setReportRevision]=useState(0);
  function refreshReport(){setReportRevision(n=>n+1);state.refresh();}
  const app=enabledPluginApps(state.snapshot).find(s=>s.manifest.id===id);
@@ -21,10 +22,11 @@ export default function PluginWorkspace({id}:{id:string}){
  const showInbox=intelligence&&view==='inbox';
  const network=id==='network.diagnostics';
  const showDiagnose=network&&view==='diagnose';
- const showReport=!showTasks&&!showInbox&&!showDiagnose;
+ const showHistory=intelligence&&view==='history';
+ const showReport=!showTasks&&!showInbox&&!showDiagnose&&!showHistory;
  return <div className="shell"><ProductSidebar snapshot={state.snapshot} currentId={id}/><main className="main app-workspace"><header className="topbar"><div><Link href="/" className="muted">工作台</Link><ChevronRight size={14}/><strong>{name}</strong></div><div className="app-workspace-actions">{ready&&showReport&&<a className="btn" href={staticPluginHref(id)} target="_blank" rel="noopener noreferrer"><ExternalLink size={15}/>新标签查看</a>}{showReport&&<button className="btn" disabled={state.loading} onClick={refreshReport} title="重新读取已安装的静态报告，不启动采集任务"><RefreshCw size={15}/>刷新页面</button>}</div></header><div className="content app-content">
- {app&&intelligence&&<section className="panel table-panel" aria-label="AI 情报工作区"><div className="toolbar"><div className="tabs"><button type="button" className={view==='report'?'active':''} aria-pressed={view==='report'} onClick={()=>{if(view!=='report'){setView('report');refreshReport();}}}>情报报告</button><button type="button" className={showTasks?'active':''} aria-pressed={showTasks} onClick={()=>setView('tasks')}>任务与每日调度</button><button type="button" className={showInbox?'active':''} aria-pressed={showInbox} onClick={()=>setView('inbox')}>收件箱</button></div></div><p className="table-footer">{showTasks?'手动刷新、任务收据和每日授权。授权与 Worker 进程独立。':showInbox?'查看真实本地日报入箱收据，按日期和来源筛选。':'当前已保存报告。执行采集请进入任务与每日调度。'}</p></section>}
+ {app&&intelligence&&<section className="panel table-panel" aria-label="AI 情报工作区"><div className="toolbar"><div className="tabs"><button type="button" className={view==='report'?'active':''} aria-pressed={view==='report'} onClick={()=>{if(view!=='report'){setView('report');refreshReport();}}}>情报报告</button><button type="button" className={showTasks?'active':''} aria-pressed={showTasks} onClick={()=>setView('tasks')}>任务与每日调度</button><button type="button" className={showInbox?'active':''} aria-pressed={showInbox} onClick={()=>setView('inbox')}>收件箱</button><button type="button" className={showHistory?'active':''} aria-pressed={showHistory} onClick={()=>setView('history')}>历史与日报</button></div></div><p className="table-footer">{showTasks?'手动刷新、任务收据和每日授权。授权与 Worker 进程独立。':showInbox?'查看真实本地日报入箱收据，按日期和来源筛选。':showHistory?'查看本地历史档案、每日情报与官方证据。':'当前已保存报告。执行采集请进入任务与每日调度。'}</p></section>}
  {app&&network&&<section className="panel table-panel" aria-label="网络诊断工作区"><div className="toolbar"><div className="tabs"><button type="button" className={showDiagnose?'active':''} aria-pressed={showDiagnose} onClick={()=>setView('diagnose')}>实时诊断</button><button type="button" className={showReport?'active':''} aria-pressed={showReport} onClick={()=>{if(!showReport){setView('report');refreshReport();}}}>已保存报告</button></div></div><p className="table-footer">{showDiagnose?'使用本机固定探测，明确确认后执行；可查看真实阶段及私有任务收据。':'已安装的报告快照；执行新的检测请进入实时诊断。'}</p></section>}
- {state.loading?<div aria-label="加载应用" aria-busy="true" className="plugin-skeleton"><div/><div/><div/></div>:state.error?<section className="panel"><h1>应用状态暂不可用</h1><p>请刷新页面，检查本机服务。</p><Link href="/plugins" className="btn">插件管理</Link></section>:!app?<section className="panel"><h1>应用未启用或不可用</h1><p>请确认已安装、已启用且依赖满足。安装引导和启停操作集中在插件管理。</p><Link className="btn" href="/plugins">插件管理</Link></section>:showTasks?<KernelTasks/>:showInbox?<IntelligenceInbox/>:showDiagnose?<NetworkProductWorkspace/>:!ready?<section className="panel"><h1>{name}</h1><p role="alert">独立页面服务不可用或存储不匹配。请使用 pnpm dev / pnpm start 启动匹配的本机服务。</p><Link href="/plugins" className="btn">检查服务</Link></section>:<iframe key={id+':'+reportRevision} className="app-workspace-frame" title={name+' 应用页面'} sandbox="" referrerPolicy="no-referrer" src={staticPluginHref(id)}/>}
+ {state.loading?<div aria-label="加载应用" aria-busy="true" className="plugin-skeleton"><div/><div/><div/></div>:state.error?<section className="panel"><h1>应用状态暂不可用</h1><p>请刷新页面，检查本机服务。</p><Link href="/plugins" className="btn">插件管理</Link></section>:!app?<section className="panel"><h1>应用未启用或不可用</h1><p>请确认已安装、已启用且依赖满足。安装引导和启停操作集中在插件管理。</p><Link className="btn" href="/plugins">插件管理</Link></section>:showTasks?<KernelTasks/>:showInbox?<IntelligenceInbox/>:showHistory?<IntelligenceProduct/>:showDiagnose?<NetworkProductWorkspace/>:!ready?<section className="panel"><h1>{name}</h1><p role="alert">独立页面服务不可用或存储不匹配。请使用 pnpm dev / pnpm start 启动匹配的本机服务。</p><Link href="/plugins" className="btn">检查服务</Link></section>:<iframe key={id+':'+reportRevision} className="app-workspace-frame" title={name+' 应用页面'} sandbox="" referrerPolicy="no-referrer" src={staticPluginHref(id)}/>}
  </div></main></div>;
 }

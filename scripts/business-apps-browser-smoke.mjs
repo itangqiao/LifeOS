@@ -33,7 +33,7 @@ try{
   await nav(other).getByRole('link',{name:a.name,exact:true}).waitFor();
   await nav(home).getByRole('link',{name:a.name,exact:true}).waitFor();
  }
- assert.equal(await nav(home).getByRole('link').count(),3);await guide.getByText('已启用',{exact:true}).first().waitFor();assert.equal(await guide.getByText('已启用',{exact:true}).count(),3);
+ assert.equal(await nav(home).getByRole('link').count(),3);await guide.waitFor({state:'detached'});assert.equal(await home.getByRole('region',{name:'我的应用'}).getByText('已启用',{exact:true}).count(),3);
  for(const size of [{width:1280,height:900},{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
   const page=await browser.newPage({viewport:size});
   for(const a of apps){
@@ -83,7 +83,7 @@ try{
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
-  await page.goto(base+'/plugins');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await noOverflow(page);await capture(page,'manager-'+size.width+'-dark');
+  await page.goto(base+'/plugins');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await noOverflow(page);const healthCopy=page.locator('.plugin-health-copy');assert.ok((await healthCopy.boundingBox()).width>=120,'health text crushed at '+size.width);if(size.width<=390){await page.getByText('横向滑动查看完整状态及操作。',{exact:true}).waitFor();assert.ok(await page.locator('.manager-table-scroll').evaluate(e=>e.scrollWidth>e.clientWidth));assert.ok((await page.locator('#installed-plugins').boundingBox()).y<(await page.locator('#install-guide').boundingBox()).y);}await capture(page,'manager-'+size.width+'-dark');
   const filter=page.getByRole('combobox',{name:'筛选插件状态'});await filter.selectOption('disabled');await page.getByText('没有匹配插件',{exact:true}).waitFor();await filter.selectOption('enabled');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await filter.selectOption('all');
   await page.getByRole('button',{name:'切换浅色主题'}).click();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'manager-'+size.width+'-light');await page.reload();await page.getByRole('button',{name:'切换深色主题'}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
   await filter.focus();await page.keyboard.press('Tab');assert.ok(await page.evaluate(()=>document.activeElement instanceof HTMLInputElement&&document.activeElement.getAttribute('aria-label')==='搜索插件'));await noOverflow(page);await page.close();
