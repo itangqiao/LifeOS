@@ -10,19 +10,19 @@ export type ReadResult<T>={ok:true;value:T}|{ok:false;error:string};
 export type SourceReport={source:Source;latest:ReadResult<Release>;recent:ReadResult<Release[]>};
 export type ReleaseReport={checkedAt:string;sources:SourceReport[];chatgpt?:ReadResult<ChatGPTNotes>;models?:ReadResult<ModelNotes>};
 const LIMIT=4*1024*1024,RECENT_LIMIT=10;
-function text(v:unknown,max:number){if(typeof v!=='string'||!v.trim())throw Error('invalid release text');return v.trim().slice(0,max);}
+function text(v:unknown,max:number){if(typeof v!=='string'||!v.trim())throw Error('invalid release text');return v.trim().slice(0,max).trimEnd();}
 export function parseRelease(raw:unknown,source:Source):Release|null{
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('invalid release metadata');
  const r=raw as Record<string,unknown>;
  if(typeof r.draft!=='boolean'||typeof r.prerelease!=='boolean')throw Error('invalid release flags');
  if(r.draft)return null;
- const tag=text(r.tag_name,256),title=typeof r.name==='string'&&r.name.trim()?text(r.name,200):tag;
+ const tag=text(r.tag_name,256),title=typeof r.name==='string'&&r.name.trim()?text(r.name,200):tag.slice(0,200).trimEnd();
  if(typeof r.published_at!=='string'||!Number.isFinite(Date.parse(r.published_at)))throw Error('invalid publication date');
  if(typeof r.html_url!=='string'||r.html_url.length>2048)throw Error('invalid release URL');
  const url=new URL(r.html_url);
  if(url.origin!=='https://github.com'||url.username||url.password||url.search||url.hash||
     !url.pathname.startsWith('/'+source.repo+'/releases/tag/')||url.pathname.length<=('/'+source.repo+'/releases/tag/').length)throw Error('unexpected release URL');
- const excerpt=typeof r.body==='string'?r.body.trim().slice(0,700):'';
+ const excerpt=typeof r.body==='string'?r.body.trim().slice(0,700).trimEnd():'';
  return {tag,title,publishedAt:new Date(r.published_at).toISOString(),prerelease:r.prerelease,url:url.href,excerpt};
 }
 async function readJson(url:string,fetcher:typeof fetch){

@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
+const base='http://127.0.0.1:3000', origin='http://127.0.0.1:3001';
+const apps=[{id:'ai.intelligence',name:'AI 产品情报',file:process.argv[2],heading:'AI 产品情报'},{id:'network.diagnostics',name:'网络诊断中心',file:process.argv[3],heading:'网络诊断中心'},{id:'family.graph',name:'亲属关系图谱',file:process.argv[4],heading:'亲属关系图谱'}];
+assert.ok(apps.every(a=>a.file));
+const browser=await chromium.launch({headless:true});
+try{
+ const manager=await browser.newPage({viewport:{width:1280,height:900}});
+ const home=await browser.newPage({viewport:{width:1280,height:900}});
+ const other=await browser.newPage({viewport:{width:1280,height:900}});
+ await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
+ await home.goto(base);await other.goto(base+'/plugins');
+ const guide=home.getByRole('region',{name:'业务插件安装引导'});await guide.getByText('未安装',{exact:true}).first().waitFor();assert.equal(await guide.getByText('未安装',{exact:true}).count(),3);
+ const managerGuide=manager.getByRole('region',{name:'业务插件安装引导'});await managerGuide.getByText('生成安装包',{exact:true}).first().click();await managerGuide.getByText('复制生成命令',{exact:true}).first().waitFor();
+ const nav=p=>p.getByRole('navigation',{name:'已启用应用'});
+ const row=(p,a)=>p.getByRole('row').filter({hasText:a.id});
+ for(const a of apps){
+  await manager.locator('input[type=file]').setInputFiles(a.file);
+  await manager.getByRole('button',{name:'检查安装包',exact:true}).click();
+  await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
+  await row(manager,a).getByText('已停用',{exact:true}).waitFor();
+  await row(other,a).getByText('已停用',{exact:true}).waitFor();
+  assert.equal(await nav(home).getByRole('link',{name:a.name,exact:true}).count(),0);
+  await row(manager,a).getByRole('button',{name:'启用',exact:true}).click();
+  await row(manager,a).getByRole('link',{name:'打开应用',exact:true}).waitFor();
+  await nav(other).getByRole('link',{name:a.name,exact:true}).waitFor();
+  await nav(home).getByRole('link',{name:a.name,exact:true}).waitFor();
+ }
+ assert.equal(await nav(home).getByRole('link').count(),3);await guide.getByText('已启用',{exact:true}).first().waitFor();assert.equal(await guide.getByText('已启用',{exact:true}).count(),3);
+ for(const size of [{width:1280,height:900},{width:390,height:844}]){
+  const page=await browser.newPage({viewport:size});
+  for(const a of apps){
+   await page.goto(base);
+   await page.getByRole('region',{name:'我的应用'}).getByRole('link',{name:new RegExp(a.name)}).click();
+   await page.waitForURL(base+'/apps/'+a.id);
+   const iframe=page.locator('iframe[title="'+a.name+' 应用页面"]');
+   await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');assert.equal(await iframe.getAttribute('src'),origin+'/view/'+a.id);
+   const frame=page.frameLocator('iframe[title="'+a.name+' 应用页面"]');
+   await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
+   assert.equal(await frame.locator('script').count(),0);
+   const external=page.getByRole('link',{name:'新标签查看'});assert.equal(await external.getAttribute('href'),origin+'/view/'+a.id);assert.equal(await external.getAttribute('rel'),'noopener noreferrer');
+   const refreshResponse=page.waitForResponse(r=>r.url()===origin+'/view/'+a.id&&r.status()===200);await page.getByRole('button',{name:'刷新页面',exact:true}).click();await refreshResponse;await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
+  await page.close();
+ }
+ await home.getByRole('button',{name:'规划目录',exact:true}).click();
+ await home.getByText('历史规划目录仅供查阅',{exact:false}).waitFor();
+ assert.equal(await home.getByRole('switch').count(),0);assert.equal(await home.getByRole('button',{name:'安装登记',exact:true}).count(),0);
+ // Explicitly observe a concurrent disable in an already-open app and management tab.
+ const active=await browser.newPage();await active.goto(base+'/apps/'+apps[1].id);
+ await active.locator('iframe').waitFor();
+ await row(manager,apps[1]).getByRole('button',{name:'停用',exact:true}).click();
+ await row(other,apps[1]).getByText('已停用',{exact:true}).waitFor();
+ await nav(other).getByRole('link',{name:apps[1].name,exact:true}).waitFor({state:'detached'});
+ await active.locator('iframe').waitFor({state:'detached'});await active.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
+ await row(manager,apps[1]).getByRole('button',{name:'启用',exact:true}).click();
+ await active.locator('iframe').waitFor();
+ for(const a of apps){
+  await row(manager,a).getByRole('button',{name:'停用',exact:true}).click();
+  await row(manager,a).getByText('已停用',{exact:true}).waitFor();
+  await row(manager,a).getByRole('button',{name:'卸载',exact:true}).click();
+  await manager.getByRole('button',{name:'下一步',exact:true}).click();
+  await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();
+  await row(manager,a).waitFor({state:'detached'});await row(other,a).waitFor({state:'detached'});
+  assert.equal((await fetch(origin+'/view/'+a.id)).status,404);
+ }
+ await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('button',{name:'概览',exact:true}).click();await guide.getByText('未安装',{exact:true}).first().waitFor();assert.equal(await guide.getByText('未安装',{exact:true}).count(),3);
+ console.log('Three real business packages: install/enable, desktop/mobile workspace, cross-tab management, read-only planning, disable/uninstall passed.');
+}finally{await browser.close();}

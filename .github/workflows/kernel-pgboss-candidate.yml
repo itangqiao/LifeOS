@@ -1,0 +1,70 @@
+name: Kernel pg-boss candidate
+on:
+  push:
+    branches: ['feat/**', main]
+    paths:
+      - 'workers/intelligence-scheduler/**'
+      - 'src/supervisor/kernel-scheduled-task.ts'
+      - 'src/supervisor/kernel-schedule-authority.ts'
+      - 'plugins/ai-intelligence/src/daily-task.ts'
+      - 'tests/kernel-daily-schedule.test.ts'
+      - 'src/supervisor/kernel-intelligence-task.ts'
+      - 'tests/kernel-scheduled-task.test.ts'
+      - 'scripts/kernel-pgboss-smoke.mjs'
+      - '.github/workflows/kernel-pgboss-candidate.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'workers/intelligence-scheduler/**'
+      - 'src/supervisor/kernel-scheduled-task.ts'
+      - 'src/supervisor/kernel-schedule-authority.ts'
+      - 'plugins/ai-intelligence/src/daily-task.ts'
+      - 'tests/kernel-daily-schedule.test.ts'
+      - 'src/supervisor/kernel-intelligence-task.ts'
+      - 'tests/kernel-scheduled-task.test.ts'
+      - 'scripts/kernel-pgboss-smoke.mjs'
+      - '.github/workflows/kernel-pgboss-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-queue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Frozen queue dependencies (shared reviewed worker lock)
+        run: |
+          set -euo pipefail
+          node workers/intelligence-scheduler/check-lock.mjs
+          mkdir -m 700 "$RUNNER_TEMP/lifeos-queue-tools"
+          cp workers/intelligence-scheduler/package.json workers/intelligence-scheduler/package-lock.json "$RUNNER_TEMP/lifeos-queue-tools/"
+          cd "$RUNNER_TEMP/lifeos-queue-tools"
+          npm ci --ignore-scripts --no-audit
+          npm audit --omit=dev --audit-level=high
+          npm ls --all
+      - name: Isolated real PostgreSQL 17 queue acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="lifeos-queue-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker pull docker.io/library/postgres:17-alpine
+          digest=$(docker image inspect docker.io/library/postgres:17-alpine --format '{{index .RepoDigests 0}}')
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=isolated-ci-fixture -e POSTGRES_DB=lifeos_queue_fixture "$digest"
+          for i in $(seq 1 45); do
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d lifeos_queue_fixture >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d lifeos_queue_fixture -c "CREATE ROLE lifeos_queue LOGIN PASSWORD 'isolated-queue-fixture' NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION; GRANT CREATE,CONNECT ON DATABASE lifeos_queue_fixture TO lifeos_queue;"
+          port=$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')
+          test -n "$port"
+          LIFEOS_QUEUE_TEST_TOOLS="$RUNNER_TEMP/lifeos-queue-tools" node --experimental-strip-types scripts/kernel-pgboss-smoke.mjs "$port"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: queue-candidate-resolved-lockfile
+          path: ${{ runner.temp }}/lifeos-queue-tools/package-lock.json

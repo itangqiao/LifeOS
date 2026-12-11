@@ -7,7 +7,7 @@ import { RequestError, checkLocalRequest, readBoundedBody, parseDecision, parseA
 import { checkStaticHealth, storeIdentity } from '@/src/supervisor/service-health';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
-const manager=()=>new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'));
+const manager=()=>new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'),undefined,undefined,500);
 const response=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 function failure(e:unknown){
  if(e instanceof RequestError)return response({error:e.message},e.status);

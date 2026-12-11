@@ -1,0 +1,78 @@
+name: Kernel PostgreSQL isolation
+on:
+  push:
+    branches: ['feat/**', main]
+    paths:
+      - 'src/supervisor/database-*.ts'
+      - 'scripts/kernel-postgres-*.ts'
+      - 'tests/kernel-database-*.test.ts'
+      - 'tests/kernel-resource-access.test.ts'
+      - 'src/supervisor/kernel-resource-access.ts'
+      - 'src/supervisor/kernel-resource-grants.ts'
+      - 'src/supervisor/catalog-write-lock.ts'
+      - 'tests/kernel-resource-grants.test.ts'
+      - 'src/supervisor/kernel-offline-resource-authority.ts'
+      - 'tests/kernel-offline-resource-authority.test.ts'
+      - '.github/workflows/kernel-postgres-isolation.yml'
+      - 'packages/plugin-sdk/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/supervisor/database-*.ts'
+      - 'scripts/kernel-postgres-*.ts'
+      - 'tests/kernel-database-*.test.ts'
+      - 'tests/kernel-resource-access.test.ts'
+      - 'src/supervisor/kernel-resource-access.ts'
+      - 'src/supervisor/kernel-resource-grants.ts'
+      - 'src/supervisor/catalog-write-lock.ts'
+      - 'tests/kernel-resource-grants.test.ts'
+      - 'src/supervisor/kernel-offline-resource-authority.ts'
+      - 'tests/kernel-offline-resource-authority.test.ts'
+      - '.github/workflows/kernel-postgres-isolation.yml'
+      - 'packages/plugin-sdk/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  namespace-isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual isolated PostgreSQL role and schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="lifeos-pg-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker pull docker.io/library/postgres:17-alpine
+          digest=$(docker image inspect docker.io/library/postgres:17-alpine --format '{{index .RepoDigests 0}}')
+          test -n "$digest"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" --network none -e POSTGRES_PASSWORD=isolated-ci-fixture -e POSTGRES_DB=lifeos_fixture "$digest"
+          for i in $(seq 1 45); do
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d lifeos_fixture >/dev/null 2>&1 && docker exec "$name" psql -X -U postgres -d lifeos_fixture -Atc 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$name" psql -X -U postgres -d lifeos_fixture -Atc 'SELECT 1'
+          node --experimental-strip-types scripts/kernel-postgres-isolation-smoke.ts "$name"
+      - name: Pinned PostgreSQL client fixture
+        run: npm install --prefix "$RUNNER_TEMP/lifeos-pg-tools" --no-save --no-package-lock --ignore-scripts pg@8.16.3
+      - name: Real PostgreSQL transaction and migration fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="lifeos-pg-migration-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          digest=$(docker image inspect docker.io/library/postgres:17-alpine --format '{{index .RepoDigests 0}}')
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=isolated-ci-fixture -e POSTGRES_DB=lifeos_fixture "$digest"
+          for i in $(seq 1 45); do
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d lifeos_fixture >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d lifeos_fixture
+          port=$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')
+          test -n "$port"
+          LIFEOS_PG_TEST_TOOLS="$RUNNER_TEMP/lifeos-pg-tools" node --experimental-strip-types scripts/kernel-postgres-migration-smoke.ts "$port"

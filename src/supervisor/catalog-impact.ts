@@ -4,9 +4,11 @@ export type CatalogEntry={
  parent?:string;dependencies:{id:string;version:string}[];children:string[];dependents:string[];
  desiredEnabled:boolean;staticEffective?:boolean;approval?:'matched'|'revoked'|'missing'|'changed';
  businessResources:number;
+ /** Read-only graph observation, never an execution authorization. */
+ eligibility?:'eligible'|'blocked'|'unknown';blockedBy?:string[];draining?:boolean;
 };
-export type CatalogSnapshot={entries:CatalogEntry[];checkedAt:string;managedLocked:boolean;approvalLocked:boolean};
-export type CatalogImpact={id:string;descendants:string[];uninstallAffected:string[];uninstallBlockers:string[];disableImpact:string[]};
+export type CatalogSnapshot={entries:CatalogEntry[];checkedAt:string;managedLocked:boolean;approvalLocked:boolean;runtimeLocked?:boolean};
+export type CatalogImpact={id:string;descendants:string[];uninstallAffected:string[];uninstallBlockers:string[];disableImpact:string[];mixedRemovalBlockers:string[]};
 /** Entries are dependency-first; compute transitive impact in that order. */
 export function catalogImpact(snapshot:CatalogSnapshot,id:string):CatalogImpact{
  if(!snapshot.entries.some(e=>e.id===id))throw Error('plugin not installed in catalog');
@@ -18,5 +20,6 @@ export function catalogImpact(snapshot:CatalogSnapshot,id:string):CatalogImpact{
  return {id,descendants:snapshot.entries.filter(e=>e.id!==id&&descendants.has(e.id)).map(e=>e.id),
   uninstallAffected:snapshot.entries.filter(e=>descendants.has(e.id)).reverse().map(e=>e.id),
   uninstallBlockers:snapshot.entries.filter(e=>!descendants.has(e.id)&&e.dependencies.some(d=>descendants.has(d.id))).map(e=>e.id),
-  disableImpact:snapshot.entries.filter(e=>e.id!==id&&disable.has(e.id)).map(e=>e.id)};
+  disableImpact:snapshot.entries.filter(e=>e.id!==id&&disable.has(e.id)).map(e=>e.id),
+  mixedRemovalBlockers:snapshot.entries.filter(e=>e.id!==id&&descendants.has(e.id)&&e.source==='managed'&&snapshot.entries.find(x=>x.id===id)?.source==='static').map(e=>e.id)};
 }

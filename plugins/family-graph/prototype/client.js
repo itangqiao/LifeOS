@@ -1,0 +1,177 @@
+'use strict';
+const $=id=>document.getElementById(id),token=document.querySelector('meta[name=family-token]').content,ns='http://www.w3.org/2000/svg';
+let revision='',members=[],records={focus:'',links:[],titles:[]},graph=null,zoom=1,selected=null,pending=null,busy=false,editEpoch=0;
+let storage={local:false,dirty:false,savedFile:null};
+function status(text){$('status').textContent=text;}
+function showStorage(next){storage=next;$('storage-controls').hidden=!storage.local;$('save').disabled=!storage.local||!storage.dirty;$('storage-status').textContent=storage.dirty?'有未保存的修改':storage.savedFile?'已保存：'+storage.savedFile:'已打开档案';}
+async function api(data){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Family-Token':token},body:JSON.stringify(data)});const j=await r.json();if(!r.ok){const e=Error(j.error||'请求失败');e.conflict=r.status===409;throw e;}return j;}
+async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){if(e.conflict){invalidate();$('preview-result').textContent='版本冲突：请刷新并重新预检。';}status(e.message);}finally{busy=false;}}
+function options(id,values,initial){const el=$(id),old=el.value;el.replaceChildren(...values.map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;return o;}));el.value=values.some(p=>p.id===old)?old:values.some(p=>p.id===initial)?initial:values[0]?.id||'';}
+function node(name,attrs){const e=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e;}
+function render(){
+ const svg=$('svg');svg.replaceChildren();if(!graph)return;
+ svg.setAttribute('viewBox','0 0 '+graph.width+' '+graph.height);svg.setAttribute('width',graph.width*zoom);svg.setAttribute('height',graph.height*zoom);
+ const byId=new Map(graph.nodes.map(n=>[n.id,n])),lines=new Map(),incident=new Map(graph.nodes.map(n=>[n.id,[]]));
+ for(const e of graph.edges){const a=byId.get(e.from),b=byId.get(e.to);const l=node('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'edge '+e.kind+(e.highlighted?' highlight':'')});lines.set(e.id,l);incident.get(e.from).push(e);incident.get(e.to).push(e);svg.append(l);}
+ for(const n of graph.nodes){
+  const g=node('g',{transform:'translate('+n.x+' '+n.y+')',class:'node '+n.role+(n.selected?' selected':''),tabindex:0,role:'button','aria-label':n.name,'data-id':n.id});
+  g.append(node('rect',{x:-n.width/2,y:-n.height/2,width:n.width,height:n.height,rx:6}));
+  const t=node('text',{'text-anchor':'middle',y:4});t.textContent=Array.from(n.name).slice(0,10).join('')+(Array.from(n.name).length>10?'…':'');g.append(t);svg.append(g);
+  const choose=()=>run(async()=>{selected=n.id;await load();});
+  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}});
+  let start=null,moved=false;
+  g.addEventListener('pointerdown',e=>{if(e.button!==0)return;start={x:e.clientX,y:e.clientY,nx:n.x,ny:n.y};moved=false;g.setPointerCapture(e.pointerId);});
+  g.addEventListener('pointermove',e=>{if(!start)return;const dx=(e.clientX-start.x)/zoom,dy=(e.clientY-start.y)/zoom;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(!moved)return;n.x=Math.max(n.width/2,Math.min(graph.width-n.width/2,start.nx+dx));n.y=Math.max(n.height/2,Math.min(graph.height-n.height/2,start.ny+dy));g.setAttribute('transform','translate('+n.x+' '+n.y+')');for(const edge of incident.get(n.id)){if(edge.from===n.id){lines.get(edge.id).setAttribute('x1',n.x);lines.get(edge.id).setAttribute('y1',n.y);}if(edge.to===n.id){lines.get(edge.id).setAttribute('x2',n.x);lines.get(edge.id).setAttribute('y2',n.y);}}});
+  g.addEventListener('pointerup',()=>{if(!start)return;start=null;if(!moved)choose();});
+  g.addEventListener('pointercancel',()=>{start=null;});
+ }
+}
+async function load(){
+ const opts={query:$('search').value};if($('focus').value)opts.focus=$('focus').value;if($('depth').value)opts.depth=Number($('depth').value);if(selected)opts.selected=selected;
+ const r=await api({op:'view',options:opts});if(revision!==r.revision){invalidate();clearPairResults();}revision=r.revision;showStorage(r.storage);members=r.members;records=r.records;graph=r.graph;$('undo').disabled=!r.history.undo;$('redo').disabled=!r.history.redo;$('history-count').textContent='撤销 '+r.history.undo+' · 重做 '+r.history.redo;
+ for(const id of ['focus','from','to','member','target'])options(id,members,id==='to'?members[1]?.id:graph.nodes.find(n=>n.role==='focus')?.id);
+ $('route').textContent=r.route.status==='connected'?r.route.nodes.map(id=>members.find(p=>p.id===id)?.name).join(' → '):r.route.status==='disconnected'?'无明确关系路径':'显示 '+graph.nodes.length+' / '+r.total+' 人';
+ render();renderQuality(r.quality);const chosen=members.find(p=>p.id===selected);$('node-actions').hidden=!chosen;$('selected-name').textContent=chosen?.name||'';status('匹配 '+r.matched+' 位成员');
+}
+function renderQuality(q){
+ $('quality-summary').textContent='需核对 '+q.counts.review+' 项 · 资料待补充 '+q.counts.incomplete+' 项';
+ const list=$('quality-issues');list.replaceChildren();
+ const label=id=>members.find(p=>p.id===id)?.name||id;
+ for(const issue of q.issues){const li=document.createElement('li');li.textContent=(issue.severity==='review'?'需核对：':'待补充：')+issue.message+'（'+issue.members.map(label).join('、')+'）';list.append(li);}
+ if(!q.issues.length){const li=document.createElement('li');li.textContent='暂无检查提示';list.append(li);}
+ const ranks=$('ranks');ranks.replaceChildren();
+ for(const group of q.ranks){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=group.parent.name+' · '+group.members.length+' 位已记录子女';details.append(summary);
+ const ul=document.createElement('ul');for(const m of group.members){const li=document.createElement('li');li.textContent=m.person.name+' · '+(m.person.birthYear??'年份未知')+' · '+(m.position===null?'顺序待确认':'组内 '+m.position+' / '+m.count);ul.append(li);}details.append(ul);ranks.append(details);}
+}
+async function loadDictionary(){
+ const data={op:'dictionary',query:$('dialect-search').value,scope:$('dialect-scope').value};
+ if($('dialect-region').value)data.region=$('dialect-region').value;
+ const rows=await api(data),out=$('dialect-results');out.replaceChildren();$('dialect-count').textContent='共 '+rows.length+' 条';
+ if(!rows.length&&data.region==='yongchuan'&&data.scope==='modern'){const p=document.createElement('p');p.textContent='永川现代用法待核实，可切换到历史记载查阅。';out.append(p);}
+ for(const r of rows){const article=document.createElement('article');article.className='result';const head=document.createElement('strong');head.textContent=r.term+' · '+r.path;const p=document.createElement('p');p.textContent=r.source.region+' · '+({general:'一般候选',reference:'资料候选',historical:'历史记载'}[r.usage])+(r.note?' · '+r.note:'');const source=document.createElement('small');source.textContent=r.source.title+' · '+r.source.url;article.append(head,p,source);out.append(article);}
+}
+$('dialect-find').onclick=()=>run(loadDictionary);
+$('dialect-region').onchange=()=>{if($('dialect-region').value==='yongchuan'&&$('dialect-scope').value==='modern')$('dialect-scope').value='historical';run(loadDictionary);};
+$('dialect-search').onkeydown=e=>{if(e.key==='Enter')run(loadDictionary);};
+async function loadComparison(){
+ const left=$('compare-left'),right=$('compare-right'),out=$('compare-results');
+ out.replaceChildren();$('compare-count').textContent='';
+ if(left.value===right.value){$('compare-count').textContent='请选择两个不同地区';return;}
+ const rows=await api({op:'dictionary-compare',query:$('compare-search').value,left:left.value,right:right.value,scope:$('compare-scope').value});
+ const table=document.createElement('table');table.className='compare-table';
+ const head=table.createTHead().insertRow();
+ for(const name of ['亲属关系',left.selectedOptions[0].textContent,right.selectedOptions[0].textContent]){const th=document.createElement('th');th.scope='col';th.textContent=name;head.append(th);}
+ const body=table.createTBody();
+ for(const row of rows){
+  const tr=body.insertRow(),path=document.createElement('th');path.scope='row';path.textContent=row.path;tr.append(path);
+  for(const entries of [row.left,row.right]){
+   const cell=tr.insertCell();
+   if(!entries.length){cell.textContent='暂无资料';continue;}
+   for(const e of entries){const line=document.createElement('div'),term=document.createElement('strong'),note=document.createElement('small');
+    term.textContent=e.term;note.textContent=({general:'地方候选',reference:'资料候选',historical:'历史记载'}[e.usage])+' · '+e.source.region+(e.note?' · '+e.note:'');
+    line.append(term,note);cell.append(line);
+   }
+  }
+ }
+ out.append(table);$('compare-count').textContent='共 '+rows.length+' 组亲属关系';
+ const sources=new Map();for(const row of rows)for(const e of [...row.left,...row.right])sources.set(e.source.url,e.source);
+ for(const src of sources.values()){const p=document.createElement('p');p.className='compare-source';p.textContent=src.title+' · '+src.url;out.append(p);}
+}
+function setDictionaryMode(compare){
+ $('dialect-single').hidden=compare;$('dialect-compare').hidden=!compare;
+ $('dialect-single-mode').setAttribute('aria-pressed',String(!compare));$('dialect-compare-mode').setAttribute('aria-pressed',String(compare));
+ return compare?loadComparison():loadDictionary();
+}
+$('dialect-single-mode').onclick=()=>run(()=>setDictionaryMode(false));
+$('dialect-compare-mode').onclick=()=>run(()=>setDictionaryMode(true));
+$('compare-find').onclick=()=>run(loadComparison);
+$('compare-search').onkeydown=e=>{if(e.key==='Enter')run(loadComparison);};
+for(const id of ['compare-left','compare-right','compare-scope'])$(id).onchange=()=>run(loadComparison);
+
+function openPanel(id){const b=document.querySelector('nav button[data-panel="'+id+'"]');if(b)b.click();}
+function invalidate(){editEpoch++;pending=null;$('apply').disabled=true;$('preview-result').textContent='';}
+const fieldKeys=['member','id','name','sex','year','target','kind','title'];
+const fields={'update-person':['member','name','sex','year'],'add-person':['id','name','sex','year'],'remove-person':['member'],'add-link':['member','target','kind'],'remove-link':['member','target'],'set-title':['member','target','title'],'remove-title':['member','target'],'set-focus':['member']};
+function recordList(){
+ const id=$('member').value,list=$('edit-records');list.replaceChildren();
+ const name=x=>members.find(p=>p.id===x)?.name||x;
+ const add=text=>{const li=document.createElement('li');li.textContent=text;list.append(li);};
+ for(const l of records.links.filter(l=>l.from===id||l.to===id))add(name(l.from)+' → '+name(l.to)+' · '+(l.kind==='spouse'?'配偶':{biological:'生亲',adoptive:'养亲',step:'继亲',unspecified:'亲子（待确认）'}[l.parentType||'unspecified']));
+ for(const t of records.titles.filter(t=>t.from===id||t.to===id))add(name(t.from)+' 称 '+name(t.to)+'：'+t.title);
+ if(!list.children.length)add('暂无关联记录');
+}
+function fillMember(){
+ const p=members.find(x=>x.id===$('member').value),op=$('operation').value,adding=op==='add-person';
+ $('name').value=adding?'':p?.name||'';$('sex').value=adding?'unknown':p?.sex||'unknown';$('year').value=adding?'':p?.birthYear??'';
+ const title=records.titles.find(t=>t.from===$('member').value&&t.to===$('target').value);$('title').value=title?.title||'';
+ for(const k of fieldKeys)$('field-'+k).hidden=!fields[op].includes(k);
+ $('edit-hint').textContent=op==='remove-person'?'删除前须移除全部关联；档案中心不可直接删除。':op==='add-link'||op==='remove-link'?'亲子方向为成员（父母）→ 目标（子女）；配偶可双向删除。':op.includes('title')?'称谓方向为成员 → 目标。':'预检成功后才可确认修改。';
+ recordList();invalidate();
+}
+function buildPatch(){
+ const op=$('operation').value,id=$('member').value,to=$('target').value;
+ if(op==='add-person'||op==='update-person'){
+  const person={id:op==='add-person'?$('new-id').value.trim():id,name:$('name').value,sex:$('sex').value};
+  if($('year').value!=='')person.birthYear=Number($('year').value);
+  return [{op,person}];
+ }
+ if(op==='remove-person'||op==='set-focus')return [{op,id}];
+ if(op==='add-link'){const type=$('kind').value;return [{op,link:type==='spouse'?{from:id,to,kind:'spouse'}:{from:id,to,kind:'parent',parentType:type}}];}
+ if(op==='set-title')return [{op,from:id,to,title:$('title').value}];
+ return [{op,from:id,to}];
+}
+async function refreshEditor(){selected=null;$('focus').value='';await load();fillMember();}
+
+for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const x of document.querySelectorAll('nav button')){const active=x===b;x.setAttribute('aria-pressed',String(active));$(x.dataset.panel).hidden=!active;}if(b.dataset.panel==='edit')fillMember();if(b.dataset.panel==='dictionary')run($('dialect-compare').hidden?loadDictionary:loadComparison);});
+$('node-focus').onclick=()=>run(async()=>{if(!selected)return;$('focus').value=selected;selected=null;$('search').value='';await load();});
+$('node-pair').onclick=()=>{if(!selected)return;openPanel('pair');$('from').value=$('focus').value;$('to').value=selected;$('query').click();};
+$('node-edit').onclick=()=>{if(!selected)return;openPanel('edit');$('operation').value='update-person';$('member').value=selected;fillMember();};
+$('find').onclick=()=>run(load);$('focus').onchange=()=>run(async()=>{selected=null;await load();});$('search').onkeydown=e=>{if(e.key==='Enter')run(load);};
+$('plus').onclick=()=>{zoom=Math.min(2,zoom+.2);render();};$('minus').onclick=()=>{zoom=Math.max(.4,zoom-.2);render();};$('reset').onclick=()=>run(async()=>{zoom=1;selected=null;$('search').value='';$('depth').value='';await load();});
+function renderPairComparison(result,leftLabel,rightLabel){
+ const out=$('pair-comparison');out.replaceChildren();
+ const table=document.createElement('table');table.className='compare-table';
+ const head=table.createTHead().insertRow();
+ for(const name of ['称谓方向',leftLabel,rightLabel]){const th=document.createElement('th');th.scope='col';th.textContent=name;head.append(th);}
+ const body=table.createTBody(),sources=new Map();
+ for(const [label,relation] of [['A → B',result.forward],['B → A',result.reverse]]){
+  const tr=body.insertRow(),th=document.createElement('th');th.scope='row';th.textContent=label;tr.append(th);
+  for(const side of ['left','right']){
+   const td=tr.insertCell();
+   if(relation.status!=='resolved'){td.textContent='关系待确认';continue;}
+   if(!relation[side].length){td.textContent='暂无资料';continue;}
+   for(const entry of relation[side]){
+    const line=document.createElement('div'),term=document.createElement('strong'),note=document.createElement('small');
+    term.textContent=entry.term;note.textContent=({general:'地方候选',reference:'资料候选',historical:'历史记载'}[entry.usage])+' · '+entry.source.region+(entry.note?' · '+entry.note:'');
+    line.append(term,note);td.append(line);sources.set(entry.source.url,entry.source);
+   }
+  }
+ }
+ out.append(table);
+ for(const src of sources.values()){const p=document.createElement('p');p.className='compare-source';p.textContent=src.title+' · '+src.url;out.append(p);}
+}
+function clearPairResults(){$('pair-result').replaceChildren();$('pair-comparison').replaceChildren();}
+function pairSelection(){return {from:$('from').value,to:$('to').value,left:$('pair-left').value,right:$('pair-right').value,scope:$('pair-scope').value};}
+async function querySelectedPair(){
+ const selected=pairSelection(),out=$('pair-result');
+ clearPairResults();
+ if(selected.left===selected.right){status('请选择两个不同地区');return;}
+ const r=await api({op:'pair',from:selected.from,to:selected.to,regions:{left:selected.left,right:selected.right,scope:selected.scope}});
+ if(JSON.stringify(selected)!==JSON.stringify(pairSelection()))return;
+ for(const [label,item] of [['A → B',r.forward],['B → A',r.reverse]]){
+  const p=document.createElement('p');p.className='result';
+  p.textContent=label+'：'+(item.person.localTitle?'家族确认 '+item.person.localTitle+'；':'')+'标准称谓 '+(item.titles.join('、')||'待确认')+'；路径：'+(item.path.join(' / ')||'—');out.append(p);
+ }
+ const evidence=document.createElement('p');evidence.textContent='生亲同辈证据：'+({full:'同父母',half:'仅一位共同生亲（双方均记录两位）',shared:'共同生亲记录，完整性待确认',unconfirmed:'暂无共同生亲证据'}[r.sibling?.kind]||'本人');out.append(evidence);
+ renderPairComparison(r.comparison,$('pair-left').selectedOptions[0].textContent,$('pair-right').selectedOptions[0].textContent);status('双向查询完成');
+}
+$('query').onclick=()=>run(querySelectedPair);
+for(const id of ['from','to','pair-left','pair-right','pair-scope'])$(id).onchange=()=>{clearPairResults();status('选择已更新，请点击双向查询');};
+$('operation').onchange=fillMember;$('member').onchange=fillMember;$('target').onchange=()=>{const t=records.titles.find(t=>t.from===$('member').value&&t.to===$('target').value);$('title').value=t?.title||'';invalidate();};
+for(const id of ['name','new-id','sex','year','kind','title'])$(id).oninput=invalidate;
+$('refresh').onclick=()=>run(async()=>{await refreshEditor();status('已刷新数据');});
+for(const action of ['undo','redo'])$(action).onclick=()=>run(async()=>{await api({op:action,revision});await refreshEditor();status(action==='undo'?'已撤销':'已重做');});
+$('preview').onclick=()=>run(async()=>{invalidate();const epoch=editEpoch,expected=revision,patch=buildPatch();const result=await api({op:'preview',revision:expected,patch});if(epoch!==editEpoch)return;pending=result.changed?{revision:expected,patch}:null;$('apply').disabled=!result.changed;const c=result.counts;$('preview-result').textContent=result.changed?'校验通过：成员 '+c.peopleBefore+' → '+c.peopleAfter+'，关系 '+c.linksBefore+' → '+c.linksAfter+'，称谓 '+c.titlesBefore+' → '+c.titlesAfter+'。预检后需核对 '+result.quality.review+' 项，待补充 '+result.quality.incomplete+' 项。':'资料无变化';});
+$('apply').onclick=()=>run(async()=>{if(!pending)return;await api({op:'apply',...pending});pending=null;$('apply').disabled=true;await refreshEditor();status(storage.local?'已修改，尚未保存':'已修改内存示例');});
+$('save').onclick=()=>run(async()=>{const r=await api({op:'save',revision});showStorage(r);await load();status(r.dirty?'已保存一个版本，当前仍有未保存修改':'已保存新版本');});
+run(async()=>{await load();fillMember();});

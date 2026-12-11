@@ -1,0 +1,49 @@
+name: AI task and responsive report probe
+on:
+  push:
+    branches:
+      - 'feat/intelligence-task-*'
+    paths:
+      - 'plugins/ai-intelligence/**'
+      - 'tests/plugin-ai-daily-task.test.ts'
+      - '.github/workflows/intelligence-task-ui-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated pinned Chromium tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lifeos-ai-browser" --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+          "$RUNNER_TEMP/lifeos-ai-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Responsive report fixture
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          node --experimental-strip-types plugins/ai-intelligence/browser-fixture.ts "$temp/report.html"
+          node plugins/ai-intelligence/browser-smoke.mjs "$temp/report.html" "$RUNNER_TEMP/lifeos-ai-browser"
+  task-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Explicit single-run daily task against official sources
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          node --experimental-strip-types plugins/ai-intelligence/daily-task-cli.ts "$temp/task" --confirm-local-collection > "$temp/result.json" 2> "$temp/progress.jsonl"
+          cat "$temp/result.json" "$temp/progress.jsonl"
+          node -e "const s=require(process.argv[1]);if(s.total!==10||s.successes<1||s.candidateCount!==0)process.exit(1)" "$temp/result.json"
+          test "$(find "$temp/task/reports" -name '*.html' | wc -l)" -eq 1

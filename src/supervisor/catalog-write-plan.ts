@@ -83,13 +83,19 @@ export function assertCatalogWriteCurrent(records: readonly CatalogWriteRecord[]
  return plan;
 }
 
-/** Existing registries still resolve their own graph. Even a valid mixed edge
- * must fail closed until effective state and joint lifecycle are implemented. */
-export function assertIndependentCatalog(records:readonly CatalogWriteRecord[]){
+/** First supported mixed profile: managed offline tool leaves under a static
+ * parent. Static readers still resolve a static-only graph. Other cross-store
+ * edges and managed-to-managed graphs remain closed until joint lifecycle. */
+export function assertSupportedCatalog(records:readonly CatalogWriteRecord[]){
  const manifests=validatedCatalogOrder(records),sources=new Map(records.map(r=>[r.manifest.id,r.source]));
  for(const m of manifests){
-  for(const dependency of [...(m.parent?[m.parent]:[]),...m.dependencies.map(d=>d.id)]){
-   if(sources.get(m.id)!==sources.get(dependency))throw Error('cross-registry dependencies require coordinated lifecycle');
+  const source=sources.get(m.id);
+  if(source==='managed'){
+   if(!['tool','service'].includes(m.kind)||m.capabilities.length||m.resources.some(r=>r.kind!=='process'||r.retention!=='runtime')||m.resources.length>1||m.dependencies.length||(m.parent&&sources.get(m.parent)!=='static'))throw Error('managed profile requires independent offline tool/service or static parent');
+  }else{
+   for(const dependency of [...(m.parent?[m.parent]:[]),...m.dependencies.map(d=>d.id)]){
+    if(sources.get(dependency)!=='static')throw Error('cross-registry dependencies require coordinated lifecycle');
+   }
   }
  }
 }

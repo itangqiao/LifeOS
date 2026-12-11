@@ -2,6 +2,7 @@ import { createHash,randomUUID } from 'node:crypto';
 import { mkdir,lstat,realpath,readFile,writeFile,rename,rm,readdir } from 'node:fs/promises';
 import { join,resolve } from 'node:path';
 import { parseManifest } from '../../packages/plugin-sdk/src/index.ts';
+import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
 import { planOfflineRuntime,type RuntimeApproval } from './runtime-policy.ts';
 
 export type ApprovalRecord={schema:1;approvalId:string;approval:RuntimeApproval;manifestHash:string;state:'approved'|'revoked';updatedAt:string};
@@ -13,14 +14,15 @@ function parseRecord(raw:unknown):ApprovalRecord{
  const r=raw as ApprovalRecord,a=r?.approval;
  if(!r||r.schema!==1||typeof r.approvalId!=='string'||!/^[a-f0-9-]{36}$/.test(r.approvalId)||!a||
  !validId(a.pluginId)||typeof a.version!=='string'||!/^\d+\.\d+\.\d+$/.test(a.version)||
- a.profile!=='offline-tool-v1'||typeof a.image!=='string'||a.image.length>512||!/^[a-z0-9][a-z0-9._/-]+@sha256:[a-f0-9]{64}$/.test(a.image)||
+ (a.profile!=='offline-tool-v1'&&a.profile!=='offline-service-v1')||typeof a.image!=='string'||a.image.length>512||!/^[a-z0-9][a-z0-9._/-]+@sha256:[a-f0-9]{64}$/.test(a.image)||
  Object.keys(a).length!==4||typeof r.manifestHash!=='string'||!/^[a-f0-9]{64}$/.test(r.manifestHash)||
  !['approved','revoked'].includes(r.state)||typeof r.updatedAt!=='string'||!Number.isFinite(Date.parse(r.updatedAt)))throw Error('invalid approval record');
  return r;
 }
 export class RuntimeApprovals{
  private location:string;
- constructor(root:string){this.location=resolve(root);}
+ private runtimeRoot:string|undefined;
+ constructor(root:string,runtimeRoot?:string){this.location=resolve(root);this.runtimeRoot=runtimeRoot;}
  async locked<T>(fn:(root:string)=>Promise<T>){
   await mkdir(this.location,{recursive:true,mode:0o700});const s=await lstat(this.location);
   if(!s.isDirectory()||s.isSymbolicLink())throw Error('unsafe approval root');
@@ -41,7 +43,7 @@ export class RuntimeApprovals{
   try{await writeFile(temp,JSON.stringify(r),{flag:'wx',mode:0o600});await rename(temp,join(root,key(r.approval.pluginId)+'.json'));}finally{await rm(temp,{force:true});}
  }
  async approve(manifest:unknown,input:unknown){
-  const p=planOfflineRuntime(manifest,input),approval:RuntimeApproval={pluginId:p.pluginId,version:p.version,image:p.image,profile:'offline-tool-v1'};
+  const p=planOfflineRuntime(manifest,input),approval:RuntimeApproval={pluginId:p.pluginId,version:p.version,image:p.image,profile:p.profile};
   return this.locked(async root=>{
    const old=await this.read(root,p.pluginId);
    if(old?.state==='approved')throw Error('existing approval must be revoked before replacement');
@@ -52,6 +54,10 @@ export class RuntimeApprovals{
  async revoke(id:string){
   return this.locked(async root=>{
    const old=await this.read(root,id);if(!old||old.state!=='approved')throw Error('active approval not found');
+   if(old.approval.profile==='offline-service-v1'&&this.runtimeRoot){
+    const receipts=new RunReceipts(this.runtimeRoot);
+    await receipts.locked(async runtime=>assertNoUnresolvedRuns(await receipts.list(runtime),id));
+   }
    const record:ApprovalRecord={...old,state:'revoked',updatedAt:new Date().toISOString()};
    await this.write(root,record);return record;
   });
@@ -90,9 +96,9 @@ export class RuntimeApprovals{
   const p=planOfflineRuntime(manifest,input);
   return this.locked(async root=>{
    const record=await this.read(root,p.pluginId);
-   if(!record||record.state!=='approved'||record.approval.version!==p.version||record.approval.image!==p.image||record.manifestHash!==hash(manifest))throw Error('matching active operator approval required');
+   if(!record||record.state!=='approved'||record.approval.version!==p.version||record.approval.image!==p.image||record.approval.profile!==p.profile||record.manifestHash!==hash(manifest))throw Error('matching active operator approval required');
    return fn(record);
   });
  }
 }
-export const localApprovals=()=>new RuntimeApprovals(process.env.LIFEOS_APPROVAL_HOME??resolve('.lifeos/runtime-approvals'));
+export const localApprovals=()=>new RuntimeApprovals(process.env.LIFEOS_APPROVAL_HOME??resolve('.lifeos/runtime-approvals'),process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));

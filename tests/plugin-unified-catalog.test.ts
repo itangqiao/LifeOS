@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
+import { parseManifest } from '../packages/plugin-sdk/src/index.ts';
 import assert from 'node:assert/strict';
 import { buildCatalog } from '../src/supervisor/unified-catalog.ts';
 import { catalogImpact } from '../src/supervisor/catalog-impact.ts';
@@ -10,13 +12,13 @@ const manifest=(id:string,extra:Partial<PluginManifest>={}):PluginManifest=>({ap
 const stat=(...ms:PluginManifest[]):ActivationSnapshot=>({plugins:ms,statuses:ms.map(m=>({manifest:m,desiredEnabled:true,effective:true,blockedBy:[]})),token:'private-token'});
 const dep=(id:string)=>({id,version:'0.1.0'});
 const tool=(id='managed.worker'):ManagedTool=>({schema:1,installationId:'installation-private',manifest:manifest(id,{kind:'tool',entrypoints:{service:'dist/worker'}}),approval:{pluginId:id,version:'0.1.0',image:'ghcr.io/example/worker@sha256:'+'a'.repeat(64),profile:'offline-tool-v1'},approvalId:'approval-private',enabled:true,updatedAt:'2026-12-10T00:00:00Z',stateVersion:'state-private'});
-const approval=(t:ManagedTool,extra:Partial<ApprovalRecord>={}):ApprovalRecord=>({schema:1,approvalId:t.approvalId,approval:t.approval,manifestHash:'private-hash',state:'approved',updatedAt:t.updatedAt,...extra});
+const approval=(t:ManagedTool,extra:Partial<ApprovalRecord>={}):ApprovalRecord=>({schema:1,approvalId:t.approvalId,approval:t.approval,manifestHash:createHash('sha256').update(JSON.stringify(parseManifest(t.manifest))).digest('hex'),state:'approved',updatedAt:t.updatedAt,...extra});
 test('mixed installed catalog projects both registries without private tokens or image references',()=>{
  const t=tool(),s=buildCatalog(stat(manifest('demo.parent')),[t],[approval(t)],{managedLocked:true,approvalLocked:true});
  assert.deepEqual(s.entries.map(e=>e.id),['demo.parent','managed.worker']);
  assert.equal(s.entries[0].staticEffective,true);assert.equal(s.entries[1].staticEffective,undefined);
  assert.equal(s.entries[1].approval,'matched');assert.equal(s.managedLocked,true);assert.equal(s.approvalLocked,true);
- for(const value of ['private-token','installation-private','state-private','approval-private','ghcr.io','private-hash'])assert.equal(JSON.stringify(s).includes(value),false);
+ for(const value of ['private-token','installation-private','state-private','approval-private','ghcr.io',approval(t).manifestHash])assert.equal(JSON.stringify(s).includes(value),false);
 });
 test('dependency impact separates descendants, direct uninstall blockers and transitive disable impact',()=>{
  const root=manifest('demo.root'),child=manifest('demo.child',{parent:root.id}),grand=manifest('demo.grand',{parent:child.id}),
