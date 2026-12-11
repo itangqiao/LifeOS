@@ -29,11 +29,15 @@ try{
   await nav(home).getByRole('link',{name:a.name,exact:true}).waitFor();
  }
  assert.equal(await nav(home).getByRole('link').count(),3);await guide.getByText('已启用',{exact:true}).first().waitFor();assert.equal(await guide.getByText('已启用',{exact:true}).count(),3);
- for(const size of [{width:1280,height:900},{width:390,height:844}]){
+ for(const size of [{width:1280,height:900},{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
   const page=await browser.newPage({viewport:size});
   for(const a of apps){
    await page.goto(base);
-   await page.getByRole('region',{name:'我的应用'}).getByRole('link',{name:new RegExp(a.name)}).click();
+   await page.getByRole('button',{name:'切换浅色主题'}).click();
+   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+   await page.getByRole('button',{name:'切换深色主题'}).click();
+   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+   await page.getByRole('region',{name:'我的应用'}).getByRole('link',{name:a.name+' · 打开应用',exact:true}).click();
    await page.waitForURL(base+'/apps/'+a.id);
    const iframe=page.locator('iframe[title="'+a.name+' 应用页面"]');
    await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');assert.equal(await iframe.getAttribute('src'),origin+'/view/'+a.id);
@@ -66,6 +70,14 @@ try{
  const ai=await browser.newPage();await ai.goto(base+'/apps/'+apps[0].id);
  await ai.getByRole('button',{name:'任务与每日调度',exact:true}).click();
  const aiTasks=ai.getByRole('region',{name:'业务任务记录'});await aiTasks.waitFor();
+ const failHealth=route=>route.fulfill({status:503,contentType:'application/json',body:'{}'});
+ await ai.route(base+'/api/plugins?health=static',failHealth);
+ await ai.waitForResponse(r=>r.url()===base+'/api/plugins?health=static'&&r.status()===503);
+ await aiTasks.waitFor();assert.equal(await aiTasks.count(),1);
+ await ai.getByRole('button',{name:'情报报告',exact:true}).click();
+ await ai.getByText('独立页面服务不可用或存储不匹配。',{exact:false}).waitFor();
+ await ai.getByRole('button',{name:'任务与每日调度',exact:true}).click();await aiTasks.waitFor();
+ await ai.unroute(base+'/api/plugins?health=static',failHealth);
  const failStatus=route=>route.fulfill({status:503,contentType:'application/json',body:'{}'});
  await ai.route(base+'/api/plugins',failStatus);
  await ai.getByRole('heading',{name:'应用状态暂不可用'}).waitFor({timeout:15000});
