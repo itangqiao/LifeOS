@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import {useEffect,useRef,useState} from 'react';
 import {catalogImpact,type CatalogSnapshot} from '@/src/supervisor/catalog-impact';
 import type {ActivationSnapshot} from '@/src/supervisor/filesystem';
@@ -43,7 +44,7 @@ export default function UnifiedCatalog({snapshot=null,health=null,onManage,detai
  </>}
  <dialog ref={dialog} className={styles.drawer} aria-label="插件生命周期抽屉" onCancel={e=>{e.preventDefault();close();}}>
  {!chosen&&selected&&<><div className={styles.head}><h3>插件详情</h3><button className="btn" onClick={close}>关闭详情</button></div><p role="status">{loading?'正在读取插件详情…':error||'当前目录未找到该插件，请重新检查。'}</p><button className="btn" disabled={loading} onClick={()=>void load()}>重新检查</button></>}
- {chosen&&<><div className={styles.head}><h3>{chosen.name}</h3><button className="btn" onClick={close}>关闭详情</button></div>
+ {chosen&&<><div className={styles.head}><div><h3>{chosen.name}</h3><small className="muted">{chosen.id}</small></div><button className="btn" onClick={close}>关闭详情</button></div>
  <PluginLifecycleDetails row={chosen} builtin={currentBuiltin} health={health} webdeck={stale?null:webdeck} stale={stale}/>
  {detail&&impact&&<section aria-label="依赖影响详情">
  <h3>关系与影响</h3><p>父模块：{detail.parent??'无'} · 业务资源声明：{detail.businessResources}</p>
@@ -54,7 +55,7 @@ export default function UnifiedCatalog({snapshot=null,health=null,onManage,detai
  <p>外部依赖阻塞：{ids(impact.uninstallBlockers)}</p>
  {!!impact.mixedRemovalBlockers.length&&<div className="alert info">需先独立卸载动态子插件：{ids(impact.mixedRemovalBlockers)}</div>}
  <p className="muted">依赖影响是观测快照，实际操作须重新校验。</p></section>}
- <div className={styles.actions}>{onManage&&<button className="btn primary" onClick={()=>{close();onManage(chosen.id,chosen.source);}}>前往实际管理</button>}<button className="btn" disabled={loading} onClick={()=>void load()}>重新检查</button></div></>}
+ <div className={styles.actions}>{chosen.id==='webdeck.bookmarks'&&<Link className="btn" href="/?page=settings&amp;section=services">服务管理</Link>}{chosen.id==='ai.intelligence'&&<Link className="btn" href="/?page=audit&amp;section=tasks">业务任务</Link>}{chosen.source==='managed'&&<Link className="btn" href="/?page=settings&amp;section=approvals">权限审批</Link>}{onManage&&<button className="btn primary" onClick={()=>{close();onManage(chosen.id,chosen.source);}}>前往实际管理</button>}<button className="btn" disabled={loading} onClick={()=>void load()}>重新检查</button></div></>}
  </dialog>
  {!detailId&&<p className="muted">最多 200 项目录观测；安装、启停、升级与卸载复用原有管理入口和权限校验。</p>}
  </section>;
