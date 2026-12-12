@@ -1,5 +1,5 @@
 'use client';
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Activity,CheckCircle2,CircleAlert,Clock3,Globe,Monitor,Network,Router} from 'lucide-react';
 import type {NetworkReport,Result} from '@/plugins/network-diagnostics/src/diagnostics';
 import type {Hop,TraceEvidence} from '@/plugins/network-diagnostics/src/route-trace';
@@ -25,18 +25,20 @@ function BarRows({rows,unit=' ms'}:{rows:{label:string;value:number|null;status?
  return <div className={styles.bars}>{rows.map((r,i)=><div className={styles.barRow} key={i}><span>{r.label}</span><div className={styles.track} aria-hidden="true">{r.value!==null&&<i style={{width:Math.max(0,r.value/max*100)+'%'}}/>}</div><strong data-tone={r.status??'unknown'}>{r.value===null?(r.status==='failed'?'失败':'未确认'):metric(r.value,unit)}</strong></div>)}</div>;
 }
 function Route({trace,open}:{trace:TraceEvidence;open:(d:Detail)=>void}){
+ const scroll=useRef<HTMLDivElement>(null),[width,setWidth]=useState(0);
+ useEffect(()=>{const el=scroll.current;if(!el)return;const observer=new ResizeObserver(()=>setWidth(Math.floor(el.clientWidth)));observer.observe(el);return ()=>observer.disconnect();},[trace.result.status]);
  if(trace.result.status!=='ok')return <section className={styles.section}><header><h3>{trace.tool} · IPv{trace.family}</h3></header><p>{state(tone(trace.result))} · {trace.result.reason}</p></section>;
  const hops=trace.result.value.hops;
  const max=Math.max(1,...hops.map(h=>h.averageMs??0));
- const w=Math.max(420,32+hops.length*120),step=(w-40)/hops.length,x=(i:number)=>32+step*(i+0.5),y=(n:number)=>126-n/max*100;
+ const w=Math.max(width,420,32+hops.length*120),step=(w-40)/hops.length,x=(i:number)=>32+step*(i+0.5),y=(n:number)=>126-n/max*100;
  const show=(h:Hop)=>open({title:'第 '+h.ttl+' 跳 · '+(h.ip??'未回应'),value:h,hop:h});
  return <section className={styles.section} aria-label={trace.tool+' IPv'+trace.family+' 路由图'}><header><div><h3>{trace.tool} · IPv{trace.family}</h3><span className="muted">{trace.target} · 目标状态 {trace.result.value.destination} · {hops.length} 跳</span></div></header>
  {hops.length===0?<p className="muted">暂无逐跳记录</p>:<>
- <div className={styles.scroll}><div className={styles.routeCanvas} style={{minWidth:w}}><div className={styles.hops} aria-label="实际逐跳路径">{hops.map(h=><button key={h.ttl} type="button" onClick={()=>show(h)} title={h.ip??'未回应'}><Network size={20}/><strong>TTL {h.ttl}</strong><small>{h.ip??'未回应'}</small><span>{metric(h.averageMs)}</span></button>)}</div>
- <h4>逐跳平均 RTT（ms）</h4><svg className={styles.graph} viewBox={'0 0 '+w+' 160'} preserveAspectRatio="none" role="img" aria-label="逐跳平均 RTT 折线图，缺失值断开">
+ <div ref={scroll} className={styles.scroll}><div className={styles.routeCanvas} style={{width:w}}><div className={styles.hops} aria-label="实际逐跳路径">{hops.map(h=><button key={h.ttl} type="button" onClick={()=>show(h)} title={h.ip??'未回应'}><Network size={20}/><strong>TTL {h.ttl}</strong><small>{h.ip??'未回应'}</small><span>{metric(h.averageMs)}</span></button>)}</div>
+ <h4>逐跳平均 RTT（ms）</h4><svg className={styles.graph} viewBox={'0 0 '+w+' 160'} role="img" aria-label="逐跳平均 RTT 折线图，缺失值断开">
  {[0,0.25,0.5,0.75,1].map(t=><g key={t}><line x1="32" x2={w-12} y1={y(max*t)} y2={y(max*t)} stroke="var(--line)"/><text x="28" y={y(max*t)+4} textAnchor="end">{Math.round(max*t)}</text></g>)}
  {hops.map((h,i)=>{const prev=hops[i-1];return <g key={h.ttl}>{h.averageMs!==null&&prev&&prev.averageMs!==null&&h.ttl===prev.ttl+1&&<line x1={x(i-1)} y1={y(prev.averageMs)} x2={x(i)} y2={y(h.averageMs)} stroke="var(--primary)" strokeWidth="2"/>}{h.averageMs!==null&&<circle cx={x(i)} cy={y(h.averageMs)} r="4" fill="var(--primary)"/>}<text x={x(i)} y="148" textAnchor="middle">{h.ttl}</text></g>;})}</svg>
- <h4>逐跳丢包率</h4><div className={styles.loss}>{hops.map(h=><button type="button" key={h.ttl} onClick={()=>show(h)} aria-label={'第 '+h.ttl+' 跳丢包 '+metric(h.loss,'%')}><strong>{metric(h.loss,'%')}</strong><span className={styles.lossTrack}>{h.loss!==null&&<i style={{height:Math.max(0,Math.min(100,h.loss))+'%'}}/>}</span><small>{h.ttl}</small></button>)}</div></div>
+ <h4>逐跳丢包率</h4><div className={styles.loss}>{hops.map(h=><button type="button" key={h.ttl} onClick={()=>show(h)} aria-label={'第 '+h.ttl+' 跳丢包 '+metric(h.loss,'%')}><strong>{metric(h.loss,'%')}</strong><span className={styles.lossTrack}>{h.loss!==null&&<i style={{height:Math.max(0,Math.min(100,h.loss))+'%'}}/>}</span><small>{h.ttl}</small></button>)}</div></div></div>
  <p className="muted">RTT 为执行主机至各跳的往返观测；中间节点丢包可能来自响应限速，结合后续节点与目标证据判断。回程路径未观测。</p></>}
  </section>;
 }
