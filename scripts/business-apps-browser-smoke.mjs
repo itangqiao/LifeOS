@@ -96,6 +96,11 @@ try{
     const native=page.getByRole('region',{name:'家族辈分谱工作区'});await native.getByRole('button',{name:'新建我的家谱'}).waitFor();await noOverflow(page);
     assert.equal(await page.locator('iframe').count(),0);await page.getByRole('button',{name:'已保存报告',exact:true}).click();
    }
+   if(a.id==='network.diagnostics'){
+    const native=page.getByRole('region',{name:'网络诊断',exact:true});await native.getByRole('button',{name:'开始检测',exact:true}).waitFor();assert.equal(await page.locator('iframe').count(),0);await noOverflow(page);
+    await capture(page,'network-empty-'+size.width+'-dark');
+    await page.getByRole('button',{name:'已保存报告',exact:true}).click();
+   }
    const iframe=page.locator('iframe[title="'+a.name+' 应用页面"]');
    await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');assert.equal(await iframe.getAttribute('src'),origin+'/view/'+a.id);
    const frame=page.frameLocator('iframe[title="'+a.name+' 应用页面"]');
@@ -164,13 +169,13 @@ try{
  await aiTasks.waitFor({timeout:15000});await ai.close();
  // Explicitly observe a concurrent disable in an already-open app and management tab.
  const active=await browser.newPage();await active.goto(base+'/apps/'+apps[1].id);
- await active.locator('iframe').waitFor();
+ await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor();
  await row(manager,apps[1]).getByRole('button',{name:'停用',exact:true}).click();
  await row(other,apps[1]).getByText('已停用',{exact:true}).waitFor();
  await nav(other).getByRole('link',{name:apps[1].name,exact:true}).waitFor({state:'detached'});
- await active.locator('iframe').waitFor({state:'detached'});await active.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
+ await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor({state:'detached'});await active.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
  await row(manager,apps[1]).getByRole('button',{name:'启用',exact:true}).click();
- await active.locator('iframe').waitFor();
+ await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor();
  for(const a of apps){
   await row(manager,a).getByRole('button',{name:'停用',exact:true}).click();
   await row(manager,a).getByText('已停用',{exact:true}).waitFor();
