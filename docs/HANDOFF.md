@@ -7,6 +7,12 @@
 - 已同步浏览器选择器，新增四视口双主题及详情/目录/更新实际 Chromium 归档候选（16 张）。当前执行环境 GitHub DNS 不可用，无法克隆及本地构建；通过 GitHub connector 提交候选，Foundation 分支 CI 待最终结果，Business 与真实 HTTPS/PG17 回归仍待。禁止将候选标为通过，先验证截图与全部必要测试，再提交 PR；不改 main、不接触个人 Mac 或数据。
 - P0 下一轮：核对最终分支 SHA、Foundation 实际各 job/截图，修复失败；协调 #161 的 Business 测试与文档，完成三插件及 WebDeck 回归后提交 PR。P1 仅根据真实截图打磨；P2 暂停。
 
+### 6294580 实际复核及最小修复
+
+- Foundation 49005129102 四项已成功，PR 专属 GitHub 交付 probe 跳过；core 491/491，application job 150732023942 实际 Chromium 生命周期、保留重装/清除、任务授权/取消、跨窗口冲突均通过。原始 artifact 16629488879 已下载并校验 SHA-256 `f6a57564bc6a15f0636bdeff44607b449726d6e453c35b5df92c474e8af192b1`，16 PNG 全部实际人工复核；320/390 表格按现有设计横向滚动，桌面及抽屉无明显截断。目录内部 ID 和准备命令仍常驻，已收纳，保留查询及详情。旧证据仅属于 6294580，后续提交须重新验收。
+- #163 32ac419 的实际 root components 守卫禁止原新增 plugin-admin-tools.tsx；新组件及 hook 分别移至 src/features/plugin-management/components 与 hooks，保持现有依赖与业务逻辑。#161/#162/#163 已写入 PR 协调说明（评论 7656864058/7656864562/7656865066）。共享 Business 脚本需同时保留网络与管理门禁；#163 的 app/page.tsx、迁移后的 Workbench 需保留 section 及真实入口。未改并行分支或合并。
+- Business workflow 原仅 PR/手动触发，连接器无 dispatch；为遵守先验收后开 PR，本候选新增精确专项分支 push 触发，保留原测试和归档。最终 Foundation、Business、真实 HTTPS/PG17 适用 workflow、截图及联合树待证。若需撤销临时触发须在最终 PR 重新完整验收。
+
 ## P0 最终本机交付及缺口核查（2026-12-12）
 - 主线 70c61d8 Tree 03ba231，Foundation 48942136419 实际 481/481、交付协调、并发保护、生命周期抽屉通过。#137/#138/#140/#139 均已合并；#142–#145 清理独立服务并统一部署文档。#149 cbc34cf Foundation/HTTPS 成功，Business 48941855210 job150528506531 再现 network-workspace-browser-smoke.mjs:44 response.text() 等待 300s 超时；已请求原失败任务重跑。#149 由原窗口负责，当前分支不覆盖其组件。
 - 本候选仅消除网络 fixture 对真实 POST 响应的二次 CDP body 读取；保留真实确认、HTTP 200、页面完成（开始按钮重新可用且无执行响应错误）、同一 ID/revision 持久化报告、移动及停用门禁，GET 有明确超时。CDP 等待的深层原因尚未完全证实，需实际联合 CI。生产网络探测、认证、锁、数据库均不变。
