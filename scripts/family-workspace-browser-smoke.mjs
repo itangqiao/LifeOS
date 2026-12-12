@@ -60,8 +60,8 @@ try{
  await keep();installed=false;await manager.install(pkg);installed=true;await enable();w=await open(page);await w.locator('[data-person="ego"]').filter({hasText:'虚构更新本人'}).waitFor();assert.notEqual((await snap(page)).version,restored.version);
  // Purge only the explicitly isolated fictional store, through the real management UI.
  const manage=await browser.newPage({viewport:{width:1280,height:900}});await manage.goto(base+'/plugins');
- const row=manage.getByRole('row').filter({hasText:id});await row.getByRole('button',{name:'停用',exact:true}).click();await row.getByText('已停用',{exact:true}).waitFor();
- await row.locator('details summary').click();await row.getByRole('button',{name:'卸载',exact:true}).click();await manage.getByRole('button',{name:'下一步',exact:true}).click();
+ const row=manage.getByRole('row').filter({hasText:id});await row.locator('details summary').click();await row.getByRole('button',{name:'停用',exact:true}).click();await row.getByText('已停用',{exact:true}).waitFor();
+ if(await row.locator('details').getAttribute('open')===null)await row.locator('details summary').click();await row.getByRole('button',{name:'卸载',exact:true}).click();await manage.getByRole('button',{name:'下一步',exact:true}).click();
  await manage.getByRole('radio',{name:'彻底删除受影响插件的专属业务文件'}).check();
  const purge=manage.getByRole('button',{name:'确认卸载并删除数据',exact:true});assert.ok(await purge.isDisabled());
  await manage.getByLabel('输入插件 ID '+id+' 以二次确认删除').fill(id);await purge.click();await row.waitFor({state:'detached'});installed=false;
