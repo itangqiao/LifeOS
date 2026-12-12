@@ -15,7 +15,7 @@ import {enabledPluginApps,staticPluginHref} from '@/src/modules/plugin-apps';
 import {PluginAppLinks,usePluginWorkspace} from './plugin-apps';
 export default function PluginWorkspace({id}:{id:string}){
  const state=usePluginWorkspace();
- const [view,setView]=useState<'report'|'tasks'|'inbox'|'diagnose'|'history'|'family'>(id==='family.graph'?'family':'report');
+ const [view,setView]=useState<'report'|'tasks'|'inbox'|'diagnose'|'history'|'family'>(id==='family.graph'?'family':id==='network.diagnostics'?'diagnose':'report');
  const [reportRevision,setReportRevision]=useState(0);
  function refreshReport(){setReportRevision(n=>n+1);state.refresh();}
  const app=enabledPluginApps(state.snapshot).find(s=>s.manifest.id===id);
