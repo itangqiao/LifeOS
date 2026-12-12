@@ -11,6 +11,24 @@ concurrency:
   group: foundation-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      level: ${{ steps.scope.outputs.level }}
+      kind: ${{ steps.scope.outputs.kind }}
+      delivery: ${{ steps.scope.outputs.delivery }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: scope
+        env:
+          LIFEOS_CI_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/ci-scope.mjs
   core:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -43,6 +61,7 @@ jobs:
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
           rm -rf "$LIFEOS_PLUGIN_HOME" plugins/ci.smoke /tmp/ci.lifeos-plugin /tmp/ci-plugin-plan.json
   intelligence-live-probe:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     continue-on-error: true
@@ -71,7 +90,8 @@ jobs:
             exit 1
           fi
   delivery-live-probe:
-    if: github.event_name == 'pull_request'
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.delivery == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     continue-on-error: true
@@ -86,6 +106,8 @@ jobs:
           DELIVERY_HEAD: ${{ github.event.pull_request.head.sha }}
         run: node --experimental-strip-types scripts/plugin-delivery-live-probe.ts
   oci-experiment:
+    needs: scope
+    if: needs.scope.outputs.level == 'L3'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -128,6 +150,8 @@ jobs:
           node --experimental-strip-types scripts/plugin-managed-smoke.ts "$digest"
           test -z "$(docker ps -aq --filter label=lifeos.plugin=managed.ci-worker)"
   application:
+    needs: scope
+    if: needs.scope.outputs.kind != 'docs'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

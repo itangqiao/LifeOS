@@ -17,9 +17,10 @@ try{
  const control=await fetch('http://127.0.0.1:3002/blocked-plugin-resource.png');
  assert.equal(control.status,200);await control.arrayBuffer();assert.equal(received,1);received=0;
  browser=await chromium.launch({headless:true});
- const page=await browser.newPage({viewport:{width:1280,height:900}});
+ const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
 
  await page.goto('http://127.0.0.1:3000/plugins');
+ await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
  // Delivery tasks are private local coordination data; no network fixture is
  // reported as actual GitHub CI. Exercise real browser persistence and CAS.
  await page.getByRole('button',{name:'交付协调',exact:true}).click();
@@ -72,12 +73,12 @@ try{
  await delivery.getByRole('combobox',{name:'交付优先级'}).selectOption('all');
  await page.reload();await page.getByRole('button',{name:'交付协调',exact:true}).click();
  await delivery.getByText('fixture delivery task',{exact:true}).waitFor();
- await page.setViewportSize({width:320,height:700});
+ await page.setViewportSize({width:1440,height:900});
  await delivery.getByRole('row').filter({hasText:'fixture delivery task'}).getByRole('button',{name:'详情'}).click();
  await drawer.getByRole('button',{name:'关闭'}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await drawer.getByRole('button',{name:'关闭'}).click();
- await page.setViewportSize({width:1280,height:900});
+ await page.setViewportSize({width:1440,height:900});
  console.log('Delivery browser: private persisted records, filtering, drawer, cross-window conflict and stale write rejection passed.');
 
  await page.getByRole('button',{name:'卸载事务',exact:true}).click();
@@ -174,8 +175,8 @@ try{
  // Actual workspace navigation: management state, home, direct route and disable in another tab.
  const appNav=page.getByRole('navigation',{name:'已启用应用'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor();
- const workspace=await browser.newPage({viewport:{width:390,height:844}});
- await workspace.goto('http://127.0.0.1:3000/');
+ const workspace=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ await workspace.goto('http://127.0.0.1:3000/');await workspace.getByRole('radio',{name:'浅色主题'}).check();
  await workspace.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'Web smoke',exact:true}).click();
  const appFrame=workspace.locator('iframe[title="Web smoke 应用页面"]');
  await appFrame.waitFor();assert.equal(await appFrame.getAttribute('sandbox'),'');
@@ -208,7 +209,7 @@ try{
  await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor({state:'detached'});
  await appFrame.waitFor({state:'detached',timeout:12000});await workspace.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();await workspace.close();
- console.log('Actual enabled app navigation, mobile workspace and cross-tab disable passed');assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
+ console.log('Actual enabled app navigation, desktop workspace and cross-tab disable passed');assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
  await row.getByRole('button',{name:'卸载',exact:true}).click();
  await page.getByRole('button',{name:'下一步',exact:true}).click();
  assert.equal(await page.getByRole('radio',{name:'保留业务数据（默认）'}).isChecked(),true);

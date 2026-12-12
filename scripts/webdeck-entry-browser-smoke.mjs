@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';import {createRequire} from 'node:module
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const base='http://127.0.0.1:3000',browser=await chromium.launch({headless:true});
 try{
- const manager=await browser.newPage(),home=await browser.newPage({viewport:{width:1440,height:900}});
- await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await home.goto(base);
+ const manager=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'}),home=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ await manager.goto(base+'/plugins');await manager.getByRole('radio',{name:'浅色主题'}).check();await manager.getByText('页面服务就绪',{exact:true}).waitFor();await home.goto(base);await home.getByRole('radio',{name:'浅色主题'}).check();
  assert.equal((await fetch(base+'/api/webdeck/entry')).status,403);
  const catalog=await (await fetch(base+'/api/plugins?builtin=catalog')).json();assert.equal(catalog.entries.length,4);assert.equal(catalog.entries.find(e=>e.id==='webdeck.bookmarks').mode,'trusted-local-package');assert.ok(catalog.entries.filter(e=>e.id!=='webdeck.bookmarks').every(e=>e.mode==='operator-generated'));
  const installUrl=base+'/api/plugins?action=builtin-install';

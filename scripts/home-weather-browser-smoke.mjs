@@ -4,8 +4,8 @@ import {join} from 'node:path';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const browser=await chromium.launch({headless:true});
 try{
- const page=await browser.newPage({viewport:{width:1280,height:900}});
- await page.goto('http://127.0.0.1:3000/');
+ const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ await page.goto('http://127.0.0.1:3000/');await page.getByRole('radio',{name:'浅色主题'}).check();
  const weather=page.getByRole('region',{name:'天气',exact:true});
  await weather.getByRole('combobox',{name:'天气城市'}).selectOption('shenzhen');
  const reply=page.waitForResponse(r=>r.url().endsWith('/api/home-weather')&&r.request().method()==='POST');

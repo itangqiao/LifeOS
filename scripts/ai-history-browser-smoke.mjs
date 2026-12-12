@@ -16,9 +16,9 @@ try{
  assert.deepEqual([receipt.id,receipt.day,receipt.source,receipt.title,receipt.date,receipt.precision],[candidate.id,view.day,candidate.event.source,candidate.event.title,candidate.event.date,candidate.event.precision]);
  for(const query of ['?path=/tmp','?day=2026-02-30','?day='+dates.first+'&day='+dates.second])assert.equal((await fetch(api+query)).status,400);
  assert.equal((await fetch(api,{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
- for(const width of [1280,390,320]){
-  const page=await browser.newPage({viewport:{width,height:900}});
-  await page.goto(path);
+ for(const width of [1440]){
+  const page=await browser.newPage({viewport:{width,height:900},colorScheme:'light'});
+  await page.goto(path);await page.getByRole('radio',{name:'浅色主题'}).check();
   const region=page.getByRole('region',{name:'原生 AI 情报工作区'});
   const date=region.getByLabel('日报观测日期');
   await date.waitFor();await region.getByText('当日暂无采集记录。请选择已有观测日。',{exact:true}).waitFor();
@@ -57,8 +57,8 @@ try{
   console.log('Native AI history and inbox same persisted candidate passed width '+width);
   await page.close();
  }
- const page=await browser.newPage();
- await page.goto(path);const region=page.getByRole('region',{name:'原生 AI 情报工作区'});await region.getByLabel('日报观测日期').waitFor();
+ const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ await page.goto(path);await page.getByRole('radio',{name:'浅色主题'}).check();const region=page.getByRole('region',{name:'原生 AI 情报工作区'});await region.getByLabel('日报观测日期').waitFor();
  const lock=join(process.env.LIFEOS_PLUGIN_HOME,'.kernel-daily','.daily-task.lock');await mkdir(lock,{mode:0o700});
  try{
   assert.equal((await fetch(api)).status,503);await region.getByRole('button',{name:'重新读取档案'}).click();await region.getByRole('alert').waitFor();

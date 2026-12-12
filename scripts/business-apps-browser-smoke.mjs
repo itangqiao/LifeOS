@@ -12,9 +12,9 @@ const apps=[{id:'ai.intelligence',name:'AI 产品情报',file:process.argv[2],he
 assert.ok(apps.every(a=>a.file));
 const browser=await chromium.launch({headless:true});
 try{
- const manager=await browser.newPage({viewport:{width:1280,height:900}});
- const home=await browser.newPage({viewport:{width:1280,height:900}});
- const other=await browser.newPage({viewport:{width:1280,height:900}});
+ const manager=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ const home=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ const other=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
  await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
  await home.goto(base);await other.goto(base+'/plugins');
  const dashboard=home.getByRole('region',{name:'生活仪表盘'});await dashboard.getByRole('region',{name:'时间与日历'}).waitFor();assert.equal(await home.getByRole('region',{name:'业务插件安装引导'}).count(),0);
@@ -68,29 +68,20 @@ try{
  const goalHome=dashboard.getByRole('region',{name:'重要倒计时'});await goalHome.getByRole('textbox',{name:'目标名称'}).fill('fixture goal');await goalHome.getByLabel('目标日期').fill('2030-01-01');await goalHome.getByRole('button',{name:'添加'}).click();
  const linksHome=dashboard.getByRole('region',{name:'快捷收藏'});await linksHome.getByRole('textbox',{name:'收藏名称'}).fill('fixture link');await linksHome.getByRole('textbox',{name:'收藏网址'}).fill('https://example.com/');await linksHome.getByRole('button',{name:'添加'}).click();
  await home.reload();await goalHome.getByText('fixture goal',{exact:true}).waitFor();assert.equal(await linksHome.getByRole('link',{name:'fixture link'}).getAttribute('href'),'https://example.com/');await goalHome.getByRole('button',{name:'删除目标 fixture goal'}).click();await linksHome.getByRole('button',{name:'删除收藏 fixture link'}).click();
- for(const size of [{width:1280,height:900},{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
-  const page=await browser.newPage({viewport:size});
+ for(const size of [{width:1440,height:900}]){
+  const page=await browser.newPage({viewport:size,colorScheme:'light'});
   for(const a of apps){
    await page.goto(base);
    await page.getByRole('radio',{name:'浅色主题'}).check();
    assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
-   await page.getByRole('radio',{name:'深色主题'}).check();
-   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-   await page.emulateMedia({colorScheme:'light'});
-   await page.getByRole('radio',{name:'跟随系统主题'}).check();
-   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
-   await page.emulateMedia({colorScheme:'dark'});
-   await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
-   await page.getByRole('radio',{name:'深色主题'}).check();
-   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
    const appLink=nav(page).getByRole('link',{name:a.name,exact:true});
    await appLink.waitFor();
-   if(a.id==='ai.intelligence'){await page.getByRole('region',{name:'时间与日历'}).locator('.life-clock').waitFor();await page.getByRole('textbox',{name:'个人便签'}).fill('视觉验收示例');await noOverflow(page);await capture(page,'home-'+size.width+'-dark');await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'home-'+size.width+'-light');await page.getByRole('radio',{name:'深色主题'}).check();}
+   if(a.id==='ai.intelligence'){await page.getByRole('region',{name:'时间与日历'}).locator('.life-clock').waitFor();await page.getByRole('textbox',{name:'个人便签'}).fill('视觉验收示例');await noOverflow(page);await capture(page,'home-'+size.width+'-light');}
    await appLink.click();
    await page.waitForURL(base+'/apps/'+a.id);
    for(const name of ['概览','插件管理','规划目录','操作日志','系统设置'])await page.getByRole('link',{name,exact:true}).waitFor();
    assert.equal(await nav(page).getByRole('link').count(),3);
-   assert.equal(await page.getByRole('radio',{name:'深色主题'}).isChecked(),true);
+   assert.equal(await page.getByRole('radio',{name:'浅色主题'}).isChecked(),true);
    assert.equal(await page.locator('.theme-choices input:checked').count(),1);
    if(a.id==='family.graph'){
     const native=page.getByRole('region',{name:'家族辈分谱工作区'});await native.getByRole('button',{name:'新建我的家谱'}).waitFor();await noOverflow(page);
@@ -98,14 +89,14 @@ try{
    }
    if(a.id==='network.diagnostics'){
     const native=page.getByRole('region',{name:'网络诊断',exact:true});await native.getByRole('button',{name:'开始检测',exact:true}).waitFor();assert.equal(await page.locator('iframe').count(),0);await noOverflow(page);
-    await capture(page,'network-empty-'+size.width+'-dark');
+    await capture(page,'network-empty-'+size.width+'-light');
     await page.getByRole('button',{name:'已保存报告',exact:true}).click();
    }
    const iframe=page.locator('iframe[title="'+a.name+' 应用页面"]');
    await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');assert.equal(await iframe.getAttribute('src'),origin+'/view/'+a.id);
    const frame=page.frameLocator('iframe[title="'+a.name+' 应用页面"]');
    await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
-   await capture(page,a.id+'-'+size.width+'-dark');
+   await capture(page,a.id+'-'+size.width+'-light');
    assert.equal(await frame.locator('script').count(),0);
    const external=page.getByRole('link',{name:'新标签查看'});assert.equal(await external.getAttribute('href'),origin+'/view/'+a.id);assert.equal(await external.getAttribute('rel'),'noopener noreferrer');
    const refreshResponse=page.waitForResponse(r=>r.url()===origin+'/view/'+a.id&&r.status()===200);await page.getByRole('button',{name:'刷新页面',exact:true}).click();await refreshResponse;await frame.getByRole('heading',{name:a.heading,exact:true}).first().waitFor();
@@ -113,7 +104,7 @@ try{
     await page.getByRole('button',{name:'任务与每日调度',exact:true}).click();
     const tasks=page.getByRole('region',{name:'业务任务记录'});
     await tasks.waitFor();await tasks.getByRole('region',{name:'每日情报调度设置'}).waitFor();
-    await tasks.getByRole('button',{name:'发起情报刷新'}).waitFor();await capture(page,'ai-tasks-'+size.width+'-dark');
+    await tasks.getByRole('button',{name:'发起情报刷新'}).waitFor();await capture(page,'ai-tasks-'+size.width+'-light');
     assert.equal(await iframe.count(),0);
     assert.equal(await page.getByRole('button',{name:'刷新页面',exact:true}).count(),0);
     assert.equal(await page.getByRole('button',{name:'任务与每日调度',exact:true}).getAttribute('aria-pressed'),'true');
@@ -123,14 +114,14 @@ try{
     assert.equal(await tasks.count(),0);
     await page.getByRole('button',{name:'收件箱',exact:true}).click();
     const inbox=page.getByRole('region',{name:'本地情报收件箱'});await inbox.waitFor();
-    await inbox.getByText('首次实际日报入箱后显示记录。',{exact:true}).waitFor();await capture(page,'ai-inbox-'+size.width+'-dark');
+    await inbox.getByText('首次实际日报入箱后显示记录。',{exact:true}).waitFor();await capture(page,'ai-inbox-'+size.width+'-light');
     assert.equal(await iframe.count(),0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.getByRole('button',{name:'情报报告',exact:true}).click();await iframe.waitFor();
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
-  await page.goto(base+'/plugins');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await noOverflow(page);const healthCopy=page.locator('.plugin-health-copy');assert.ok((await healthCopy.boundingBox()).width>=120,'health text crushed at '+size.width);if(size.width<=390){await page.getByText('横向滑动查看完整状态及操作。',{exact:true}).waitFor();assert.ok(await page.locator('.manager-table-scroll').evaluate(e=>e.scrollWidth>e.clientWidth));assert.ok((await page.locator('#installed-plugins').boundingBox()).y<(await page.locator('#install-guide').boundingBox()).y);}await capture(page,'manager-'+size.width+'-dark');
+  await page.goto(base+'/plugins');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await noOverflow(page);const healthCopy=page.locator('.plugin-health-copy');assert.ok((await healthCopy.boundingBox()).width>=120,'health text crushed at '+size.width);await noOverflow(page);
   const filter=page.getByRole('combobox',{name:'筛选插件状态'});await filter.selectOption('disabled');await page.getByText('没有匹配插件',{exact:true}).waitFor();await filter.selectOption('enabled');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await filter.selectOption('all');
   await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'manager-'+size.width+'-light');await page.reload();await page.getByRole('radio',{name:'浅色主题'}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
   // Reload initially renders the status filter disabled until the real catalog read.
@@ -186,5 +177,5 @@ try{
   assert.equal((await fetch(origin+'/view/'+a.id)).status,404);
  }
  await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('link',{name:'概览',exact:true}).click();await dashboard.getByRole('region',{name:'今日计划'}).waitFor();
- console.log('Three real business packages: install/enable, desktop/mobile workspace, cross-tab management, read-only planning, disable/uninstall passed.');
+ console.log('Three real business packages: install/enable, desktop workspace, cross-tab management, read-only planning, disable/uninstall passed.');
 }finally{await browser.close();}

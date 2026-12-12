@@ -17,9 +17,9 @@ try{
  const preflight=spawnSync(process.execPath,['--experimental-strip-types','plugins/webdeck/runtime/check-deployment.mjs'],{encoding:'utf8',env,timeout:15000});assert.equal(preflight.status,0,preflight.stderr);assert.match(preflight.stdout,/native deployment preflight passed/);
  shell=spawn(process.execPath,['--experimental-strip-types','scripts/lifeos.mjs','start'],{env,stdio:'inherit'});
  for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/plugins')).ok)break;}catch{}if(i===99)throw Error('native launcher readiness timeout');await new Promise(r=>setTimeout(r,300));}
- browser=await chromium.launch({headless:true});const ctx=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+ browser=await chromium.launch({headless:true});const ctx=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900},colorScheme:'light'});
  console.log('Native launcher: HTTPS ready');
- const manager=await ctx.newPage();await manager.goto(origin+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
+ const manager=await ctx.newPage();await manager.goto(origin+'/plugins');await manager.getByRole('radio',{name:'浅色主题'}).check();await manager.getByText('页面服务就绪',{exact:true}).waitFor();
  await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
  const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
  await row.getByRole('button',{name:'启用',exact:true}).click();await row.getByText('已启用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,503);
