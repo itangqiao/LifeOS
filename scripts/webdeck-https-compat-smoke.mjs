@@ -23,7 +23,7 @@ try{
  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
  const page=await context.newPage();
  for(const [id,name] of apps){
-  await page.goto(base+'/apps/'+id);if(id==='family.graph'){await page.getByRole('button',{name:'已保存报告',exact:true}).click();}
+  await page.goto(base+'/apps/'+id);if(id==='family.graph'||id==='network.diagnostics'){await page.getByRole('button',{name:'已保存报告',exact:true}).click();}
   const frame=page.locator('iframe[title="'+name+' 应用页面"]');await frame.waitFor();assert.equal(await frame.getAttribute('sandbox'),'');assert.equal(await frame.getAttribute('src'),staticOrigin+'/view/'+id);
   const content=page.frameLocator('iframe[title="'+name+' 应用页面"]');await content.getByRole('heading',{name,exact:true}).first().waitFor();assert.equal(await content.locator('script').count(),0);
   await capture(page,id+'-report');

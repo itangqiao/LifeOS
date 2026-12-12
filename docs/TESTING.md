@@ -1,8 +1,20 @@
 # 测试与验收
 
+## #164 联合树桌面验收
+
+历史 b02521b 491/491、Foundation/Business 与 16 PNG 均已验。#165 后插件视觉默认 1440/1280 深浅已安装共 4 张，1440 详情、目录、更新深浅共 6 张，总 10；LIFEOS_MOBILE_VISUAL=1 恢复 16 张。共享 Business 脚本保留实际网络默认入口、静态报告、停用跨窗口和原安全断言。其他领域脚本由归属窗口协调。新联合树证据待验。
+
+## 插件管理 UI 精简验收（候选）
+
+Foundation 复用现有 `scripts/plugin-browser-smoke.mjs` 与隔离 fixture，增加 `LIFEOS_PLUGIN_UI_VISUAL_DIR` 并归档 `plugin-ui-chromium`。1440/1280/390/320 深浅主题已安装页共 8 张，1280/390 详情共 4 张，1440 目录和更新共 4 张；总计 16 张，禁止上传个人数据。原安装、启停、CSP、保留重装、清除二次确认、任务授权/取消、并发收据断言保留。CI 证据与人工截图审阅通过后方可提交 PR，Business/HTTPS 联合验证仍需完成。
+
 本地运行 pnpm test、pnpm typecheck、pnpm build。
 
 Foundation CI 使用标准 Ubuntu runner，core job 包含模块状态、持久化及本机来源校验测试；application job 安装依赖、上传锁文件、类型检查、生产构建、本机 HTTP smoke test（含合法写入及拒绝跨来源写入）。
+
+## 6294580 实际插件 UI 证据
+
+Foundation 49005129102 成功，491/491；原始 16 PNG artifact 16629488879 SHA-256 已匹配并人工逐张复核。目录 ID/命令折叠及 #163 源码归属兼容修复后须重新验收；Business 现有 workflow 增加仅专项分支的 push 验收入口，原 PR 门禁不变。旧截图不得作为新 SHA 的通过证明。
 
 ## 已观测记录
 - [首次 CI](https://github.com/itangqiao/LifeOS/actions/runs/48557093333)：核心测试通过，安装成功，第三方声明文件类型报错。添加 skipLibCheck，业务代码仍为 strict。

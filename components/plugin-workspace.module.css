@@ -8,3 +8,7 @@
  .views.views :global(.tabs){flex-wrap:wrap;overflow:visible;gap:4px;max-width:100%}
  .views.views :global(.tabs) button{padding:7px 6px;white-space:normal}
 }
+
+.networkViews.networkViews{margin-bottom:10px}
+.networkViews :global(.toolbar){padding-bottom:0}
+.networkViews :global(.tabs) button{padding:9px 2px}
