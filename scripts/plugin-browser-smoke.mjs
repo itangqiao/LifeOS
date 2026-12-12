@@ -18,6 +18,7 @@ try{
  assert.equal(control.status,200);await control.arrayBuffer();assert.equal(received,1);received=0;
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:900}});
+ const mobileVisual=process.env.LIFEOS_MOBILE_VISUAL==='1';
  async function openAdvanced(label){const routes={'服务管理':'settings&section=services','交付协调':'settings&section=delivery','动态工具':'settings&section=managed','权限审批':'settings&section=approvals','运行记录':'audit&section=runs','卸载事务':'audit&section=removal','业务任务':'audit&section=tasks'};if(new URL(page.url()).pathname==='/plugins'){const disclosure=page.locator('details.manager-help');if(await disclosure.getAttribute('open')===null)await disclosure.locator('summary').click();await disclosure.getByRole('link',{name:label,exact:true}).click();await page.waitForURL('**/?page='+routes[label]);}else await page.goto('http://127.0.0.1:3000/?page='+routes[label]);}
  async function openRowMenu(row){const details=row.locator('details');if(await details.getAttribute('open')===null)await details.locator('summary').click();}
 
@@ -74,7 +75,7 @@ try{
  await delivery.getByRole('combobox',{name:'交付优先级'}).selectOption('all');
  await page.reload();await openAdvanced('交付协调');
  await delivery.getByText('fixture delivery task',{exact:true}).waitFor();
- await page.setViewportSize({width:320,height:700});
+ await page.setViewportSize(mobileVisual?{width:320,height:700}:{width:1440,height:900});
  await delivery.getByRole('row').filter({hasText:'fixture delivery task'}).getByRole('button',{name:'详情'}).click();
  await drawer.getByRole('button',{name:'关闭'}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -184,7 +185,7 @@ try{
   const dir=process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR;await mkdir(dir,{recursive:true});
   const visual=await browser.newPage({viewport:{width:1440,height:900}});
   try{
-   for(const width of [1440,1280,390,320]){
+   for(const width of [1440,1280,...(mobileVisual?[390,320]:[])]){
     await visual.setViewportSize({width,height:width<=390?844:900});
     await visual.goto('http://127.0.0.1:3000/plugins');
     const installed=visual.locator('#installed-plugins');await installed.getByRole('row').filter({hasText:'ci.web'}).getByText('已启用',{exact:true}).waitFor();
@@ -197,7 +198,7 @@ try{
      assert.deepEqual(await visual.getByRole('group',{name:'插件管理分类'}).getByRole('button').allTextContents(),['已安装','插件目录','可用更新']);
      assert.equal(await installed.getByRole('button',{name:'开发者预览',exact:true}).count(),0);
      await visual.screenshot({path:join(dir,'installed-'+width+'-'+theme+'.png'),fullPage:true,animations:'disabled'});
-     if(width===1280||width===390){
+     if(width===1440||width===390){
       await installed.getByRole('button',{name:'Web smoke',exact:true}).click();
       const detail=visual.getByRole('dialog',{name:'插件生命周期抽屉'});await detail.getByRole('region',{name:'生命周期详情'}).waitFor();
       await visual.screenshot({path:join(dir,'detail-'+width+'-'+theme+'.png'),animations:'disabled'});await detail.getByRole('button',{name:'关闭详情'}).click();
@@ -212,12 +213,12 @@ try{
     }
    }
   }finally{await visual.close();}
-  console.log('Plugin manager actual Chromium fixture: 16 deep/light screenshots, responsive layout and contextual controls.');
+  console.log('Plugin manager actual Chromium fixture: '+(mobileVisual?16:10)+' deep/light screenshots, desktop layout and contextual controls.');
  }
  // Actual workspace navigation: management state, home, direct route and disable in another tab.
  const appNav=page.getByRole('navigation',{name:'已启用应用'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor();
- const workspace=await browser.newPage({viewport:{width:390,height:844}});
+ const workspace=await browser.newPage({viewport:mobileVisual?{width:390,height:844}:{width:1440,height:900}});
  await workspace.goto('http://127.0.0.1:3000/');
  await workspace.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'Web smoke',exact:true}).click();
  const appFrame=workspace.locator('iframe[title="Web smoke 应用页面"]');
@@ -251,7 +252,7 @@ try{
  await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor({state:'detached'});
  await appFrame.waitFor({state:'detached',timeout:12000});await workspace.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();await workspace.close();
- console.log('Actual enabled app navigation, mobile workspace and cross-tab disable passed');assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
+ console.log('Actual enabled app navigation, workspace and cross-tab disable passed');assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
  await openRowMenu(row);await row.getByRole('button',{name:'卸载',exact:true}).click();
  await page.getByRole('button',{name:'下一步',exact:true}).click();
  assert.equal(await page.getByRole('radio',{name:'保留业务数据（默认）'}).isChecked(),true);

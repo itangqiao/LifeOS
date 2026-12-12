@@ -1,5 +1,9 @@
 # 测试与验收
 
+## #164 联合树桌面验收
+
+历史 b02521b 491/491、Foundation/Business 与 16 PNG 均已验。#165 后插件视觉默认 1440/1280 深浅已安装共 4 张，1440 详情、目录、更新深浅共 6 张，总 10；LIFEOS_MOBILE_VISUAL=1 恢复 16 张。共享 Business 脚本保留实际网络默认入口、静态报告、停用跨窗口和原安全断言。其他领域脚本由归属窗口协调。新联合树证据待验。
+
 ## 插件管理 UI 精简验收（候选）
 
 Foundation 复用现有 `scripts/plugin-browser-smoke.mjs` 与隔离 fixture，增加 `LIFEOS_PLUGIN_UI_VISUAL_DIR` 并归档 `plugin-ui-chromium`。1440/1280/390/320 深浅主题已安装页共 8 张，1280/390 详情共 4 张，1440 目录和更新共 4 张；总计 16 张，禁止上传个人数据。原安装、启停、CSP、保留重装、清除二次确认、任务授权/取消、并发收据断言保留。CI 证据与人工截图审阅通过后方可提交 PR，Business/HTTPS 联合验证仍需完成。

@@ -71,7 +71,7 @@ try{
  const goalHome=dashboard.getByRole('region',{name:'重要倒计时'});await goalHome.getByRole('textbox',{name:'目标名称'}).fill('fixture goal');await goalHome.getByLabel('目标日期').fill('2030-01-01');await goalHome.getByRole('button',{name:'添加'}).click();
  const linksHome=dashboard.getByRole('region',{name:'快捷收藏'});await linksHome.getByRole('textbox',{name:'收藏名称'}).fill('fixture link');await linksHome.getByRole('textbox',{name:'收藏网址'}).fill('https://example.com/');await linksHome.getByRole('button',{name:'添加'}).click();
  await home.reload();await goalHome.getByText('fixture goal',{exact:true}).waitFor();assert.equal(await linksHome.getByRole('link',{name:'fixture link'}).getAttribute('href'),'https://example.com/');await goalHome.getByRole('button',{name:'删除目标 fixture goal'}).click();await linksHome.getByRole('button',{name:'删除收藏 fixture link'}).click();
- for(const size of [{width:1280,height:900},{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
+ for(const size of [{width:1280,height:900},{width:1440,height:900},...(process.env.LIFEOS_MOBILE_VISUAL==='1'?[{width:390,height:844},{width:320,height:700}]:[])]){
   const page=await browser.newPage({viewport:size});
   for(const a of apps){
    await page.goto(base);
@@ -98,6 +98,11 @@ try{
    if(a.id==='family.graph'){
     const native=page.getByRole('region',{name:'家族辈分谱工作区'});await native.getByRole('button',{name:'新建我的家谱'}).waitFor();await noOverflow(page);
     assert.equal(await page.locator('iframe').count(),0);await page.getByRole('button',{name:'已保存报告',exact:true}).click();
+   }
+   if(a.id==='network.diagnostics'){
+    const native=page.getByRole('region',{name:'网络诊断',exact:true});await native.getByRole('button',{name:'开始检测',exact:true}).waitFor();assert.equal(await page.locator('iframe').count(),0);await noOverflow(page);
+    await capture(page,'network-empty-'+size.width+'-dark');
+    await page.getByRole('button',{name:'已保存报告',exact:true}).click();
    }
    const iframe=page.locator('iframe[title="'+a.name+' 应用页面"]');
    await iframe.waitFor();assert.equal(await iframe.getAttribute('sandbox'),'');assert.equal(await iframe.getAttribute('src'),origin+'/view/'+a.id);
@@ -167,13 +172,13 @@ try{
  await aiTasks.waitFor({timeout:15000});await ai.close();
  // Explicitly observe a concurrent disable in an already-open app and management tab.
  const active=await browser.newPage();await active.goto(base+'/apps/'+apps[1].id);
- await active.locator('iframe').waitFor();
+ await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor();
  await openRowMenu(row(manager,apps[1]));await row(manager,apps[1]).getByRole('button',{name:'停用',exact:true}).click();
  await row(other,apps[1]).getByText('已停用',{exact:true}).waitFor();
  await nav(other).getByRole('link',{name:apps[1].name,exact:true}).waitFor({state:'detached'});
- await active.locator('iframe').waitFor({state:'detached'});await active.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
+ await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor({state:'detached'});await active.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
  await row(manager,apps[1]).getByRole('button',{name:'启用',exact:true}).click();
- await active.locator('iframe').waitFor();
+ await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor();
  for(const a of apps){
   await openRowMenu(row(manager,a));await row(manager,a).getByRole('button',{name:'停用',exact:true}).click();
   await row(manager,a).getByText('已停用',{exact:true}).waitFor();
@@ -184,5 +189,5 @@ try{
   assert.equal((await fetch(origin+'/view/'+a.id)).status,404);
  }
  await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('link',{name:'概览',exact:true}).click();await dashboard.getByRole('region',{name:'今日计划'}).waitFor();
- console.log('Three real business packages: install/enable, desktop/mobile workspace, cross-tab management, read-only planning, disable/uninstall passed.');
+ console.log('Three real business packages: install/enable, desktop workspace (optional mobile), cross-tab management, read-only planning, disable/uninstall passed.');
 }finally{await browser.close();}
