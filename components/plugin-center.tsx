@@ -7,7 +7,7 @@ import {ProductSkeleton,ProductStatus,ProductTabs} from './product-ui';
 import {PluginAppLinks} from './plugin-apps';
 import {AppInstallGuide} from './app-install-guide';
 import {pluginAppHref} from '@/src/modules/plugin-apps';
-import {useStaticServiceHealth} from './plugin-admin-tools';
+import {useStaticServiceHealth} from '@/src/features/plugin-management/hooks/use-static-service-health';
 import UnifiedCatalog from './unified-catalog';
 import { Blocks, Package, RefreshCw, Search, Upload, ChevronRight, ArrowLeft } from 'lucide-react';
 import type { PluginManifest } from '@/packages/plugin-sdk/src/index';
