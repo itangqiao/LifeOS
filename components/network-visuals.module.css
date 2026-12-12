@@ -1,0 +1,64 @@
+.workspace{display:grid;gap:16px;padding:18px;min-width:0;overflow-wrap:anywhere}
+.workspace h2,.workspace h3,.workspace p{margin:0}
+.workspace fieldset{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-width:0}
+.workspace fieldset p{flex-basis:100%;color:var(--muted)}
+.workspace fieldset label{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.workspace select,.workspace input:not([type=checkbox]){border:1px solid var(--line);background:var(--surface-raised);border-radius:5px;padding:6px;max-width:100%}
+.workspace input:not([type=checkbox]){width:90px}
+.workspace :global(.toolbar){padding:0 0 12px}
+.workspace :global(.tabs){flex-wrap:wrap;gap:12px}
+.workspace :global(.btn){justify-self:start}
+.dashboard{display:grid;gap:14px;min-width:0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.metrics>div{padding:14px;display:grid;gap:3px;min-width:0;border-right:1px solid var(--line)}
+.metrics>div:last-child{border-right:0}
+.metrics span,.metrics small,.stages small,.topology small,.hops small,.loss small{color:var(--muted)}
+.metrics strong{font-size:23px;font-variant-numeric:tabular-nums}
+.dashboard [data-tone=ok]{color:var(--success-text)}
+.dashboard [data-tone=failed]{color:var(--danger-text)}
+.dashboard [data-tone=unknown]{color:var(--muted)}
+.section{border:1px solid var(--line);border-radius:8px;padding:15px;min-width:0;display:grid;gap:14px;background:var(--surface)}
+.section header,.drawer header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.section h3,.drawer h3{font-size:15px;font-weight:650;margin:0}
+.section h4{font-size:14px;font-weight:600;margin:4px 0}
+.section p{margin:0}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.stages{display:flex;flex-wrap:wrap;list-style:none;gap:8px;padding:0;margin:0}
+.stages li{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--surface-raised);border-radius:6px;flex:1 1 150px}
+.stages li>span{color:var(--primary)}
+.stages li[data-state=completed]>span{color:var(--success-text)}
+.stages li[data-state=failed]>span{color:var(--danger-text)}
+.stages small{display:block}
+.topology{display:flex;align-items:center;gap:5px;min-width:0}
+.topology button,.hops button{min-width:0;flex:1;display:grid;justify-items:center;gap:6px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--surface-raised);padding:12px 6px;color:var(--ink);overflow-wrap:anywhere}
+.topology button:hover,.hops button:hover,.loss button:hover{border-color:var(--primary);background:var(--accent-soft)}
+.topology svg,.hops svg{color:var(--primary)}
+.link{flex:0 1 30px;border-top:2px dashed var(--muted)}
+.matrix{width:100%;border-collapse:collapse;text-align:left}
+.matrix th,.matrix td{padding:9px 4px;border-bottom:1px solid var(--line)}
+.matrix thead th{color:var(--muted);font-weight:500}
+.matrix td button{border:0;background:var(--surface-raised);border-radius:4px;padding:4px 8px}
+.bars{display:grid;gap:12px}
+.barRow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(35px,1fr) minmax(56px,auto);gap:10px;align-items:center}
+.barRow strong{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.track{height:9px;background:var(--surface-raised);border-radius:4px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--primary);border-radius:4px}
+.scroll{overflow-x:auto;min-width:0}
+.hops{display:flex;gap:8px;width:max-content;min-width:100%;padding:3px}
+.hops button{width:132px;flex:1 0 132px;position:relative}
+.hops button:not(:last-child):after{content:"";position:absolute;right:-9px;top:50%;width:8px;border-top:1px dashed var(--muted)}
+.graph{display:block;width:100%;height:auto;max-height:240px}
+.graph text{fill:var(--muted);font-size:10px}
+.loss{display:flex;gap:6px;justify-content:space-around}
+.loss button{flex:1;min-width:40px;border:1px solid transparent;border-radius:5px;background:none;color:var(--ink);display:grid;gap:4px;justify-items:center;padding:4px}
+.loss strong{font-size:12px}
+.lossTrack{height:68px;width:18px;background:var(--surface-raised);display:flex;align-items:flex-end}
+.lossTrack i{display:block;width:100%;background:var(--danger-text)}
+.drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(520px,100%);height:100%;max-height:100%;max-width:100%;background:var(--surface);color:var(--ink);border:0;border-left:1px solid var(--line);padding:20px;overflow:auto}
+.drawer::backdrop{background:#0007}
+.drawer pre,.workspace pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-raised);padding:12px;border-radius:5px}
+.evidence{border-top:1px solid var(--line);padding-top:12px;min-width:0}
+.evidence summary{cursor:pointer;font-weight:600}
+.evidence h3{margin:16px 0 8px}
+@media(max-width:780px){.columns{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics>div{border-bottom:1px solid var(--line)}.topology{flex-wrap:wrap}.topology button{flex:1 1 40%}.link{display:none}.workspace{padding:12px}.section{padding:12px}}
+@media(max-width:420px){.metrics{grid-template-columns:1fr}.metrics>div{border-right:0}.topology button{flex-basis:100%}.barRow{grid-template-columns:minmax(0,1fr) 60px}.barRow .track{grid-column:1/-1;grid-row:2}.barRow strong{grid-column:2;grid-row:1}}
