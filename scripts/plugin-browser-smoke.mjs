@@ -141,8 +141,9 @@ try{
  await page.getByRole('button',{name:'可用更新',exact:true}).click();await page.getByRole('region',{name:'可用更新'}).waitFor();
  await page.getByRole('button',{name:'插件目录',exact:true}).click();
  const catalog=page.getByRole('region',{name:'统一插件目录'});
- await catalog.getByText('ci.web',{exact:true}).waitFor();
- await catalog.getByText('managed.fixture',{exact:true}).waitFor();
+ await catalog.getByRole('row').filter({hasText:'ci.web'}).waitFor();
+ await catalog.getByRole('row').filter({hasText:'managed.fixture'}).waitFor();
+ assert.equal(await catalog.getByRole('row').filter({hasText:'ci.web'}).locator('small.sr-only').textContent(),'ci.web');
  await catalog.getByRole('button',{name:'已发现',exact:true}).click();
  const deckRow=catalog.getByRole('row').filter({hasText:'webdeck.bookmarks'});
  await deckRow.getByText('未安装',{exact:true}).waitFor();
@@ -202,7 +203,7 @@ try{
       await visual.screenshot({path:join(dir,'detail-'+width+'-'+theme+'.png'),animations:'disabled'});await detail.getByRole('button',{name:'关闭详情'}).click();
      }
      if(width===1440){
-      await visual.getByRole('button',{name:'插件目录',exact:true}).click();await visual.getByRole('region',{name:'统一插件目录'}).getByText('ci.web',{exact:true}).waitFor();
+      await visual.getByRole('button',{name:'插件目录',exact:true}).click();await visual.getByRole('region',{name:'统一插件目录'}).getByRole('row').filter({hasText:'ci.web'}).waitFor();
       await visual.screenshot({path:join(dir,'catalog-'+theme+'.png'),fullPage:true,animations:'disabled'});
       await visual.getByRole('button',{name:'可用更新',exact:true}).click();await visual.getByText('当前可信内置注册包暂无可执行更新。',{exact:true}).waitFor();
       await visual.screenshot({path:join(dir,'updates-'+theme+'.png'),fullPage:true,animations:'disabled'});
