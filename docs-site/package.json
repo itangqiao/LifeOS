@@ -1,0 +1,38 @@
+{
+  "name": "lifeos-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "dev": "npm run sync && fumapress dev",
+    "build": "npm run sync && npm run build:static",
+    "build:static": "fumapress build",
+    "start": "sirv dist/public --host 127.0.0.1 --port 3101",
+    "test:browser": "node scripts/browser.mjs"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.6.0",
+    "fumadocs-core": "16.16.2",
+    "fumadocs-mdx": "15.4.6",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.16.2",
+    "fumapress": "1.6.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.2",
+    "@types/mdx": "2.0.14",
+    "@types/node": "26.1.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "playwright": "1.56.1",
+    "sirv-cli": "3.0.1",
+    "tailwindcss": "4.3.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.4"
+  }
+}

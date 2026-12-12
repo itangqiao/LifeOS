@@ -39,6 +39,7 @@
   "exclude": [
     "node_modules",
     "experiments/webdeck-w0",
-    "tests/fixtures/webdeck-browser"
+    "tests/fixtures/webdeck-browser",
+    "docs-site"
   ]
 }
