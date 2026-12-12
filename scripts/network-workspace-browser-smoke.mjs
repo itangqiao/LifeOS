@@ -87,14 +87,24 @@ try{
  const hop=(ttl,ip,averageMs,loss)=>({ttl,ip,sent:3,loss,averageMs,bestMs:averageMs,worstMs:averageMs,stdevMs:averageMs===null?null:0});
  const q=(label,totalMs)=>({label,mode:'head',result:ok({httpStatus:200,connectMs:20,tlsMs:40,totalMs})});
  const quality=[q('IPv4 直连',86),q('HTTP 代理',154),{label:'IPv6 直连',mode:'head',result:failed}];
- const report={checkedAt:'2026-01-01T00:00:00Z',platform:'隔离测试样本',target:'example.invalid',interfaces:[{name:'fixture0',family:4,address:'192.0.2.2',cidr:'192.0.2.2/24',internal:false}],dnsServers:['192.0.2.1'],comparisonServer:null,families:[family(4),family(6)],proxyVariables:[],proxy:{connect:unavailable,tls:unavailable},quality,series:[{target:'example.invalid',path:'IPv4 直连',samples:[],summary:{attempted:2,successful:2,failed:0,unavailable:0,successRate:100,minMs:80,medianMs:86,maxMs:92,spreadMs:12}}],traces:[{tool:'mtr',family:4,target:'192.0.2.8',result:ok({destination:'replied',hops:[hop(1,'192.0.2.1',2,0),hop(2,null,null,null),hop(3,'198.51.100.1',70,33.3),hop(4,'192.0.2.8',86,0)]})}]};
+ const report={checkedAt:'2026-01-01T00:00:00Z',platform:'隔离测试样本',target:'example.invalid',interfaces:[{name:'fixture0',family:4,address:'192.0.2.2',cidr:'192.0.2.2/24',internal:false}],dnsServers:['192.0.2.1'],comparisonServer:null,families:[family(4),family(6)],proxyVariables:[],proxy:{connect:unavailable,tls:unavailable},quality,series:[{target:'example.invalid',path:'IPv4 直连',samples:[],summary:{attempted:2,successful:2,failed:0,unavailable:0,successRate:100,minMs:80,medianMs:86,maxMs:92,spreadMs:12}},{target:'example.invalid',path:'HTTP 代理',samples:[],summary:{attempted:2,successful:0,failed:1,unavailable:1,successRate:0,minMs:null,medianMs:null,maxMs:null,spreadMs:null}},{target:'another.invalid',path:'IPv4 直连',samples:[],summary:{attempted:2,successful:1,failed:0,unavailable:1,successRate:100,minMs:42,medianMs:42,maxMs:42,spreadMs:0}}],traces:[{tool:'mtr',family:4,target:'192.0.2.8',result:ok({destination:'replied',hops:[hop(1,'192.0.2.1',2,0),hop(2,null,null,null),hop(3,'198.51.100.1',70,33.3),hop(4,'192.0.2.8',86,0)]})}]};
  const events=[{stage:'local',state:'running',at:'2026-01-01T00:00:00Z'},{stage:'local',state:'completed',at:'2026-01-01T00:00:00.100Z'},{stage:'egress',state:'completed',at:'2026-01-01T00:00:00.200Z'},{stage:'trace',state:'completed',at:'2026-01-01T00:00:01Z'}];
  const fixture={...receipt,events,result:{request:receipt.request,state:'completed',events,report}};
  const receiptUrl=base+'/api/network-task?id='+plan.id;
  await page.route(receiptUrl,route=>route.fulfill({json:fixture}));
  await region.getByText('隔离测试样本',{exact:true}).first().waitFor();
+ const resultTabs=region.getByRole('group',{name:'结果视图'});
+ await resultTabs.getByRole('button',{name:'代理与多目标'}).click();
+ await region.getByRole('heading',{name:'多目标检测矩阵'}).waitFor();
+ const sample=region.getByRole('button',{name:'example.invalid IPv4 直连 采样详情'});
+ await region.getByText('无记录',{exact:true}).waitFor();await region.getByText('0 成功 · 1 失败 · 1 未确认',{exact:true}).waitFor();
+ await sample.click();await drawer.getByRole('heading',{name:'example.invalid / IPv4 直连'}).waitFor();
+ await drawer.getByText('中位 (ms)',{exact:true}).waitFor();await drawer.getByRole('button',{name:'关闭'}).click();
+ await resultTabs.getByRole('button',{name:'路由追踪'}).click();
  await region.getByRole('img',{name:'逐跳平均 RTT 折线图，缺失值断开'}).waitFor();
- const hopButton=region.getByRole('button',{name:/TTL 2/});await hopButton.click();await drawer.waitFor();await drawer.getByRole('heading',{name:'第 2 跳 · 未回应'}).waitFor();await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+ assert.equal(await region.getByRole('img',{name:'逐跳平均 RTT 折线图，缺失值断开'}).locator('circle').count(),3);
+ assert.equal(await resultTabs.getByRole('button',{name:'路由追踪'}).getAttribute('aria-pressed'),'true');
+ const hopButton=region.getByRole('button',{name:/TTL 2/});await hopButton.click();await drawer.waitFor();await drawer.getByRole('heading',{name:'第 2 跳 · 未回应'}).waitFor();await drawer.getByText('平均 RTT',{exact:true}).waitFor();assert.ok(await drawer.getByText('未确认',{exact:true}).count()>0);await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
  await region.getByRole('button',{name:'第 3 跳丢包 33.3%'}).click();await drawer.getByRole('heading',{name:'第 3 跳 · 198.51.100.1'}).waitFor();await drawer.getByRole('button',{name:'关闭'}).click();
  const visualDir=process.env.LIFEOS_VISUAL_DIR;
  if(visualDir)await mkdir(visualDir,{recursive:true});
@@ -103,8 +113,17 @@ try{
   for(const theme of ['dark','light']){
    await page.getByRole('radio',{name:theme==='dark'?'深色主题':'浅色主题'}).check();
    await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'visual fixture overflow '+width+' '+theme);
-   if(visualDir)await page.screenshot({path:join(visualDir,'network-fixture-'+width+'-'+theme+'.png'),fullPage:true,animations:'disabled'});
+   for(const [view,label] of [['overview','连接总览'],['quality','代理与多目标'],['route','路由追踪']]){
+    await resultTabs.getByRole('button',{name:label,exact:true}).click();
+    if(view==='route'){
+     const chart=region.getByRole('img',{name:'逐跳平均 RTT 折线图，缺失值断开'});
+     await chart.waitFor();
+     await page.waitForFunction(()=>{const svg=document.querySelector('svg[aria-label="逐跳平均 RTT 折线图，缺失值断开"]');return svg&&Math.abs(svg.getBoundingClientRect().width-Number(svg.getAttribute('viewBox').split(' ')[2]))<2;});
+    }
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'visual fixture overflow '+width+' '+theme+' '+view);
+    await page.evaluate(()=>window.scrollTo(0,0));
+    if(visualDir)await page.screenshot({path:join(visualDir,'network-fixture-'+width+'-'+theme+'-'+view+'.png'),fullPage:true,animations:'disabled'});
+   }
   }
  }
  await page.unroute(receiptUrl); // Restore authoritative read before disable.
