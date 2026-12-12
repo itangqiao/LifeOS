@@ -20,7 +20,7 @@ try{
    await gate;
    return route.continue();
   });
-  await page.goto(new URL('/plugins',process.env.LIFEOS_WORKBENCH_URL||'http://127.0.0.1:3000/').href);
+  await page.goto(new URL('/plugins',process.env.LIFEOS_WORKBENCH_URL||'http://127.0.0.1:43127/').href);
   const guide=page.getByRole('region',{name:'业务插件安装引导'});
   const retry=guide.getByRole('button',{name:'重新读取目录'});
   const install=guide.getByRole('button',{name:'一键安装网页收藏'});

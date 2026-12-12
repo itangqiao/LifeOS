@@ -17,7 +17,7 @@ test('separate origin returns static HTML with restrictive security headers',()=
  const r=await fetch(base+'/view/demo.notes');assert.equal(r.status,200);
  assert.equal(r.headers.get('content-type'),'text/html; charset=utf-8');
  const csp=r.headers.get('content-security-policy')??'';
- assert.equal(csp.split('; ').at(-1),'frame-ancestors http://127.0.0.1:3000 http://localhost:3000');
+ assert.equal(csp.split('; ').at(-1),'frame-ancestors http://127.0.0.1:43127 http://localhost:43127');
  assert.equal(r.headers.get('cache-control'),'no-store');assert.equal(r.headers.get('access-control-allow-origin'),null);
  assert.match(csp,/\bsandbox;/);assert.match(csp,/script-src 'none'/);assert.match(csp,/form-action 'none'/);
  assert.equal(await r.text(),html);

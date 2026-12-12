@@ -168,19 +168,19 @@ jobs:
           done
           curl -fsS http://127.0.0.1:3001/health
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:3000/api/modules > /tmp/lifeos-modules.json; then break; fi
+            if curl -fsS http://127.0.0.1:43127/api/modules > /tmp/lifeos-modules.json; then break; fi
             sleep 1
           done
-          curl -fsS 'http://127.0.0.1:3000/api/plugins?health=static' > /tmp/lifeos-health.json
+          curl -fsS 'http://127.0.0.1:43127/api/plugins?health=static' > /tmp/lifeos-health.json
           node -e "if(require('/tmp/lifeos-health.json').state!=='ready')process.exit(1)"
-          curl -fsS http://127.0.0.1:3000/ > /tmp/lifeos-page.html
+          curl -fsS http://127.0.0.1:43127/ > /tmp/lifeos-page.html
           grep -q 'LifeOS' /tmp/lifeos-page.html
           node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==0 || d.catalog.length<1)process.exit(1)"
-          curl -fsS http://127.0.0.1:3000/api/modules -H 'Origin: http://127.0.0.1:3000' -H 'Content-Type: application/json' -d '{"id":"network.trace","action":"install","revision":0}' > /tmp/lifeos-installed.json
+          curl -fsS http://127.0.0.1:43127/api/modules -H 'Origin: http://127.0.0.1:43127' -H 'Content-Type: application/json' -d '{"id":"network.trace","action":"install","revision":0}' > /tmp/lifeos-installed.json
           node -e "const d=require('/tmp/lifeos-installed.json'); if(!d.state.entries['network.trace'].installed || d.state.revision!==1)process.exit(1)"
-          code=$(curl -sS -o /tmp/lifeos-rejected.json -w '%{http_code}' http://127.0.0.1:3000/api/modules -H 'Origin: https://example.com' -H 'Content-Type: application/json' -d '{"id":"network.trace","action":"disable","revision":1}')
+          code=$(curl -sS -o /tmp/lifeos-rejected.json -w '%{http_code}' http://127.0.0.1:43127/api/modules -H 'Origin: https://example.com' -H 'Content-Type: application/json' -d '{"id":"network.trace","action":"disable","revision":1}')
           test "$code" = 403
-          curl -fsS http://127.0.0.1:3000/api/modules > /tmp/lifeos-modules.json
+          curl -fsS http://127.0.0.1:43127/api/modules > /tmp/lifeos-modules.json
           node -e "const d=require('/tmp/lifeos-modules.json'); if(d.state.revision!==1)process.exit(1)"
           node --experimental-strip-types scripts/plugin-create.ts ci.web "Web smoke"
           printf '\n<script>document.body.setAttribute("data-executed","yes")</script>\n' >> plugins/ci.web/dist/index.html
@@ -194,10 +194,10 @@ jobs:
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/business")"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/transactions")"
           if node scripts/lifeos.mjs start > /tmp/lifeos-occupied.log 2>&1; then exit 1; fi
-          grep -q "Loopback port 3000 unavailable" /tmp/lifeos-occupied.log
+          grep -q "Loopback port 43127 unavailable" /tmp/lifeos-occupied.log
           kill "$pid"
           wait "$pid"
-          ! curl --max-time 2 -fsS http://127.0.0.1:3000/api/modules
+          ! curl --max-time 2 -fsS http://127.0.0.1:43127/api/modules
           ! curl --max-time 2 -fsS http://127.0.0.1:3001/health
       - name: Print server log on failure
         if: failure()

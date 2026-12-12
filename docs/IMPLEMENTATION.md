@@ -109,3 +109,8 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 - 基线 main a24950e6；#137 0524ca9 原生单宿主五项 CI 已通过，分支历史仍较主线落后；#138 c67f2d5 核心 480/480、Foundation/Chromium 交付记录验收通过，Business 待核。本窗口 product/plugin-lifecycle-overview-p0 仅重构统一目录，复用当前 /api/plugin-catalog、/api/plugins、启用快照、原安装/服务操作及 ProductShell。合并协调须保留 #137 与 #138 的 plugin-center 变更，禁止直接覆盖共享文件。
 - 候选统一展示已登记/已发现、安装版本、注册包可用版本/更新回滚、依赖与导航、真实健康观测、WebDeck DB 检查缺失或运行证明，按来源/状态/名称筛选，详情抽屉跳转原操作入口。管理操作仍由原 Supervisor、token 和二次确认约束。未新增自动初始化、安装器或升级执行器；数据库初始化与其他插件环境专项仍待 #137 迁移完成后逐项补齐。
 - 新增纯逻辑及 Chromium 断言，待真实 CI、浏览器截图与 Mac 本机验收。P0：统一三窗口集成后复验全量；P1/P2 暂停。
+# 2026-12-13 · 本机默认端口
+
+- 普通 LifeOS Shell 默认使用回环端口 43127，静态插件来源继续固定使用 3001；`LIFEOS_SHELL_PORT` 和 HTTPS 正式部署端口检查不变。
+- README、SETUP、Supervisor、路标、浏览器 smoke 默认地址和 CI HTTP 检查已同步；新增 `parseShellPort()` 默认/拒绝静态端口单测。
+- 验证通过：`pnpm test` 492/492、`pnpm typecheck`、`pnpm build`；默认 `pnpm dev` 的 Shell 与静态 health endpoint 均返回 200。CI 尚未运行。

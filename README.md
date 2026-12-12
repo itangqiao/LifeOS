@@ -12,7 +12,7 @@ corepack enable
 pnpm install --frozen-lockfile
 pnpm dev
 ```
-访问 http://127.0.0.1:3000（普通本机开发）。WebDeck 正式部署需统一 HTTPS，见 [WebDeck 本机部署](docs/SETUP.md#webdeck-正式本机部署)。仅本机使用，禁止公网部署。
+访问 http://127.0.0.1:43127（普通本机开发）。WebDeck 正式部署需统一 HTTPS，见 [WebDeck 本机部署](docs/SETUP.md#webdeck-正式本机部署)。仅本机使用，禁止公网部署。
 `pnpm test`、`pnpm typecheck`、`pnpm build` 用于验收。已通过远程依赖安装、类型检查、生产构建与 HTTP smoke；锁定依赖后的 CI 48558465434 已通过，PR #2 已合并。
 
 ## WebDeck 正式部署
@@ -38,7 +38,7 @@ SDK API v1、独立打包、静态/受控 OCI 生命周期详见 [插件规范](
 
 静态插件启停及 Chromium 生命周期测试已通过 PR #7。PR #8 已合并并验证 `pnpm plugin:serve`（独立回环端口 3001），用于插件管理中的静态页面预览；仅可信本机使用，需与主服务共享插件存储。
 
-`pnpm dev` / `pnpm start` 统一启动两个服务，默认使用回环端口 3000/3001。若 3000 已被其他项目使用，运行 `LIFEOS_SHELL_PORT=3002 pnpm dev` 并打开 http://127.0.0.1:3002。独立预览仍监听 3001，仅允许配置的工作台端口嵌入。分开启动方式见[环境搭建](docs/SETUP.md)。
+`pnpm dev` / `pnpm start` 统一启动两个服务：工作台默认使用较少冲突的回环端口 43127，静态预览使用 3001。若 43127 已被占用，可用 `LIFEOS_SHELL_PORT=43129 pnpm dev` 选择其他空闲端口。分开启动方式见[环境搭建](docs/SETUP.md)。
 
 ## 首个业务插件
 [AI 产品情报](plugins/ai-intelligence/README.md) 提供 Codex/Gemini CLI 官方版本快照，可生成独立安装包；PR #18 已通过确定性生命周期 CI；真实联网采集需单独核查。

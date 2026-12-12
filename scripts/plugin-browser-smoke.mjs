@@ -19,7 +19,7 @@ try{
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:900}});
 
- await page.goto('http://127.0.0.1:3000/plugins');
+ await page.goto('http://127.0.0.1:43127/plugins');
  // Delivery tasks are private local coordination data; no network fixture is
  // reported as actual GitHub CI. Exercise real browser persistence and CAS.
  await page.getByRole('button',{name:'交付协调',exact:true}).click();
@@ -31,9 +31,9 @@ try{
  await drawer.getByLabel('交付状态',{exact:true}).selectOption('doing');
  await drawer.getByRole('button',{name:'保存记录'}).click();
  await delivery.getByText('fixture delivery task',{exact:true}).waitFor();
- const deliveryUrl='http://127.0.0.1:3000/api/plugin-delivery';
+ const deliveryUrl='http://127.0.0.1:43127/api/plugin-delivery';
  const original=await (await fetch(deliveryUrl)).json();assert.equal(original.rows.length,1);
- const deliveryPost=(body,origin='http://127.0.0.1:3000')=>fetch(deliveryUrl,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const deliveryPost=(body,origin='http://127.0.0.1:43127')=>fetch(deliveryUrl,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const {id,updatedAt,...record}=original.rows[0];
  assert.equal((await deliveryPost({revision:original.revision,id:null,record},'https://example.com')).status,403);
  await delivery.getByRole('row').filter({hasText:'fixture delivery task'}).getByRole('button',{name:'详情'}).click();
@@ -83,18 +83,18 @@ try{
  await page.getByRole('button',{name:'卸载事务',exact:true}).click();
  const removal=page.getByRole('region',{name:'卸载事务状态'});
  await removal.getByText('当前无待处理事务',{exact:true}).waitFor();
- const statusResponse=await fetch('http://127.0.0.1:3000/api/plugin-removal-status');
+ const statusResponse=await fetch('http://127.0.0.1:43127/api/plugin-removal-status');
  assert.equal(statusResponse.status,200);assert.equal((await statusResponse.json()).state,'idle');
- assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
- assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{method:'POST'})).status,405);
+ assert.equal((await fetch('http://127.0.0.1:43127/api/plugin-removal-status',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
+ assert.equal((await fetch('http://127.0.0.1:43127/api/plugin-removal-status',{method:'POST'})).status,405);
  await page.getByRole('button',{name:'业务任务',exact:true}).click();
  const tasks=page.getByRole('region',{name:'业务任务记录'});
  await tasks.getByText('暂无匹配业务任务').waitFor();
- const taskResponse=await fetch('http://127.0.0.1:3000/api/kernel-tasks');
+ const taskResponse=await fetch('http://127.0.0.1:43127/api/kernel-tasks');
  assert.equal(taskResponse.status,200);assert.equal((await taskResponse.json()).total,0);
- assert.equal((await fetch('http://127.0.0.1:3000/api/kernel-tasks',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
- assert.equal((await fetch('http://127.0.0.1:3000/api/kernel-tasks',{method:'POST'})).status,403);
- const taskPost=body=>fetch('http://127.0.0.1:3000/api/kernel-tasks',{method:'POST',headers:{'Origin':'http://127.0.0.1:3000','Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await fetch('http://127.0.0.1:43127/api/kernel-tasks',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
+ assert.equal((await fetch('http://127.0.0.1:43127/api/kernel-tasks',{method:'POST'})).status,403);
+ const taskPost=body=>fetch('http://127.0.0.1:43127/api/kernel-tasks',{method:'POST',headers:{'Origin':'http://127.0.0.1:43127','Content-Type':'application/json'},body:JSON.stringify(body)});
  assert.equal((await taskPost({action:'run',task:'arbitrary.command',command:'whoami'})).status,400);
  assert.equal((await taskPost({action:'preview',task:'ai.intelligence.refresh'})).status,409);
  await page.getByRole('button',{name:'运行记录',exact:true}).click();
@@ -175,7 +175,7 @@ try{
  const appNav=page.getByRole('navigation',{name:'已启用应用'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor();
  const workspace=await browser.newPage({viewport:{width:390,height:844}});
- await workspace.goto('http://127.0.0.1:3000/');
+ await workspace.goto('http://127.0.0.1:43127/');
  await workspace.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'Web smoke',exact:true}).click();
  const appFrame=workspace.locator('iframe[title="Web smoke 应用页面"]');
  await appFrame.waitFor();assert.equal(await appFrame.getAttribute('sandbox'),'');
@@ -263,9 +263,9 @@ try{
   assert.equal((await taskPost({action:'cancel',id:'00000000-0000-0000-0000-000000000000',confirm:'wrong'})).status,400);
   const taskPanel=previewPanel;
   const schedulePanel=page.getByRole('region',{name:'每日情报调度设置'});
-  const scheduleUrl='http://127.0.0.1:3000/api/kernel-schedule';
+  const scheduleUrl='http://127.0.0.1:43127/api/kernel-schedule';
   const scheduleState=async()=>{const response=await fetch(scheduleUrl);assert.equal(response.status,200);return response.json();};
-  const schedulePost=body=>fetch(scheduleUrl,{method:'POST',headers:{Origin:'http://127.0.0.1:3000','Content-Type':'application/json'},body:JSON.stringify(body)});
+  const schedulePost=body=>fetch(scheduleUrl,{method:'POST',headers:{Origin:'http://127.0.0.1:43127','Content-Type':'application/json'},body:JSON.stringify(body)});
   const scheduleButton=schedulePanel.getByRole('button',{name:'授权每日情报',exact:true});
   await schedulePanel.getByText('未授权',{exact:true}).waitFor();
   assert.equal((await fetch(scheduleUrl,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json'},body:'{"action":"preview"}'})).status,403);
@@ -294,7 +294,7 @@ try{
   assert.equal(await scheduleButton.isEnabled(),true);
   console.log('Actual browser daily schedule approval, revocation, scope, local API and read failure gates passed');
   const taskState=async()=>{
-   const response=await fetch('http://127.0.0.1:3000/api/kernel-tasks');
+   const response=await fetch('http://127.0.0.1:43127/api/kernel-tasks');
    assert.equal(response.status,200);return response.json();
   };
   const taskRunReply=()=>page.waitForResponse(r=>r.url().endsWith('/api/kernel-tasks')&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='run',{timeout:35000});

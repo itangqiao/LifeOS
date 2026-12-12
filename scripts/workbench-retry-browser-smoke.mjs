@@ -20,7 +20,7 @@ try{
    const statuses=mode==='ready'?[{effective:true,manifest:{id:'ai.intelligence',kind:'native',name:'AI 产品情报',entrypoints:{ui:'index.html'}}}]:[];
    return route.fulfill({json:{statuses}});
   });
-  await page.goto(process.env.LIFEOS_WORKBENCH_URL||'http://127.0.0.1:3000/');
+  await page.goto(process.env.LIFEOS_WORKBENCH_URL||'http://127.0.0.1:43127/');
   const nav=page.getByRole('navigation',{name:'已启用应用'});
   const retry=page.getByRole('button',{name:'重试读取应用'});
   await retry.waitFor();

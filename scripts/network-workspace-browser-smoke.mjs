@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {readFile,stat} from 'node:fs/promises';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
-const base='http://127.0.0.1:3000',root=process.env.LIFEOS_PLUGIN_HOME,id='network.diagnostics';
+const base='http://127.0.0.1:43127',root=process.env.LIFEOS_PLUGIN_HOME,id='network.diagnostics';
 assert.ok(root&&process.argv[2]);
 const manager=new FilesystemSupervisor(root,undefined,undefined,500);
 const stage=(name)=>console.log('Network workspace stage: '+name);

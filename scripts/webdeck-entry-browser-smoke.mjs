@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {join} from 'node:path';import {readFile} from 'node:fs/promises';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
-const base='http://127.0.0.1:3000',browser=await chromium.launch({headless:true});
+const base='http://127.0.0.1:43127',browser=await chromium.launch({headless:true});
 try{
  const manager=await browser.newPage(),home=await browser.newPage({viewport:{width:1440,height:900}});
  await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await home.goto(base);

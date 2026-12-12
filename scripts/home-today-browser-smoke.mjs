@@ -15,7 +15,7 @@ try{
    {effective:true,manifest:{kind:'native',id:'ai.intelligence',name:'AI 产品情报',entrypoints:{ui:'index.html'}}},
    {effective:false,manifest:{kind:'native',id:'network.diagnostics',name:'网络诊断中心',entrypoints:{ui:'index.html'}}}
   ]}}));
-  await page.goto(process.env.LIFEOS_WORKBENCH_URL||'http://127.0.0.1:3000/');
+  await page.goto(process.env.LIFEOS_WORKBENCH_URL||'http://127.0.0.1:43127/');
   const dashboard=page.getByRole('region',{name:'生活仪表盘'});
   const plan=dashboard.getByRole('region',{name:'今日计划'});
   const add=plan.getByRole('textbox',{name:'新增待办'});

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-const base='http://127.0.0.1:3000',url=base+'/api/plugins';
+const base='http://127.0.0.1:43127',url=base+'/api/plugins';
 const bytes=await readFile(process.argv[2]);
 async function post(action,body,headers={},expected=200){
  const r=await fetch(url+'?action='+action,{method:'POST',headers:{origin:base,...headers},body});

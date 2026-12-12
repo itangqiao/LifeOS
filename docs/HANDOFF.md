@@ -1,5 +1,22 @@
 # LifeOS — 当前开发交接
 
+## 当前目标：降低本机端口冲突（2026-12-13）
+- 用户要求把 LifeOS 项目端口改为不易重复并推送；基于最新 main `5a52bf3`。工作区已有本地 HANDOFF 记录，保留并纳入本轮交接。
+- 调整方案：Shell 默认回环端口从 3000 改为 43127；静态预览仍固定 3001，`LIFEOS_SHELL_PORT` 自定义与 HTTPS 显式配置保持。CI、浏览器 smoke 和使用文档随之更新。
+- 验收：新增默认/自定义/无效端口测试；全套 `pnpm test` 492/492、`pnpm typecheck`、`pnpm build` 通过。无环境变量运行 `pnpm dev` 后，Shell `43127/`、`43127/api/modules` 与静态 `3001/health` 均 HTTP 200；3000 的 LingoLife 进程保留未动。未连接数据库或启动 WebDeck HTTPS。
+- 依赖及 lockfile 未改变。本轮变更提交至 `codex/lifeos-default-port-43127` 并推送；个人机器以外的 CI 尚未运行，远端状态以本轮 Git 记录为准。
+
+## 拉取与启动（2026-12-12，最新）
+- 从 `d56d151` 执行 `git fetch origin --prune` 后，`origin/main` 前进 7 个提交；已 `--ff-only` 快进至 `bee0aa71e9ae8449dd90b3154d3a81d3a76a5a11`。恢复本地 HANDOFF 后，本地 `main` 与 `origin/main` 同 SHA。
+- 3000 属于 LingoLife，本轮未触碰；LifeOS 普通开发模式使用 `LIFEOS_SHELL_PORT=3002 pnpm dev` 启动。Shell `/`、`/api/modules` 和静态源 `/health` 均返回 200。未连接数据库或启动 WebDeck HTTPS 服务。
+- 本轮验证仅为同步、进程与 HTTP 健康检查；未重跑测试/构建。保留本地 HANDOFF 改动；恢复 Next.js 自动生成的 `AGENTS.md` 与 `next-env.d.ts`。
+
+## 增量拉取与验证（2026-12-12）
+- 从 `eae002d` fetch 后发现 `origin/main` 前进 14 个提交，快进到 `d56d151cf1960eb49a5f9edde8bc2c60ba149d9f`（#150）；当前 `main` 与 `origin/main` 同 SHA，代码未发生冲突。本地既有交接改动已保留并与最新记录合并。
+- 本批包含插件中心 P0 验收调整、首页/移动导航交互、WebDeck 就绪状态提示和对应 browser smoke/单元测试。`pnpm test` 483/483 通过，`pnpm typecheck` 通过，`pnpm build` 通过；构建前依赖已按冻结锁安装。浏览器专项脚本和 CI 未在本轮单独运行。
+- 启动时发现 3000 属于 `/Users/Tony/Sync/Code/lingo/apps/api` 的 LingoLife 进程，保留不动；LifeOS 普通开发模式已启动在 `http://127.0.0.1:3002`，静态源为 3001。Shell `/`、`/api/modules`、静态源 `/health` 均返回 200。当前无 WebDeck HTTPS 配置，因此只启动普通开发 Shell，未连接数据库或启动 WebDeck 原生服务。
+- 个人 Mac 的正式 HTTPS、证书、PG17 与既有用户数据仍按下方部署交接待验。
+
 ## P0 最终本机交付及缺口核查（2026-12-12）
 - 主线 70c61d8 Tree 03ba231，Foundation 48942136419 实际 481/481、交付协调、并发保护、生命周期抽屉通过。#137/#138/#140/#139 均已合并；#142–#145 清理独立服务并统一部署文档。#149 cbc34cf Foundation/HTTPS 成功，Business 48941855210 job150528506531 再现 network-workspace-browser-smoke.mjs:44 response.text() 等待 300s 超时；已请求原失败任务重跑。#149 由原窗口负责，当前分支不覆盖其组件。
 - 本候选仅消除网络 fixture 对真实 POST 响应的二次 CDP body 读取；保留真实确认、HTTP 200、页面完成（开始按钮重新可用且无执行响应错误）、同一 ID/revision 持久化报告、移动及停用门禁，GET 有明确超时。CDP 等待的深层原因尚未完全证实，需实际联合 CI。生产网络探测、认证、锁、数据库均不变。
@@ -86,6 +103,13 @@ WebDeck 入口状态修正：启用不等于入口就绪。基于 eae002d，专�
 - #127 3e7e04c 五项 CI 通过，旧 HTTPS workflow 未运行新增初始化 CLI；33f1cc0 复用真实 PG17 空库 fixture 走 check / initialize-empty / 重复拒绝、原认证与浏览器，实际新 CI 待验。
 - #128 1933d80 Foundation core/OCI 通过，application 150204383266 旧空态文案超时（#127 已修），live 外部 probe 失败；Business 查询中。双亲整合 #127 与 #128，保留原升级/导航测试，最新联合 CI 待验，禁止提前合并。
 - 当前 Linux 容器无 Mac 工作区、无 PostgreSQL/Docker，GitHub DNS 失败；仅 GitHub API 可用。未修改用户数据库或启动生产服务。P0：核验 #127 初始化真实日志与全部 CI，先合并 #127；核验 #128 联合 CI 与截图再合并；本机按专用 PG17、可信双 HTTPS origin 及独立角色部署并登录验收。P1/P2 停止。
+
+## 本轮拉取与验证（2026-12-12）
+- 开始时本地 `main` 为 `a95d667`，仅 `docs/HANDOFF.md` 存在上一轮未提交记录。执行 `git fetch origin --prune` 后远端前进 92 个提交至 `eae002d`；仅暂存该文件、快进并恢复时发生内容冲突，现以远端最新交接为准保留完整记录，并将本轮状态另行补入；本地原记录可在 stash `codex preserve HANDOFF before 92-commit fast-forward` 中追溯。合并未覆盖代码改动；本机 `main` 与 `origin/main` 同 SHA。
+- 本轮开始时 3001/3002 均无监听。拉取后未擅自启动服务：标准 WebDeck 生产启动要求先备份插件存储和 PG17、配置可信 HTTPS 证书与现有数据库凭据，并通过只读部署预检；按 [SETUP](SETUP.md#webdeck-正式本机部署) 执行。普通无 WebDeck 配置的本机开发仍可按“普通本机开发”启动。
+- 冻结依赖安装成功：`pnpm install --frozen-lockfile`（pnpm 10.11.0）与 `npm ci --prefix plugins/webdeck/runtime`。验证结果：`pnpm test` 481/481 通过，`pnpm typecheck` 通过，`pnpm build` 生产构建通过。最初沙箱内测试因 localhost listen EPERM、类型检查因与构建并行争用 `.next` 失败；主机权限下重跑测试通过，串行类型检查通过。首次沙箱构建无输出后中止；主机权限构建成功。
+- 自动化本地检查不等同最新 CI、真实 Mac/PG17 部署或用户浏览器验收。本轮未启动服务、未连接或更改数据库；`next-env.d.ts` 的构建生成改动已还原。
+- P0：完成代码验证后按正式指南核对备份、证书、PG17 和用户环境部署条件；P1/P2 暂停。
 
 ## 首页专项（2026-12-11，PR #120 方案变更）
 - 用户确认首页独立生活仪表盘：时间与日历、天气、今日计划、重要倒计时、时间进度、便签、快捷收藏。隐藏插件业务摘要及重复管理入口，侧栏和正式业务页保留。个人记录保存在当前浏览器 localStorage（有界、验证、保存失败明确；暂不跨设备同步）；天气由用户主动选城市后通过固定 Open-Meteo 服务查询，不使用定位，默认未选择，失败明确。七项排除保持。无新增依赖，拖拽/布局编辑/同步暂缓。

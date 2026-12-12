@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
 import {encryptBackup} from '../plugins/family-graph/src/encrypted-backup.ts';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
-const base='http://127.0.0.1:3000',id='family.graph',root=process.env.LIFEOS_PLUGIN_HOME;
+const base='http://127.0.0.1:43127',id='family.graph',root=process.env.LIFEOS_PLUGIN_HOME;
 assert.ok(root&&process.argv[2]&&process.env.LIFEOS_DATA_DIR,'isolated store required');
 assert.equal(root,join(process.env.LIFEOS_DATA_DIR,'plugin-store'));
 const manager=new FilesystemSupervisor(root,undefined,undefined,500),pkg=await readFile(process.argv[2]);

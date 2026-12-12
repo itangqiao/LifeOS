@@ -7,7 +7,7 @@ if(screenshotDir)await mkdir(screenshotDir,{recursive:true});
 async function capture(page,name){if(screenshotDir)await page.screenshot({path:join(screenshotDir,name+'.png'),fullPage:true,animations:'disabled'});}
 async function noOverflow(page){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflow at '+page.viewportSize()?.width);}
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
-const base='http://127.0.0.1:3000', origin='http://127.0.0.1:3001';
+const base='http://127.0.0.1:43127', origin='http://127.0.0.1:3001';
 const apps=[{id:'ai.intelligence',name:'AI 产品情报',file:process.argv[2],heading:'AI 产品情报'},{id:'network.diagnostics',name:'网络诊断中心',file:process.argv[3],heading:'网络诊断中心'},{id:'family.graph',name:'亲属关系图谱',file:process.argv[4],heading:'亲属关系图谱'}];
 assert.ok(apps.every(a=>a.file));
 const browser=await chromium.launch({headless:true});

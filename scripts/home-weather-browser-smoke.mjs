@@ -5,7 +5,7 @@ const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.js
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
- await page.goto('http://127.0.0.1:3000/');
+ await page.goto('http://127.0.0.1:43127/');
  const weather=page.getByRole('region',{name:'天气',exact:true});
  await weather.getByRole('combobox',{name:'天气城市'}).selectOption('shenzhen');
  const reply=page.waitForResponse(r=>r.url().endsWith('/api/home-weather')&&r.request().method()==='POST');
