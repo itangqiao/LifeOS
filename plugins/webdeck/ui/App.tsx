@@ -2,10 +2,10 @@ import {useEffect,useRef,useState,type FormEvent,type CSSProperties} from 'react
 import {DndContext,closestCenter,pointerWithin,useDroppable,type CollisionDetection,KeyboardSensor,PointerSensor,useSensor,useSensors,type DragEndEvent} from '@dnd-kit/core';
 import {SortableContext,rectSortingStrategy,sortableKeyboardCoordinates,useSortable} from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
-import {validateWorkspace,revision,type Workspace,type WorkspaceMutation} from '../../../plugins/webdeck/core/model.ts';
-import {tiles,nextPosition,putBoard,putFolder,putBookmark,removeItem,reorderTiles,moveTile,resizeTile,type Tile} from '../../../plugins/webdeck/core/desktop.ts';
+import {validateWorkspace,revision,type Workspace,type WorkspaceMutation} from '../core/model.ts';
+import {tiles,nextPosition,putBoard,putFolder,putBookmark,removeItem,reorderTiles,moveTile,resizeTile,type Tile} from '../core/desktop.ts';
 import {compressImage} from './image-upload';
-import {exportJson,exportHtml,parseImport,mergeImport} from '../../../plugins/webdeck/core/transfer.ts';
+import {exportJson,exportHtml,parseImport,mergeImport} from '../core/transfer.ts';
 type Snapshot={revision:number;workspace:Workspace};
 type Editor={kind:'board'|'folder'|'bookmark';id:string;title:string;url:string;destination:string;image?:string};
 const dropPrefix='folder-drop:';
@@ -38,6 +38,7 @@ function TileCard({tile,childrenTiles,editing,busy,onOpen,onEdit,onOpenChild,onR
  </article>;
 }
 export function App(){
+ const authPath='/api/webdeck/auth';
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[signedOut,setSignedOut]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState(''),[boardId,setBoardId]=useState(''),[folderId,setFolderId]=useState<string|null>(null),[search,setSearch]=useState(''),[editing,setEditing]=useState(false),[editor,setEditor]=useState<Editor|null>(null),[pending,setPending]=useState<WorkspaceMutation|null>(null);
  const [searchMode,setSearchMode]=useState<'local'|'web'>('local'),[webQuery,setWebQuery]=useState('');
  const [imageBusy,setImageBusy]=useState(false),[importPreview,setImportPreview]=useState<{workspace:Workspace;skipped:number}|null>(null);
@@ -53,11 +54,11 @@ export function App(){
  }
  useEffect(()=>{void load();},[]);
  async function signIn(e:FormEvent){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setError('');
-  try{const res=await fetch('/api/auth/sign-in/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.current?.value,password:password.current?.value})});if(!res.ok)throw Error(res.status===429?'登录频繁，请稍后重试':'登录失败');}
+  try{const res=await fetch(authPath+'/sign-in/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.current?.value,password:password.current?.value})});if(!res.ok)throw Error(res.status===429?'登录频繁，请稍后重试':'登录失败');}
   catch(e){setError(e instanceof Error?e.message:'登录失败');return;}finally{if(password.current)password.current.value='';lock.current=false;setBusy(false);}
   await load();
  }
- async function signOut(){if(lock.current)return;if(pending&&!window.confirm('存在未确认的修改，退出会清除当前页面记录。继续？'))return;lock.current=true;setBusy(true);setError('');try{const r=await fetch('/api/auth/sign-out',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok&&r.status!==401)throw Error('退出失败，请重试');clear();setStatus('');}catch(e){setError(e instanceof Error?e.message:'退出失败');}finally{lock.current=false;setBusy(false);}}
+ async function signOut(){if(lock.current)return;if(pending&&!window.confirm('存在未确认的修改，退出会清除当前页面记录。继续？'))return;lock.current=true;setBusy(true);setError('');try{const r=await fetch(authPath+'/sign-out',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok&&r.status!==401)throw Error('退出失败，请重试');clear();setStatus('');}catch(e){setError(e instanceof Error?e.message:'退出失败');}finally{lock.current=false;setBusy(false);}}
  async function submit(m:WorkspaceMutation){if(lock.current)return;lock.current=true;setBusy(true);setError('');setPending(m);
   try{const res=await fetch('/api/webdeck/mutations',{method:'POST',headers:{'Content-Type':'application/json','If-Match':tag(m.baseRevision)},body:JSON.stringify(m)});
    if(res.status===401){clear();setError('会话已失效，请重新登录');return;}
@@ -92,10 +93,10 @@ export function App(){
  function dragEnd({active,over}:DragEndEvent){if(!w||!board||!over||active.id===over.id||disabled)return;try{const target=String(over.id);const next=target.startsWith(dropPrefix)?moveTile(w,board.id,currentFolder,String(active.id),target===dropPrefix+'root'?null:target.slice(dropPrefix.length)):reorderTiles(w,board.id,currentFolder,String(active.id),target);if(next!==w)save(next);}catch(e){setError(e instanceof Error?e.message:'拖拽失败');}}
  const searchResults=w&&search.trim()?w.bookmarks.filter(b=>(b.title+' '+b.url).toLowerCase().includes(search.trim().toLowerCase())).slice(0,100):[];
  const folderChoices=w&&board?w.folders.filter(f=>f.boardId===board.id&&(editor?.kind!=='folder'||(!f.parentId&&f.id!==editor.id))):[];
- if(loading)return <main className="center"><p role="status">正在读取 WebDeck…</p></main>;
- if(signedOut)return <main className="center"><form className="login panel" onSubmit={signIn}><span className="eyebrow">LifeOS / WebDeck</span><h1>我的收藏桌面</h1><p>登录后使用同一份跨设备收藏。</p><label>邮箱<input ref={email} type="email" required autoComplete="username"/></label><label>密码<input ref={password} type="password" required autoComplete="current-password"/></label>{error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>登录</button></form></main>;
- if(!w)return <main className="center"><div className="panel"><h1>WebDeck</h1><p role="alert">{error||'工作区不可用'}</p><button onClick={()=>void load()} disabled={busy}>重新读取</button></div></main>;
- return <main className={board?.wallpaper?"desktop has-wallpaper":"desktop"} style={board?.wallpaper?{backgroundImage:"linear-gradient(rgba(15,22,32,.62),rgba(15,22,32,.62)),url("+board.wallpaper+")"}:undefined}>
+ if(loading)return <div className="center"><p role="status">正在读取 WebDeck…</p></div>;
+ if(signedOut)return <div className="center"><form className="login panel" onSubmit={signIn}><span className="eyebrow">LifeOS / WebDeck</span><h1>我的收藏桌面</h1><p>登录后使用同一份跨设备收藏。</p><label>邮箱<input ref={email} type="email" required autoComplete="username"/></label><label>密码<input ref={password} type="password" required autoComplete="current-password"/></label>{error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>登录</button></form></div>;
+ if(!w)return <div className="center"><div className="panel"><h1>WebDeck</h1><p role="alert">{error||'工作区不可用'}</p><button onClick={()=>void load()} disabled={busy}>重新读取</button></div></div>;
+ return <div className={board?.wallpaper?"desktop has-wallpaper":"desktop"} style={board?.wallpaper?{backgroundImage:"linear-gradient(rgba(15,22,32,.62),rgba(15,22,32,.62)),url("+board.wallpaper+")"}:undefined}>
  <header><div><span className="eyebrow">LifeOS / WebDeck</span><h1>网页收藏</h1></div><div className="actions"><button onClick={()=>{if(!pending||window.confirm('刷新会丢弃未确认的本次修改，继续？'))void load();}} disabled={busy||imageBusy}>同步</button><button onClick={()=>setEditing(v=>!v)} disabled={disabled}>{editing?'完成编辑':'编辑桌面'}</button><button onClick={()=>void signOut()} disabled={busy||imageBusy}>退出</button></div></header>
  <div className="status" role="status">{busy?'正在处理…':status} · v{snapshot!.revision}</div>
  {error&&<div className="notice" role="alert">{error}{pending&&<button disabled={busy} onClick={()=>void submit(pending)}>重试同一操作</button>}</div>}
@@ -108,6 +109,6 @@ export function App(){
  <input type="file" hidden ref={importInput} accept=".json,.html,.htm,application/json,text/html" aria-label="选择收藏导入文件" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void prepareImport(file);}}/>
  {importPreview&&<section className="editor panel" aria-label="导入预览"><h2>导入预览</h2><p>{importPreview.workspace.boards.length} 张桌面 · {importPreview.workspace.folders.length} 个文件夹 · {importPreview.workspace.bookmarks.length} 个收藏</p><p>跳过 {importPreview.skipped} 条非法或不支持的网址。全部作为新桌面添加，保留原数据。</p><div className="actions"><button className="primary" disabled={disabled} onClick={()=>{try{save(mergeImport(w,importPreview.workspace,()=>crypto.randomUUID()));}catch(e){setError(e instanceof Error?e.message:'导入失败');}}}>确认导入</button><button disabled={disabled} onClick={()=>setImportPreview(null)}>取消导入</button></div></section>}
  {editor&&<section className="editor panel" aria-label="收藏编辑"><form onSubmit={saveEditor}><h2>{editor.id?'编辑':'新建'}{editor.kind==='board'?'桌面':editor.kind==='folder'?'文件夹':'网站'}</h2><label>名称<input autoFocus required maxLength={160} value={editor.title} onChange={e=>setEditor({...editor,title:e.target.value})}/></label>{editor.kind==='bookmark'&&<label>网址<input type="url" required maxLength={2048} value={editor.url} onChange={e=>setEditor({...editor,url:e.target.value})}/></label>}{editor.kind!=='folder'&&<label>{editor.kind==='board'?'桌面壁纸':'自定义图标'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadImage(file);}}/></label>}{editor.image&&<div className="image-preview"><img src={editor.image} alt={editor.kind==='board'?'壁纸预览':'图标预览'}/><button type="button" disabled={disabled} onClick={()=>setEditor({...editor,image:undefined})}>移除图片</button></div>}{editor.kind!=='board'&&<label>位置<select value={editor.destination} onChange={e=>setEditor({...editor,destination:e.target.value})}><option value="">桌面根目录</option>{folderChoices.map(f=><option key={f.id} value={f.id}>{f.parentId?'↳ ':''}{f.name}</option>)}</select></label>}<div className="actions"><button className="primary" disabled={disabled} type="submit">保存</button><button type="button" disabled={disabled} onClick={()=>setEditor(null)}>取消</button>{editor.id&&<button className="danger" type="button" disabled={disabled} onClick={deleteEditor}>删除</button>}</div></form></section>}
- <footer>WebDeck · PostgreSQL · <a href="/licenses/homarr-grid.txt" target="_blank" rel="noopener noreferrer">开源许可</a></footer>
- </main>;
+ <footer>WebDeck · PostgreSQL · <a href="/api/webdeck/license" target="_blank" rel="noopener noreferrer">开源许可</a></footer>
+ </div>;
 }

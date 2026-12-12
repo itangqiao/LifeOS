@@ -1,17 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {managedWebdeckConfig,createWebdeckController,checkWebdeckFiles} from '../src/supervisor/webdeck-process.mjs';
-test('managed service requires explicit opt-in and fixed local configuration; credentials stay scoped',async()=>{
- const env={LIFEOS_WEBDECK_MANAGED:'1',LIFEOS_WEBDECK_ORIGIN:'https://localhost:3443',WEBDECK_ORIGIN:'https://localhost:3443',WEBDECK_DATABASE_URL:'fixture',WEBDECK_AUTH_DATABASE_URL:'fixture',WEBDECK_AUTH_SECRET:'x'.repeat(32),WEBDECK_TLS_KEY:'key',WEBDECK_TLS_CERT:'cert',WEBDECK_ADMIN_DATABASE_URL:'never pass',SECRET_OTHER:'never pass'};
- assert.equal(managedWebdeckConfig({},3000).enabled,false);
- const c=managedWebdeckConfig(env,3000);assert.deepEqual(c.missing,[]);assert.equal(c.childEnv?.WEBDECK_BIND,'127.0.0.1');assert.equal(Object.hasOwn(c.childEnv!,'WEBDECK_ADMIN_DATABASE_URL'),false);assert.equal(Object.hasOwn(c.childEnv!,'SECRET_OTHER'),false);
- assert.ok(managedWebdeckConfig({...env,WEBDECK_BIND:'0.0.0.0'},3000).missing.length);
- assert.ok(managedWebdeckConfig({...env,WEBDECK_ORIGIN:'https://evil.invalid:3443'},3000).missing.length);
- const issues=await checkWebdeckFiles(env,'/nonexistent-lifeos-fixture');assert.ok(issues.includes('DEPENDENCY_pg'));assert.ok(issues.includes('WEBDECK_UI_BUILD'));assert.ok(issues.includes('WEBDECK_DATABASE_URL_INVALID'));
- const controller=await createWebdeckController({},3000);
- try{const base='http://127.0.0.1:'+controller.env.LIFEOS_WEBDECK_CONTROL_PORT;const headers={Authorization:'Bearer '+controller.env.LIFEOS_WEBDECK_CONTROL_TOKEN};
+import {createWebdeckControlServer} from '../src/supervisor/webdeck-control-server.mjs';
+import {nativeConfigIssues} from '../plugins/webdeck/server/native-runtime.mjs';
+test('native runtime requires dedicated roles and private control authorization',async()=>{
+ assert.ok(nativeConfigIssues({}).includes('WEBDECK_DATABASE_URL_INVALID'));
+ const env={WEBDECK_DATABASE_URL:'postgresql://webdeck_runtime:fixture@127.0.0.1/webdeck',WEBDECK_AUTH_DATABASE_URL:'postgresql://webdeck_auth_runtime:fixture@127.0.0.1/webdeck',WEBDECK_AUTH_SECRET:'x'.repeat(32)};
+ assert.deepEqual(nativeConfigIssues(env),[]);
+ assert.ok(nativeConfigIssues({...env,WEBDECK_DATABASE_URL:'postgresql://postgres:fixture@127.0.0.1/webdeck'}).includes('WEBDECK_DATABASE_URL_INVALID'));
+ let starts=0,stops=0;
+ const controller=await createWebdeckControlServer({snapshot:()=>({state:'stopped'}),start:()=>{starts++;},stop:()=>{stops++;}});
+ try{const base='http://127.0.0.1:'+controller.env.LIFEOS_WEBDECK_CONTROL_PORT,headers={Authorization:'Bearer '+controller.env.LIFEOS_WEBDECK_CONTROL_TOKEN};
  assert.equal((await fetch(base+'/status')).status,403);
  assert.equal((await fetch(base+'/anything',{headers})).status,404);
- const started=await fetch(base+'/start',{method:'POST',headers});assert.equal((await started.json()).state,'unmanaged');
+ assert.equal((await fetch(base+'/start',{method:'POST',headers,body:'bad'})).status,400);
+ assert.equal(starts,0);
+ assert.equal((await fetch(base+'/start',{method:'POST',headers})).status,200);assert.equal(starts,1);
+ assert.equal((await fetch(base+'/stop',{method:'POST',headers})).status,200);assert.equal(stops,1);
  }finally{controller.close();}
 });
