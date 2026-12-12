@@ -44,7 +44,7 @@ export default function NetworkVisuals({report}:{report:NetworkReport}){
  const f4=report.families.find(f=>f.family===4),f6=report.families.find(f=>f.family===6);
  const quality=report.quality??[];
  const families=[f4,f6];
- const checks=[{name:'默认路由',get:(f:typeof f4)=>f?.gateway,valid:(f:typeof f4)=>f?.gateway.status==='ok'&&f.gateway.value.length===0?'unknown':tone(f?.gateway)},{name:'DNS 解析',get:(f:typeof f4)=>f?.dns,valid:(f:typeof f4)=>tone(f?.dns)},{name:'直连 TLS',get:(f:typeof f4)=>f?.tls,valid:(f:typeof f4)=>tone(f?.tls)}];
+ const checks=[{name:'默认路由',get:(f:typeof f4)=>f?.gateway,valid:(f:typeof f4):Tone=>f?.gateway.status==='ok'&&f.gateway.value.length===0?'unknown':tone(f?.gateway)},{name:'DNS 解析',get:(f:typeof f4)=>f?.dns,valid:(f:typeof f4)=>tone(f?.dns)},{name:'直连 TLS',get:(f:typeof f4)=>f?.tls,valid:(f:typeof f4)=>tone(f?.tls)}];
  return <div className={styles.dashboard} aria-label="网络诊断可视化">
  <div className={styles.metrics}>{families.map((f,i)=><div key={i}><span>IPv{i===0?4:6} · TLS</span><strong data-tone={tone(f?.tls)}>{state(tone(f?.tls))}</strong><small>{f?.tls.status==='ok'?metric(f.tls.elapsedMs):'直连探测'}</small></div>)}<div><span>HTTPS 路径</span><strong>{quality.filter(q=>q.result.status==='ok').length} / {quality.length}</strong><small>成功 / 已采集</small></div><div><span>本机非回环地址</span><strong>{report.interfaces.filter(x=>!x.internal).length}</strong><small>{report.platform}</small></div></div>
  <section className={styles.section} aria-label="网络观测拓扑"><header><h3>网络观测拓扑</h3><span className="muted">逻辑观测点 · 非实际逐跳路径</span></header>
