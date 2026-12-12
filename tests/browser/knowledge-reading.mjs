@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 
 export async function readingSmoke(page,install,openRowMenu){
   const base='http://127.0.0.1:3000';
@@ -19,12 +21,27 @@ export async function readingSmoke(page,install,openRowMenu){
   await dialog.getByLabel('B 站视频').fill(url);
   await dialog.getByLabel('笔记关联的视频地址').fill(url+'/?p=1');
   const note={title:'阅读示例',noteUrl:'https://www.biji.com/mine/notes/fixture',original:'[00:00 - 00:10] 虚构原文',summary:'智能总结 · 示例'};
-  await dialog.getByLabel('导入采集结果').evaluate((el,value)=>{
-    const data=new DataTransfer();data.setData('text/plain',JSON.stringify(value));
-    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
-  },note);
+  // Exact extension bridge in Chromium; no live provider account.
+  const sandbox={document:{querySelector:()=>({})}};
+  runInNewContext(readFileSync('plugins/knowledge-reading/extension/capture.js','utf8'),sandbox);
+  const deliver=(destination,value)=>page.evaluate(sandbox.deliverCapture,{destination,raw:JSON.stringify(value)});
+  assert.equal(await deliver(base+'/wrong',note),false);
+  assert.equal(await deliver(base+'/apps/knowledge.reading',{...note,noteUrl:'https://example.org/note'}),false);
+  assert.equal(await deliver(base+'/apps/knowledge.reading',note),true);
+  await dialog.getByLabel('资料标题').waitFor();
+  assert.equal(await dialog.getByLabel('资料标题').inputValue(),note.title);
+  assert.equal(await deliver(base+'/apps/knowledge.reading',{...note,title:'禁止覆盖'}),false);
+  assert.equal(await dialog.getByLabel('资料标题').inputValue(),note.title);
+  const before=await page.evaluate(async()=>await (await fetch('/api/knowledge-reading',{headers:{'X-LifeOS-Reading':'1'}})).json());
+  assert.equal(before.rows.length,0,'bridge must not write before confirmation');
+  await dialog.getByLabel('笔记关联的视频地址').fill('https://www.bilibili.com/video/BV0987654321');
+  await dialog.getByRole('button',{name:'确认导入'}).click();
+  await dialog.getByText(/请核对来源/).waitFor();
+  assert.equal(await dialog.getByLabel('资料标题').inputValue(),note.title);
+  await dialog.getByLabel('笔记关联的视频地址').fill(url+'/?p=1');
   await dialog.getByRole('button',{name:'确认导入'}).click();
   await page.getByText(note.original,{exact:true}).waitFor();
+  assert.equal(await deliver(base+'/apps/knowledge.reading',note),false,'closed dialog must reject');
   await page.reload();
   await page.getByRole('button',{name:'AI 笔记',exact:true}).click();
   await page.getByText(note.summary,{exact:true}).waitFor();

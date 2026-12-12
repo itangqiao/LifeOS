@@ -1,7 +1,15 @@
 {
   "manifest_version": 3,
   "name": "LifeOS 知识精读 · 单篇采集",
-  "version": "0.1.0",
-  "permissions": ["activeTab", "scripting"],
-  "action": {"default_popup": "capture.html"}
+  "version": "0.2.0",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_popup": "capture.html"
+  },
+  "optional_host_permissions": [
+    "http://127.0.0.1/*"
+  ]
 }

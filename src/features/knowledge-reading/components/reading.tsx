@@ -13,6 +13,15 @@ async function request(body?:object):Promise<Shelf>{
   if(!res.ok)throw Error(data.error||'读取失败');
   return data;
 }
+type CapturedNote=Pick<ReadingNote,'title'|'original'|'summary'>&{noteUrl:string};
+function decodeCapture(raw:string):CapturedNote{
+  if(new TextEncoder().encode(raw).length>12*1024*1024)throw Error();
+  const {noteUrl,title,original,summary}=JSON.parse(raw);
+  if(![noteUrl,title,original,summary].every(t=>typeof t==='string'&&t.trim())||title.length>240||original.length>2000000||summary.length>2000000||original.trim()===summary.trim())throw Error();
+  const url=new URL(noteUrl);
+  if(url.origin!=='https://www.biji.com'||url.username||url.password||!/^\/mine\/notes\/[a-zA-Z0-9_-]{1,256}\/?$/.test(url.pathname))throw Error();
+  return {noteUrl,title,original,summary};
+}
 const empty={sourceUrl:'',observedUrl:'',noteUrl:'',title:'',original:'',summary:''};
 export default function Reading(){
   const modal=useRef<HTMLDialogElement>(null);
@@ -37,31 +46,49 @@ export default function Reading(){
       notify('链接已复制。在得到大脑选择「添加链接」，已有笔记请直接打开。');
     }catch(e){notify(e instanceof Error&&e.message.includes('收录')?e.message:'请检查 B 站完整视频地址和剪贴板权限。');}
   }
+  // The bridge only fills an open draft. It never confirms or writes an archive.
+  const received=useRef(false);
+  function applyCapture(raw:string){
+    if(busy||!shelf||!modal.current?.open||received.current||[draft.noteUrl,draft.title,draft.original,draft.summary].some(Boolean)){
+      notify('已有编辑内容或保存正在进行，请先核对。');return false;
+    }
+    try{
+      source();
+      const note=decodeCapture(raw);
+      received.current=true;
+      setDraft(prev=>({...prev,...note}));
+      notify('已接收两份正文，待核对来源并确认导入。');return true;
+    }catch{notify('请先填写有效且未收录的视频链接，再重新采集完整笔记。');return false;}
+  }
+  useEffect(()=>{
+    const target=modal.current;
+    if(!target)return;
+    const receive=(event:Event)=>{
+      if(event instanceof CustomEvent&&typeof event.detail==='string'&&applyCapture(event.detail))event.preventDefault();
+    };
+    target.addEventListener('lifeos-reading-capture-v1',receive);
+    return ()=>target.removeEventListener('lifeos-reading-capture-v1',receive);
+  });
   function pasteCapture(event:React.ClipboardEvent<HTMLInputElement>){
     event.preventDefault();
-    try{
-      const raw=event.clipboardData.getData('text/plain');
-      if(raw.length>12000000)throw Error();
-      const {noteUrl,title,original,summary}=JSON.parse(raw);
-      if(![noteUrl,title,original,summary].every(t=>typeof t==='string'&&t.trim()))throw Error();
-      if([draft.noteUrl,draft.title,draft.original,draft.summary].some(Boolean))return notify('已有编辑内容，请先核对并清空对应字段。');
-      setDraft({...draft,noteUrl,title,original,summary});
-      notify('已填入两份正文。请核对来源视频与标题。');
-    }catch{notify('无法识别采集结果，请重新复制。');}
+    applyCapture(event.clipboardData.getData('text/plain'));
   }
   async function save(){
     setBusy(true);
     try{
       source();
       const next=await request({...draft,confirmed:true,revision:shelf?.revision});
-      setShelf(next);select(next.rows[0].key);toggle(true);setDraft(empty);
+      setShelf(next);select(next.rows[0].key);toggle(true);received.current=false;setDraft(empty);
       modal.current?.close();
-    }catch(e){notify(e instanceof Error&&/[一-鿿]/.test(e.message)?e.message:'请核对视频链接和本机连接。');}
+    }catch(e){
+      try{setShelf(await request());}catch{/* keep current draft and report original error */}
+      notify(e instanceof Error&&/[一-鿿]/.test(e.message)?e.message:'保存未确认，请检查资料库后重试。草稿已保留。');
+    }
     finally{setBusy(false);}
   }
   function field(key:keyof typeof empty,label:string,placeholder='',long=false){
-    const props={required:true,value:draft[key],placeholder,onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>{
-      setDraft({...draft,[key]:e.target.value});notify('');
+    const props={required:true,disabled:busy,value:draft[key],placeholder,onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>{
+      if(!busy){received.current=false;setDraft({...draft,[key]:e.target.value});notify('');}
     }};
     return <label>{label}{long?<textarea {...props} rows={6}/>:<input {...props} type={key==='title'?'text':'url'}/>}</label>;
   }
@@ -82,13 +109,15 @@ export default function Reading(){
           <div className={styles.text} key={String(original)}>{original?current.original:current.summary}</div>
         </article>
       </div>}
-    <dialog ref={modal} aria-label="导入视频笔记" onCancel={e=>{if(busy)e.preventDefault();}}>
+    <dialog ref={modal} data-lifeos-reading-import="v1" aria-label="导入视频笔记" onCancel={e=>{if(busy)e.preventDefault();}}>
       <form onSubmit={e=>{e.preventDefault();void save();}} autoComplete="off">
         <h2>添加视频笔记</h2>
         {field('sourceUrl','B 站视频','https://www.bilibili.com/video/BV…')}
-        <div><button className="btn" type="button" onClick={prepare}>复制规范链接</button>　<a href="https://www.biji.com/note" target="_blank" rel="noreferrer">打开得到大脑 ↗</a></div>
-        <p>打开已有笔记，或在得到大脑生成一次。分别复制「链接原文」和「笔记内容」。</p>
-        <input aria-label="导入采集结果" placeholder="可选 · 在这里粘贴浏览器助手采集结果" onPaste={pasteCapture}/>
+        <div><button className="btn" type="button" disabled={busy} onClick={prepare}>复制规范链接</button>　<a href="https://www.biji.com/note" target="_blank" rel="noreferrer">打开得到大脑 ↗</a></div>
+        <p>打开已有笔记，或在得到大脑手动生成一次。在浏览器助手点击「提取并发送至 LifeOS」。</p>
+        <p aria-label="导入进度">{busy?'3/3 正在保存':draft.original&&draft.summary?'2/3 已接收 · 核对来源并确认':'1/3 等待采集 · 保持此弹窗打开'}</p>
+        <button type="button" className="btn" disabled={busy} onClick={()=>{received.current=false;setDraft(prev=>({...empty,sourceUrl:prev.sourceUrl}));notify('已清空未保存的采集内容，可重新采集。');}}>清空采集草稿</button>
+        <input aria-label="导入采集结果" placeholder="备用 · 手动粘贴采集结果" disabled={busy} onPaste={pasteCapture}/>
         {field('title','资料标题')}
         {field('noteUrl','得到大脑笔记地址','https://www.biji.com/mine/notes/…')}
         {field('observedUrl','笔记关联的视频地址','从笔记来源打开视频，复制地址进行核对')}
