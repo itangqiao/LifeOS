@@ -15,7 +15,7 @@ export const businessAppRecipes=[
  {id:'ai.intelligence',name:'AI 产品情报',description:'官方公告、日报与历史情报',command:'pnpm ai:intelligence .lifeos/exports/ai-$(date +%Y%m%d-%H%M%S).lifeos-plugin',note:'会采集公开官方来源；报告留在本机。'},
  {id:'network.diagnostics',name:'网络诊断中心',description:'网卡、DNS、连通性与路由报告',command:'node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/exports/network-$(date +%Y%m%d-%H%M%S).lifeos-plugin --confirm-network-probe',note:'会读取本机网络并探测固定公开目标；报告含私人网络信息。'},
  {id:'family.graph',name:'亲属关系图谱',description:'亲属关系、称谓与家谱快照',command:'node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json .lifeos/exports/family-$(date +%Y%m%d-%H%M%S).lifeos-plugin',note:'需本机 Graphviz、中文字体及 relationship.js@1.2.9；示例仅为虚构家谱。'},
- {id:'webdeck.bookmarks',name:'网页收藏',description:'独立 HTTPS 收藏桌面、跨设备共享',command:'pnpm plugin:pack plugins/webdeck/host-package .lifeos/exports/webdeck.lifeos-plugin',note:'安装包仅注册宿主入口。按 WebDeck 文档单独部署 HTTPS 与 PostgreSQL，设置 LIFEOS_WEBDECK_ORIGIN；卸载入口保留业务数据库。'}
+ {id:'webdeck.bookmarks',name:'网页收藏',description:'LifeOS 原生网页收藏桌面，统一宿主 HTTPS 与 PostgreSQL 17',command:'pnpm plugin:pack plugins/webdeck/host-package .lifeos/exports/webdeck.lifeos-plugin',note:'优先通过插件中心内置目录一键安装与更新；手动打包仅用于开发者测试。正式运行由 LifeOS 原生宿主管理，使用 LIFEOS_HTTPS_ORIGIN、LIFEOS_HTTPS_KEY、LIFEOS_HTTPS_CERT 及专用 WEBDECK_DATABASE_URL、WEBDECK_AUTH_DATABASE_URL、WEBDECK_AUTH_SECRET；按 docs/SETUP.md 配置。卸载插件入口默认保留业务数据库。'}
 ] as const;
 export type BusinessAppState='unknown'|'missing'|'disabled'|'blocked'|'ready'|'unsupported';
 export function businessAppState(snapshot:ActivationSnapshot|null,id:string):BusinessAppState{
