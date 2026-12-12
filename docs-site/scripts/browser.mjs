@@ -15,7 +15,8 @@ try {
   await sourceLink.click();
   await page.getByRole('heading',{name:"环境搭建",exact:true}).first().waitFor();
   assert.equal(new URL(page.url()).origin,base);
-  assert.notEqual(new URL(page.url()).pathname,'/');
+  assert.equal(new URL(page.url()).pathname,"/docs/SETUP");
+  assert.equal(decodeURIComponent(new URL(page.url()).hash),"#webdeck-正式本机部署");
   await page.goto(base,{waitUntil:'networkidle'});
   const product = page.getByRole('link',{name:'产品设计',exact:true}).first();
   await product.click();
