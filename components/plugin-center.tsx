@@ -58,10 +58,34 @@ export default function PluginCenter(){
  async function run(label:string,task:()=>Promise<void>){if(operation.current)return;operation.current=true;generation.current++;setBusy(label);setError('');setNotice('');try{await task();}catch(e){setError(errorMessage(e));}finally{operation.current=false;setBusy('');}}
  function clearFile(){setFile(null);setPreview(null);if(input.current)input.current.value='';}
  async function inspect(){if(!file)return;setPreview(null);await run('检查安装包',async()=>{if(file.size>12*1024*1024)throw Error('安装包超过 12 MiB');setPreview(await request<Preview>(endpoint+'?action=inspect',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file}));});}
- async function install(){if(!file||!preview)return;await run('安装程序文件',async()=>{
-   const r=await request<{id:string;restoredData:boolean}>(endpoint+'?action=install',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-LifeOS-Package-SHA256':preview.sha256},body:file});
-   clearFile();setNotice('已安装 '+r.id+(r.restoredData?'，已恢复保留的业务文件':'')+'；默认停用。');await load();
- });}
+ const existing=preview&&activation?.plugins.find(m=>m.id===preview.manifest.id);
+ async function install(){
+  if(!file||!preview||operation.current||plan||statusError||!activation||existing)return;
+  const {id,version}=preview.manifest;
+  await run('安装程序文件',async()=>{
+   let receipt:{id:string;installed:boolean;restoredData:boolean}|undefined;
+   let failure='';
+   try{
+    receipt=await request<{id:string;installed:boolean;restoredData:boolean}>(endpoint+'?action=install',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-LifeOS-Package-SHA256':preview.sha256},body:file});
+   }catch(e){failure=errorMessage(e);}
+   // Reconcile with a new read before allowing any retry. A pre-write poll
+   // cannot replace this snapshot: run() already advanced generation.
+   let snapshot:ActivationSnapshot;
+   try{
+    snapshot=await request<ActivationSnapshot>(endpoint,{signal:AbortSignal.timeout(5000)});
+    if(!snapshot?.token||!Array.isArray(snapshot.plugins)||!Array.isArray(snapshot.statuses))throw Error();
+    applySnapshot(snapshot);
+   }catch{
+    setActivation(null);setStatusError(true);
+    throw Error('安装结果尚未核实，请刷新插件列表后再决定是否重试。');
+   }
+   const match=snapshot.plugins.find(m=>m.id===id);
+   if(!match)throw Error((failure?failure+'。':'')+'最新列表未找到 '+id+'，可核对后重试。');
+   if(receipt?.installed!==true||receipt.id!==id||match.version!==version)return;
+   clearFile();setNotice('已安装 '+id+(receipt.restoredData?'，已恢复保留的业务文件':'')+'；默认停用。');
+   await refreshHealth();
+  });
+ }
  async function installBuiltin(p:{id:string;token:string;sha256:string}){if(!activation||statusError||plan)return;await run('安装内置插件',async()=>{
    const r=await request<{id:string;restoredData:boolean}>(endpoint+'?action=builtin-install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
    setNotice('已安装 '+r.id+'；默认停用。请配置独立服务后启用。');await load();
@@ -97,7 +121,8 @@ export default function PluginCenter(){
  {loading?<ProductSkeleton label="加载插件"/>:<><p className="manager-scroll-hint muted">横向滑动查看完整状态及操作。</p><div className="table-scroll manager-table-scroll" tabIndex={0} role="region" aria-label="已安装插件表格，可横向滚动"><table className="plugin-table manager-table"><thead><tr><th>插件名称</th><th>版本</th><th>类型</th><th>父模块 / 依赖</th><th>状态</th><th>操作</th></tr></thead><tbody>{filtered.map(m=><tr key={m.id}><td><strong>{m.name}</strong><small>{m.id}</small></td><td>{m.version}</td><td>{kindLabel[m.kind]}</td><td>{[m.parent,...m.dependencies.map(d=>d.id)].filter(Boolean).join('、')||'无'}</td><td><ProductStatus tone={statusError?'neutral':statuses.get(m.id)?.effective?'success':statuses.get(m.id)?.desiredEnabled?'warning':'neutral'}>{statusError?'状态未知':statuses.get(m.id)?.effective?'已启用':statuses.get(m.id)?.desiredEnabled?'依赖暂停':'已停用'}</ProductStatus><small>{statuses.get(m.id)?.blockedBy.join('、')||'文件已安装'}</small></td><td><div className="actions plugin-row-actions"><button className="btn" disabled={stateLocked||!!plan||(!statuses.get(m.id)?.desiredEnabled&&!!statuses.get(m.id)?.blockedBy.length)} onClick={()=>toggle(m.id,!statuses.get(m.id)?.desiredEnabled)}>{statuses.get(m.id)?.desiredEnabled?'停用':'启用'}</button>{m.kind==='native'&&m.entrypoints.ui&&statuses.get(m.id)?.effective&&<Link className="btn primary" href={pluginAppHref(m.id)}>打开应用</Link>}{m.entrypoints.ui&&<button className="btn" disabled={stateLocked||!!plan||!statuses.get(m.id)?.effective} onClick={()=>openView(m.id)}>打开预览</button>}<button className="text-danger" disabled={stateLocked||!!plan} onClick={()=>begin(m.id)}>卸载</button></div></td></tr>)}</tbody></table>{filtered.length===0&&<p className="empty">{plugins.length?'没有匹配插件':'暂无已安装插件，请查看内置插件安装引导或选择安装包。'}</p>}</div></>}
  </section>
  <section id="install-local-plugin" className="panel plugin-upload"><h2>安装本地插件</h2><p className="muted">选择本机生成或可信来源的安装包。安装后默认停用；启用即可打开业务页面。</p><div className="plugin-controls"><label className="plugin-file"><Upload size={18}/><span>选择 .lifeos-plugin 文件</span><input ref={input} type="file" accept=".lifeos-plugin" disabled={locked||!!plan} onChange={e=>{setFile(e.target.files?.[0]??null);setPreview(null);}}/></label><button className="btn" disabled={!file||locked||!!plan} onClick={inspect}>检查安装包</button></div>
- {preview&&<div className="plugin-preview"><strong>{preview.manifest.name} · {preview.manifest.version}</strong><p className="muted">{preview.manifest.id} · {kindLabel[preview.manifest.kind]} · {preview.files} 个文件 · {preview.bytes} 字节</p><p>父模块：{preview.manifest.parent??'无'}；依赖：{preview.manifest.dependencies.map(d=>d.id+'@'+d.version).join('、')||'无'}</p><p>请求能力：{preview.manifest.capabilities.join('、')||'无'}</p><p>业务资源：{preview.manifest.resources.filter(r=>r.retention==='business').map(r=>r.kind+':'+r.key).join('、')||'无'}</p><button className="btn primary" disabled={locked||!!plan} onClick={install}>确认安装文件</button> <button className="btn" disabled={locked} onClick={clearFile}>取消</button></div>}
+ {preview&&<div className="plugin-preview"><strong>{preview.manifest.name} · {preview.manifest.version}</strong><p className="muted">{preview.manifest.id} · {kindLabel[preview.manifest.kind]} · {preview.files} 个文件 · {preview.bytes} 字节</p><p>父模块：{preview.manifest.parent??'无'}；依赖：{preview.manifest.dependencies.map(d=>d.id+'@'+d.version).join('、')||'无'}</p><p>请求能力：{preview.manifest.capabilities.join('、')||'无'}</p><p>业务资源：{preview.manifest.resources.filter(r=>r.retention==='business').map(r=>r.kind+':'+r.key).join('、')||'无'}</p>{existing&&<p role="status">列表中已有 {existing.id}（{existing.version}），请核对版本。为避免重复安装，已保留所选文件。</p>}
+ <button className="btn primary" disabled={stateLocked||!!plan||!!existing} onClick={install}>确认安装文件</button> <button className="btn" disabled={locked} onClick={clearFile}>取消</button></div>}
  </section>
  <div id="install-guide"><AppInstallGuide snapshot={activation} manager onInstallBuiltin={id=>void installBuiltin(id)} onUpgradeBuiltin={p=>void upgradeBuiltin(p)} onRollbackBuiltin={p=>void upgradeBuiltin(p,true)} busy={stateLocked||!!plan}/></div>{view&&<section className="panel"><div className="plugin-view-head"><h2>开发者预览 · {view.id}</h2><button className="btn" onClick={()=>setView(null)}>关闭预览</button></div><div className="tabs plugin-view-tabs"><button className={!view.rendered?'active':''} onClick={()=>setView(v=>v?{...v,rendered:false}:v)}>HTML 源码</button><button disabled={health?.state!=='ready'} className={view.rendered?'active':''} onClick={()=>setView(v=>v?{...v,rendered:true}:v)}>独立页面</button></div>{view.rendered?<><p className="muted">页面使用独立来源与沙箱；脚本、表单提交和外部子资源受限。仅预览可信内容。</p><iframe key={view.id} title="插件独立页面" className="plugin-frame" sandbox="" referrerPolicy="no-referrer" src={'http://127.0.0.1:3001/view/'+encodeURIComponent(view.id)}/></>:<><p className="muted">纯文本检查 HTML 入口。{health?.state!=='ready'?' 独立页面需启动匹配的服务（pnpm dev / pnpm start 或 pnpm plugin:serve）。':''}</p><pre className="plugin-source">{view.html}</pre></>}</section>}
  {plan&&<section className="panel plugin-preview removal-confirmation" aria-label="卸载确认"><h2>{stage===1?'卸载影响检查':'业务数据处理确认'}</h2><p>目标：<strong>{plan.id}</strong></p><p>将物理移除程序及运行文件：{plan.affected.join('、')}</p><p>专属业务文件归属：{plan.businessData.join('、')||'无'}</p>

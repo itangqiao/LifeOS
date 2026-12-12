@@ -19,6 +19,10 @@
 2026-12-12 #137 5e44ca4 五项 CI 全绿；真实 PG17/HTTPS Job 150242010229 验证既有账号、原生 React、无 iframe、单一 HTTPS、无独立监听、启停重装。基于该验收删除独立服务、构建和 UI 回退，原生为唯一生产模式。LifeOS 启动时配置 LIFEOS_HTTPS_ORIGIN、LIFEOS_HTTPS_KEY、LIFEOS_HTTPS_CERT；保留 WEBDECK_DATABASE_URL、WEBDECK_AUTH_DATABASE_URL、WEBDECK_AUTH_SECRET 和离线初始化/迁移/预检，旧 WEBDECK_ORIGIN、WEBDECK_TLS_*、LIFEOS_WEBDECK_* 不再作为产品入口（旧 managed 配置明确提示迁移）。保留两套 PG 运行角色和所有数据；原用户重新登录，不自动迁移 cookie。统一宿主代理仍剥离非插件请求 cookie，固定插件 API 接管认证。独立 React/esbuild 锁与构建删除；Playwright 固定版本作为纯测试依赖，原有真实拖拽/导入导出/移动/尺寸等用例迁到原生生产 launcher，同一既有账号数据进行停用/重装/端口保护回归。保留隔离旧认证路径仅用于兼容回归，生产不暴露；保留唯一实际需要的 Better Auth/PG 驱动及离线操作工具。新 SHA 必须完成全量 CI 和真实截图，未通过前保持 Draft，禁止删库/提前合并。
 
 
+## 2026-12-12 · 本地安装结果核对
+
+基于 ee03b93，仅涉及本地安装确认。生产构建和类型检查通过；Chromium 模拟了写后断线、迟到的旧轮询、同名异 ID、错误回执、列表不可用后恢复和正常确认，未实际安装。P0：复核插件相关 PR 集成与 CI；通过后暂停。P1/P2 暂无。
+
 ## WebDeck 原生迁移实际 CI 故障修复（P0）
 - 5a90e9a HTTPS Job 150230926356 的最终日志：真实 PG17、预检、旧认证与新同源认证策略、独立 Chromium、旧宿主生命周期全部通过；19:11:41 输出旧宿主通过后直到 19:25:58 超时取消，未出现原生 Chromium 完成日志。首个无界等待为旧 gateway.close，修复 fixture 显式关闭连接、10 秒关闭上限及阶段日志，保留旧会话隔离/登录和全部断言。79d71d4 的 HTTPS 尚未返回最终结果及截图。生产模式保留，待新 CI 证实原生 launcher 和真实浏览器通过后再删除兼容层。未修改用户数据。
 
