@@ -170,6 +170,18 @@ try{
      assert.equal(await scroll.locator('[data-missing=true]').count(),1);
      assert.equal(await scroll.locator('[data-zero=true]').count(),2);
     }
+    if(view==='region'){
+     assert.equal(await gp.locator('dd').filter({hasText:'42.0 ms'}).evaluate(e=>getComputedStyle(e).whiteSpace),'nowrap');
+     if(width<=390){
+      await gp.getByText('横向滚动查看 ASN、样本数与 RTT',{exact:true}).waitFor();
+      await asn.getByText('横向滚动查看全部 3 跳',{exact:true}).waitFor();
+      for(const scroll of [remoteRows,asn.getByRole('region',{name:'Globalping HK Fixture HK ASN 路径',exact:true})]){
+       await scroll.evaluate(e=>{e.scrollLeft=e.scrollWidth;});
+       assert.ok(await scroll.evaluate(e=>e.scrollLeft>0),'region evidence horizontal scrolling '+width+' '+theme);
+       await scroll.evaluate(e=>{e.scrollLeft=0;});
+      }
+     }
+    }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'visual fixture overflow '+width+' '+theme+' '+view);
     await page.evaluate(()=>window.scrollTo(0,0));
     if(width>=1280){const tabs=await resultTabs.boundingBox();const bottom=tabs?tabs.y+tabs.height:null;console.log('Network result tabs bottom (px): '+width+' '+theme+' '+view+' '+bottom);assert.ok(bottom!==null&&bottom<480,'result tabs below desktop first-screen budget '+width+' '+theme+' '+view+' (bottom='+bottom+')');}
