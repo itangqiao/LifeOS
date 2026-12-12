@@ -4,7 +4,7 @@ import {ProductSidebar,useProductShell} from './product-shell';
 import {usePluginWorkspace} from './plugin-apps';
 import {enabledPluginApps} from '@/src/modules/plugin-apps';
 import HomeDashboard from './home-dashboard';
-import {PluginSettingsTools,PluginAuditTools} from './plugin-admin-tools';
+import {PluginSettingsTools,PluginAuditTools} from '@/src/features/plugin-management/components/plugin-admin-tools';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Blocks, LayoutDashboard, History, Settings, ChevronDown, ChevronRight, Search, RefreshCw, PanelLeftClose, PanelLeftOpen, Package, Rss, Network, Server } from 'lucide-react';
 import type { Manifest } from '@/src/modules/catalog';
