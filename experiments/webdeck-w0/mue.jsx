@@ -1,0 +1,2 @@
+import React from 'react';import {mount} from './fixture.jsx';import {SortableList} from './upstream/mue/SortableList.jsx';import {arrayMove} from '@dnd-kit/sortable';
+mount(({items,setItems})=><SortableList items={items} enabled startEditLink={()=>{}} deleteLink={()=>{}} onDragEnd={({active,over})=>{if(over&&active.id!==over.id)setItems(arrayMove(items,items.findIndex(x=>x.key===active.id),items.findIndex(x=>x.key===over.id)));}}/>);

@@ -52,7 +52,7 @@ test('render uses publication window, escapes upstream text and marks static lim
  assert.match(html,/AI 产品情报/);assert.match(html,/过去 24 小时/);assert.match(html,/成功请求 4\/4/);
  assert.equal((html.match(/Fixture stable<\/p>/g)??[]).length,2);
  assert.equal((html.match(/Fixture preview<\/p>/g)??[]).length,2);
- assert.match(html,/&lt;script&gt;not executable&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>|<a\s/);
+ assert.match(html,/&lt;script&gt;not executable&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>/); assert.deepEqual([...html.matchAll(/<a\b[^>]*>/g)].map(m=>m[0]),['<a href="#intelligence-codex">']);
  assert.match(html,/最多 10 条/);assert.match(html,/暂不覆盖 ChatGPT/);
 });
 test('generated real plugin package supports install, enable, preview, disable and physical uninstall',async()=>{

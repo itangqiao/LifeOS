@@ -88,6 +88,40 @@ export class FilesystemSupervisor{
       });
     });
   }
+  /** Fixed first-party family archive, compatible with the already installed
+   * stateless 0.1.0 manifest. Register its host-owned directory in the same
+   * business area and ownership format used by keep/purge transactions.
+   * The callback is trusted server code, never a plugin/HTTP-supplied function. */
+  withFamilyBusiness<T>(fn:(context:{revision:string;directory:string|null;ensure:()=>Promise<string>})=>Promise<T>){
+    return this.mutate(async (root,all)=>{
+      const row=all.find(r=>r.source==='static'&&r.manifest.id==='family.graph');
+      const m=row?.manifest;
+      if(!row||!row.desiredEnabled||!m||m.kind!=='native'||m.version!=='0.1.0'||m.parent||m.dependencies.length||m.capabilities.length||m.resources.length||m.entrypoints.ui!=='dist/index.html')throw Error('family installation inactive');
+      const id=key('family.graph'),parent=join(root,'business'),data=join(parent,id);
+      const privateDir=async(p:string)=>{
+        await directory(p);const st=await lstat(p);
+        if((st.mode&0o077)!==0||(typeof process.getuid==='function'&&st.uid!==process.getuid()))throw Error('unsafe private family directory');
+      };
+      await privateDir(parent);
+      const check=async()=>{
+        await privateDir(data);
+        const owner=join(data,'owner.json'),st=await lstat(owner);
+        if((st.mode&0o077)!==0||(typeof process.getuid==='function'&&st.uid!==process.getuid())||(await json(owner) as {signature?:string}).signature!==signature(m))throw Error('family data ownership mismatch');
+        return data;
+      };
+      const present=await exists(data)?await check():null;
+      let current=present;
+      const ensure=async()=>{
+        if(current)return check();
+        await transact(root,'install',[{area:'business',key:id}],async stage=>{
+          const staged=join(stage,'business-'+id);await mkdir(staged,{mode:0o700});
+          await writeJson(join(staged,'owner.json'),{signature:signature(m)});
+        });
+        current=await check();return current;
+      };
+      return fn({revision:row.revision,directory:present,ensure});
+    });
+  }
   private project(records:Receipt[]):CatalogWriteRecord[]{
     return records.map(r=>({manifest:r.manifest,source:'static',revision:r.installation+':'+r.stateVersion,desiredEnabled:r.desiredEnabled}));
   }
@@ -193,11 +227,42 @@ export class FilesystemSupervisor{
       return {id:m.id,changed:true,sha256:replacement.sha256};
     });
   }
-  async install(bytes:Buffer){
+  /** Narrow metadata-only upgrade of the fixed WebDeck registration. Under
+   * both locks, require unchanged payload/contract and no business directory.
+   * A single atomic receipt rename preserves installation and enabled state. */
+  async upgradeWebdeckRegistration(bytes:Buffer,token:string){
+    return this.changeWebdeckRegistration(bytes,token,'upgrade');
+  }
+  async rollbackWebdeckRegistration(bytes:Buffer,token:string){
+    return this.changeWebdeckRegistration(bytes,token,'rollback');
+  }
+  private async changeWebdeckRegistration(bytes:Buffer,token:string,direction:'upgrade'|'rollback'){
+    const [from,to]=direction==='upgrade'?['0.1.0','0.1.1']:['0.1.1','0.1.0'];
+    const pkg=decodePackage(bytes),m=pkg.manifest;
+    return this.mutate(async(root,all)=>{
+      const records=await this.receipts(root),current=snapshot(records);
+      if(token!==current.token)throw Error('stale activation state; refresh plugin list');
+      const r=records.find(x=>x.manifest.id==='webdeck.bookmarks');
+      if(!r)throw Error('plugin not installed');
+      const old=r.manifest;
+      if(m.id!==old.id||old.version!==from||m.version!==to||m.kind!=='native'||m.parent||m.dependencies.length||m.capabilities.length||m.resources.length||Object.keys(m.entrypoints).length!==1||m.entrypoints.ui!=='dist/index.html'||JSON.stringify({...old,version:m.version})!==JSON.stringify(m)||pkg.files.length!==1||pkg.files[0].path!==m.entrypoints.ui)throw Error('WebDeck upgrade requires compatible registration');
+      if(await exists(join(root,'business',key(m.id))))throw Error('WebDeck upgrade requires no supervisor business data');
+      if(all.some(x=>x.manifest.parent===m.id||x.manifest.dependencies.some(d=>d.id===m.id)))throw Error('WebDeck upgrade blocked by dependents');
+      planCatalogWrite(all,{action:'replace',id:m.id,manifest:m});
+      const page=await this.page(root,old);
+      if(page.sha256!==pkg.files[0].sha256)throw Error('WebDeck upgrade requires unchanged payload');
+      const dir=join(root,'installed',key(m.id)),temp=join(dir,'receipt-'+randomUUID()+'.tmp');
+      const next={...r,manifest:m,stateVersion:randomUUID()};
+      try{await writeJson(temp,next);await rename(temp,join(dir,'receipt.json'));}finally{await rm(temp,{force:true});}
+      return snapshot(records.map(x=>x===r?next:x));
+    });
+  }
+  async install(bytes:Buffer,expectedToken?:string){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     if(m.id.startsWith('managed.'))throw Error('unsupported runtime, capability or resource: managed namespace reserved');
     return this.mutate(async (root,all)=>{
       const records=await this.receipts(root);
+      if(expectedToken!==undefined&&snapshot(records).token!==expectedToken)throw Error('stale activation state; refresh plugin list');
       if(records.some(r=>r.manifest.id===m.id))throw Error('plugin already installed');
       validateManifestSet([...records.map(r=>r.manifest),m]);
       planCatalogWrite(all,{action:'install',source:'static',manifest:m});

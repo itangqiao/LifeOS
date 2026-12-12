@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateWorkspace} from '../plugins/webdeck/core/model.ts';
+import {validateImage} from '../plugins/webdeck/core/images.ts';
+import {exportJson,exportHtml,parseImport,mergeImport} from '../plugins/webdeck/core/transfer.ts';
+const id=(i:number)=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
+const next=()=>{let i=100;return ()=>id(i++);};
+const pixel='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X8sAAAAASUVORK5CYII=';
+const sample=()=>validateWorkspace({boards:[{id:id(1),name:'工作 & 生活',position:0,wallpaper:pixel}],folders:[{id:id(2),boardId:id(1),parentId:null,name:'工具',position:0},{id:id(3),boardId:id(1),parentId:id(2),name:'内网',position:0}],bookmarks:[{id:id(4),boardId:id(1),folderId:id(3),title:'站点 <A>',url:'https://example.invalid/?a=1&b=2',position:0,icon:pixel}]});
+test('appearance validates bounded raster and blocks external/svg/invalid data',()=>{assert.equal(validateImage(pixel,'icon'),pixel);for(const x of ['https://evil.invalid/icon.png','data:image/svg+xml;base64,AAAA','data:image/png;base64,AAAA'])assert.throws(()=>validateImage(x,'icon'));const w=sample();assert.equal(w.boards[0].wallpaper,pixel);assert.equal(w.bookmarks[0].icon,pixel);});
+test('versioned JSON roundtrip, safe additive merge with distinct ids',()=>{const w=sample();assert.deepEqual(parseImport(exportJson(w),next()).workspace,w);const merged=mergeImport(w,w,next());assert.equal(merged.boards.length,2);assert.equal(merged.bookmarks.length,2);assert.equal(merged.boards[0].id,id(1));assert.equal(merged.bookmarks[1].icon,pixel);});
+test('Netscape HTML roundtrip preserves hierarchy/escaped text and skips unsafe URLs',()=>{const w=sample();const html=exportHtml(w).replace('</DL><p>\n</DL><p>\n</DL><p>\n</DL><p>','</DL><p>\n</DL><p>\n</DL><p>\n</DL><p>');const p=parseImport(html,next());assert.equal(p.workspace.boards[0].name,'工作 & 生活');assert.equal(p.workspace.folders.length,2);assert.equal(p.workspace.bookmarks[0].title,'站点 <A>');assert.equal(p.workspace.bookmarks[0].url,w.bookmarks[0].url);const evil=parseImport('<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><A HREF="javascript:alert(1)">X</A></DL>',next());assert.equal(evil.skipped,1);assert.equal(evil.workspace.bookmarks.length,0);});

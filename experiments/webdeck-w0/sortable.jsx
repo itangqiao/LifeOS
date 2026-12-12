@@ -1,0 +1,6 @@
+import React from 'react';
+import {DndContext,closestCenter,KeyboardSensor,PointerSensor,useSensor,useSensors} from '@dnd-kit/core';
+import {SortableContext,rectSortingStrategy,sortableKeyboardCoordinates,useSortable,arrayMove} from '@dnd-kit/sortable';
+import {CSS} from '@dnd-kit/utilities';
+function Tile({item}){const s=useSortable({id:item.key});return <button data-card={item.key} ref={s.setNodeRef} {...s.attributes} {...s.listeners} style={{transform:CSS.Transform.toString(s.transform),transition:s.transition,touchAction:'none'}}><img src={item.icon} alt=""/>{item.name}</button>;}
+export function Grid({items,setItems,reorder}){const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:6}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}));return <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({active,over})=>{if(!over||active.id===over.id)return;const a=items.findIndex(x=>x.key===active.id),b=items.findIndex(x=>x.key===over.id);if(a>=0&&b>=0)setItems(reorder?reorder(items,a,b):arrayMove(items,a,b));}}><SortableContext items={items.map(x=>x.key)} strategy={rectSortingStrategy}><div className="grid">{items.map(item=><Tile key={item.key} item={item}/>)}</div></SortableContext></DndContext>;}

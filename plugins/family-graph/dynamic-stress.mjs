@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
+import {createRequire} from 'node:module';
+import {projectPedigree} from './src/pedigree.ts';
+import {memoizeCalculator} from './src/model.ts';
 import {decodeFamily} from './src/archive.ts';
 import {projectGraph} from './src/projection.ts';
 import {createLayoutCache} from './src/layout-cache.ts';
@@ -12,3 +15,9 @@ const warm=performance.now();for(let i=0;i<20;i++)cache.layout(projectGraph(f,{s
 assert.equal(first.nodes.length,80);assert.equal(first.edges.length,160);
 assert.deepEqual(cache.stats(),{hits:20,misses:1,size:1});
 console.log(JSON.stringify({dynamicNodes:80,dynamicEdges:160,coldMs:Math.round(coldMs),twentyWarmMs:Math.round(warmMs),...cache.stats()}));
+
+const calc=memoizeCalculator(createRequire(import.meta.url)('relationship.js'));
+const startPedigree=performance.now();const rows=projectPedigree(f,f.focus,calc,'luzhou','yongchuan','all');
+assert.equal(rows.length,80);assert.equal(new Set(rows.map(r=>r.id)).size,80);assert.equal(rows.find(r=>r.id===f.focus).generation,0);
+const shifted=projectPedigree(f,f.people[1].id,calc,'luzhou','hejiang','all');assert.equal(shifted.length,80);assert.equal(shifted.find(r=>r.id===f.people[1].id).generation,0);
+console.log(JSON.stringify({pedigreeMembers:80,twoPerspectivesMs:Math.round(performance.now()-startPedigree)}));

@@ -1,0 +1,2 @@
+# relationship.js 1.2.9 (MIT)
+Unmodified ESM distribution from https://github.com/mumuy/relationship/tree/bd6be690d228695f022c70c7d61d7121d67af3e1, dist/relationship.min.mjs blob 354cbfbbdb5cce18443d24d366da65ee037ecca4. Same version as existing CLI/browser fixture. Locally bundled for reproducible offline Next build; no shared lockfile or runtime CDN. Preserve license. Update only after explicit review and regression.

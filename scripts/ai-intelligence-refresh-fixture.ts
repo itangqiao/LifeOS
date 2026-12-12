@@ -5,7 +5,7 @@ import { refreshIntelligence } from '../plugins/ai-intelligence/src/refresh.ts';
 import { fixtureWithChatGPT } from '../tests/fixtures/ai-release-fixture.ts';
 if(process.env.GITHUB_ACTIONS!=='true'||!process.env.LIFEOS_PLUGIN_HOME)throw Error('isolated CI fixture only');
 const manifest=JSON.parse(await readFile(new URL('../plugins/ai-intelligence/manifest.json',import.meta.url),'utf8'));
-const manager=new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME);
+const manager=new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME,undefined,undefined,500);
 const before=await manager.status(),r=fixtureWithChatGPT();
 r.checkedAt='2026-12-10T13:00:00.000Z';
 if(r.chatgpt?.ok)r.chatgpt.value.notes[0].title='Refreshed fixture ChatGPT update';

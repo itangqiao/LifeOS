@@ -1,7 +1,7 @@
 import {changeFocus,parseFamily,type Family,type Link,type Person} from './model.ts';
 
 export type GraphOptions={focus?:string;query?:string;depth?:number;selected?:string};
-export type GraphNode={id:string;name:string;sex:Person['sex'];distance:number|null;role:'focus'|'match'|'context'|'visible';selected:boolean};
+export type GraphNode={id:string;name:string;sex:Person['sex'];note?:string;distance:number|null;role:'focus'|'match'|'context'|'visible';selected:boolean};
 export type GraphEdge={id:string;from:string;to:string;kind:Link['kind'];parentType?:Link['parentType'];highlighted:boolean};
 export type GraphProjection={focus:string;nodes:GraphNode[];edges:GraphEdge[];matched:number;total:number;omitted:number;route:{status:'none'|'self'|'connected'|'disconnected';nodes:string[];edges:string[]}};
 const edgeId=(l:Link)=>l.kind==='spouse'?'spouse:'+ [l.from,l.to].sort().join(':'):'parent:'+l.from+':'+l.to;
@@ -43,13 +43,13 @@ export function projectGraph(input:Family,options:GraphOptions={}):GraphProjecti
     }
     return {nodes:nodes.reverse(),edges:edges.reverse()};
   }
-  const matches=new Set(f.people.filter(p=>(depth===undefined||(distances.get(p.id)??Infinity)<=depth)&&(!query||[p.name,p.id,p.localTitle??''].some(s=>normalize(s).includes(query)))).map(p=>p.id));
+  const matches=new Set(f.people.filter(p=>(depth===undefined||(distances.get(p.id)??Infinity)<=depth)&&(!query||[p.name,p.id,p.localTitle??'',p.note??''].some(s=>normalize(s).includes(query)))).map(p=>p.id));
   const visible=new Set<string>([f.focus]);
   for(const id of matches){visible.add(id);for(const step of witness(id).nodes)visible.add(step);}
   const route:GraphProjection['route']=selected===undefined?{status:'none',nodes:[],edges:[]}:selected===f.focus?{status:'self',nodes:[f.focus],edges:[]}:distances.has(selected)?{status:'connected',...witness(selected)}:{status:'disconnected',nodes:[],edges:[]};
   if(selected!==undefined){visible.add(selected);for(const id of route.nodes)visible.add(id);}
   const highlighted=new Set(route.edges);
-  const nodes=f.people.filter(p=>visible.has(p.id)).map((p):GraphNode=>({id:p.id,name:p.name,sex:p.sex,distance:distances.get(p.id)??null,role:p.id===f.focus?'focus':matches.has(p.id)?query?'match':'visible':'context',selected:p.id===selected}));
+  const nodes=f.people.filter(p=>visible.has(p.id)).map((p):GraphNode=>({id:p.id,name:p.name,sex:p.sex,...(p.note?{note:p.note}:{}),distance:distances.get(p.id)??null,role:p.id===f.focus?'focus':matches.has(p.id)?query?'match':'visible':'context',selected:p.id===selected}));
   const edges=f.links.filter(l=>visible.has(l.from)&&visible.has(l.to)).map((l):GraphEdge=>({id:edgeId(l),from:l.from,to:l.to,kind:l.kind,...(l.parentType===undefined?{}:{parentType:l.parentType}),highlighted:highlighted.has(edgeId(l))}));
   return {focus:f.focus,nodes,edges,matched:matches.size,total:f.people.length,omitted:f.people.length-nodes.length,route};
 }

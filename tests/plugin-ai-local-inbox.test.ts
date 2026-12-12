@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fixtureWithChatGPT } from './fixtures/ai-release-fixture.ts';
 import { appendProductAttempt,makeProductAttempt } from '../plugins/ai-intelligence/src/product-history.ts';
-import { buildDailyDigest } from '../plugins/ai-intelligence/src/daily-digest.ts';
+import { buildDailyDigest,renderDailyDigest } from '../plugins/ai-intelligence/src/daily-digest.ts';
 import { publishLocalInbox,readLocalInbox,renderLocalInbox } from '../plugins/ai-intelligence/src/local-inbox.ts';
 import { loadHistoryDashboard,historyOptions,renderHistoryDashboard } from '../plugins/ai-intelligence/src/history-dashboard.ts';
 const first=()=>{const r=fixtureWithChatGPT();r.checkedAt='2026-12-10T01:00:00.000Z';return r;};
@@ -44,3 +44,22 @@ test('unified history view independently shows local publication and unreviewed 
  const view=await loadHistoryDashboard({products:p,inbox:i,ledger:l});assert.ok(view);assert.equal(view.inbox?.length,1);assert.equal(view.reviews?.[0].state,'pending');
  const html=renderHistoryDashboard(view);assert.match(html,/已写入本地收件箱 1 条/);assert.match(html,/待人工确认/);await assert.rejects(access(l),/ENOENT/);
 }));
+
+test('historical dates expose bounded real candidate details without altering archives',()=>fixture(async root=>{
+ const p=join(root,'products');await appendProductAttempt(p,first());await appendProductAttempt(p,second());
+ const third=fixtureWithChatGPT();third.checkedAt='2026-12-12T01:00:00.000Z';
+ if(third.chatgpt?.ok)third.chatgpt.value.notes[0].title='Third fixture';
+ await appendProductAttempt(p,third);
+ const view=await loadHistoryDashboard({products:p});assert.ok(view);
+ assert.equal(view.latest?.day,'2026-12-12');
+ assert.equal(view.archive?.[0].digest.day,'2026-12-11');
+ assert.equal(view.archive?.[0].totalCandidates,1);
+ assert.equal(view.archive?.[0].reviews[0].state,'pending');
+ const html=renderHistoryDashboard(view);assert.match(html,/2026-12-11 · 候选 1 条/);
+ assert.match(html,/New &lt;script&gt;fixture&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>/);
+}));
+
+test('standalone digest includes the category filter styles',()=>{
+ const html=renderDailyDigest(digest());assert.match(html,/#intel-filter-chatgpt:checked/);
+ assert.match(html,/name="intelligence-topic"/);assert.match(html,/data-category="chatgpt"/);
+});

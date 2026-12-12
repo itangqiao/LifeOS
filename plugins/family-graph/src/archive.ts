@@ -73,6 +73,20 @@ export function applyEdits(input:Family,patch:unknown):Family {
         if(!titles.some(t=>t.from===o.from&&t.to===o.to)) throw Error('unknown title');
         family=parseFamily({...base,titles:titles.filter(t=>t.from!==o.from||t.to!==o.to)});break;
       }
+      case 'set-family-title': {
+        exact(o,['op','title']);
+        if(typeof o.title!=='string'||o.title.length>40)throw Error('invalid family title');
+        const title=o.title.trim(),next={...base};
+        if(title)next.title=title;else delete next.title;
+        family=parseFamily(next);break;
+      }
+      case 'set-generation-word': {
+        exact(o,['op','generation','word']);
+        if(typeof o.generation!=='number'||!Number.isInteger(o.generation)||o.generation < -12||o.generation > 12||typeof o.word!=='string'||o.word.length>2)throw Error('invalid generation word');
+        const words={...(family.generationWords??{})},key=String(o.generation),word=o.word.trim();
+        if(word)words[key]=word;else delete words[key];
+        family=parseFamily({...base,generationWords:words});break;
+      }
       case 'set-focus': {
         exact(o,['op','id']);
         if(typeof o.id!=='string') throw Error('invalid focus');

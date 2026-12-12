@@ -1,5 +1,17 @@
 # 实现状态
 
+## #164 集成候选
+
+固定 b02521b 已通过 Foundation/Business 和 16 张截图；现按 main 2ef5498 合并网络与桌面规范。仅测试、文档冲突整改，业务接口、生命周期与数据保护不变。联合树验证待完成。
+
+## 插件管理精简（2026-12-13 分支候选）
+
+在独立分支实现三 Tab、已安装简表、真实版本更新、复用详情抽屉及服务/日志迁移。安全 API、生命周期、卸载数据保留和二次确认沿用原实现。未执行真实本机构建；新 CI 和浏览器截图待核，非正式交付。
+
+2026-12-12 · 当前 WebDeck 交付状态：#142 归属插件内认证/PG17 运行时并删除旧 `services/webdeck/`；#143/#144 同步部署与交接文档；#145 清理插件中心过期手动打包和 `LIFEOS_WEBDECK_ORIGIN` 指引，改用内置目录安装/更新。主线 `f6eb2e6` 的 Foundation CI `48917655222` 四项成功。自动化 fixture 已验收；个人 Mac、真实账号、收藏数据和本机 HTTPS/PG17 仍待操作者现场验收，执行顺序以 [SETUP](SETUP.md#webdeck-正式本机部署) 与 [HANDOFF](HANDOFF.md) 为准。
+
+2026-12-11 · 产品化整改：见 [逐项验收基线](PRODUCT_ACCEPTANCE.md)。已审查固定主线三业务静态入口、已有业务实现目录及任务/调度组件；候选将现有 AI 操作移入已启用情报页，静态沙箱保留。未执行本轮 CI 或用户浏览器验收；网络/家谱正式动态入口、全站统一 Shell、日报历史/收件箱体验仍待整改。
+
 2026-12-10 · V0.1 Foundation 开发分支
 - 已导入原型模块目录、依赖状态机、JSON 持久化、API 和 15 个测试（新增 3 个本机来源校验测试）；调整工作台 UI、API 无效 JSON 处理、临时文件清理及运行数据排除。
 - 工作台有概览、模块树、筛选搜索、两阶段卸载登记、操作日志及设置。
@@ -67,4 +79,41 @@
 - I-25：#78 候选的真实联网 CLI 已发布成功，历史来源回退0，403项核心测试通过；Web 任务中心类型检查/构建失败，未合并，仍不属于主线已实现功能。取消为采集阶段合作式禁止发布，不能保证立即中止网络请求；Web 实际执行和取消端到端尚待验证。
 
 - I-26：#78 已合并42a436f，实际本机固定 AI 刷新任务、持久收据、合作式取消与恢复；403/403、真实官方采集、确定性 Chromium 通过。无后台调度、生产认证或数据库权限变化。开源复用专项见 [OSS_REUSE_AUDIT](OSS_REUSE_AUDIT.md)，候选尚未运行接入。
-- I-27：复用原则 #82 已入主线。pg-boss 候选仅隔离 CI fixture（实际队列、原有任务执行、定时标记），[验收与限制](workstreams/kernel-pgboss-fixture.md)，尚未验收或连接生产。
+
+- I-27：#78 已合并并通过实际 Web 确定性执行/取消，旧类型阻塞解除。#81 成员双向地区对照（59/59）已合并；#83 隔离 pg-boss 12.41.0 候选、持久 grant/每日 claim、发布排他及任务中心读失败暂停（408/408，真实 PG17）已合并。#84 独立双客户端竞争与 cron 证据通过，保留候选分支，生产部署、传递依赖冻结、专用队列角色、真实日报/通知仍待做。
+
+- I-28：#87/#89 完整日报 scope 与 A 真实门禁复用已合并；416/416及真实pg-boss隔离队列完成归档/报告/入箱/页面CAS，旧授权不扩权。#90 整合 D #86/#88 独立Worker和24包冻结锁，原socket生命周期日志通过但CI清理失败；修复后最新CI待查。未访问用户本机或生产peer认证。外部通知未开放。
+
+- I-28 收尾：#90 固定0c604dd 五工作流通过，Foundation48719013830 core149760532154 419/419，真实本机socket Worker48719013924 job149760532863 通过身份、重复进程、SIGTERM、重启、撤销、移除定义；真实PG17完整日报48719013878 job149760532420 通过归档/入箱/CAS及cron、每日claim。两个专项冻结24包安装及npm audit 0 vulnerabilities。#90 merge800222a，#86随之合并；#88 86f2522 原始提交为祖先（behind=0），已评论7610981467关闭重复PR，分支保留；#91 merge5439beb。#90 合并后主线两个专项48720679132/48720679113成功，Foundation48720679048已取消，家谱48720679168查询时运行；最新main回归仍待确认。#84独立证据保留，#60暂停。实际用户环境、peer认证、08:00真实运行仍待操作者部署验收，外部通知关闭。
+
+- I-30：#92 合并后 Foundation 48721196843 四 job 成功，419/419。#94 Foundation 48721314261 确定性 core/application/OCI 成功；独立 live probe job149768132971 返回 HTTP 403（保留证据），workflow 成功，合并 c956993。#93 a3a43d3 五 workflow 48721221836/48721221605/48721221864/48721221737/48721221793 成功，core149767832569 421/421，application149767832496 实际 Chromium 授权/撤销/同源/API拒绝/读取失败恢复通过；转 ready 并合并 de2f520。合并后四 workflow 48721658533/48721658524/48721658599/48721658618 查询时运行。固定 08:00 scope、授权与进程分离、无外部通知；实际用户本机部署未执行。#84 保留独立证据、#60 暂停。
+
+## WebDeck #122（2026-12-11）
+设计与初审，未实现。基线 cd8dca5；没有插件 manifest、入口、DB 迁移、认证、运行 API、客户端或新增依赖。参阅 [专题](workstreams/webdeck.md) 和 [ADR 0005](adr/0005-webdeck-ports-and-shared-postgres.md)。现有 PG17 Worker 与内部 DB 隔离验证不等于 WebDeck 跨设备业务已经可用。
+
+## WebDeck W0/W1 实际状态
+W0 6453ce8 已通过：Foundation 48766994729（455/455、类型/构建/application/OCI 成功；独立 AI probe HTTP403 保留），W0 48766994706/job149921131863 六组真实 Chromium pointer/keyboard、390px无横溢出、零外联；artifact16513677948（23文件、12截图）。gzip 76050/78160/78388 B，1000收藏/100当前渲染首屏中位42.4/55.8/42.1ms、JS heap 18.0/28.0/14.8MiB；Homarr 200/1000项 p95 2.253/6.927ms。仅实验切片，5次首屏、单次JS heap非RSS，Mac多标签、完整产品预算待验。选定 dnd-kit@6.3.1/sortable@10.0.0/utilities@3.2.2 + CSS Grid，Homarr c2a11834 三纯算法文件为 W2 局部复用范围（移植保留 Apache-2.0、上游来源和许可；未 vendor），Mue 仅参考。
+W1 第一切片已提交：纯TS有界 workspace 模型，独立 webdeck DB/schema 固定迁移，规范化 board/folder/bookmark/receipt，owner RLS、固定 runtime role、参数化批量快照、CAS行锁、幂等收据、事务回滚及未知提交重试语义；复用既有 DatabaseSession 与 pg@8.16.3 候选，未加入生产依赖锁。新增真实PG17 CI 双连接、权限负例、回滚、重启及独立库备份恢复。尚未取得新CI，未创建用户数据库、开放API、实现认证、布局/资产/增量接口或生产生命周期。当前内部 owner 必须来自未来可信认证适配器；RLS依赖可信服务设置主体，禁止暴露任意SQL。首切片全量有界CAS替换，后续W2按需增量；当前 receipt 无自动清除，保留幂等历史，后续明确配额/保留策略。W1 必须继续验收实际PG、冻结驱动、身份与安全API，禁止提前开放网络。
+
+## WebDeck W1 实测与 HTTP 候选
+73e1984 四项真实 CI 全成功：Foundation48768130654（459/459、application/OCI/live成功）、W0 48768130649、Business48768130667（三业务联合及天气HTTP200、artifact16512469949）、W1 48768130643/job149925020315。PG17 实际重启映射32768→32769，受限连接重建成功，持久化与独立库 pg_dump/pg_restore 均通过；driver lock artifact16512234809。
+W1 第二切片候选：独立 services/webdeck Node HTTPS 服务（继续复用同一 TS/PG 业务，不调整 LifeOS 绑定或 Worker）；核查 Better Auth 稳定 v1.7.30（MIT）官方源码/package exports，固定 pg@8.16.3。独立 auth schema、auth/runtime 分角色、显式操作者迁移及创建账户、公开注册关闭、HTTPS secure cookie、服务端会话、固定 Host/Origin、大小上限、认证 GET/POST + ETag/If-Match、CAS/幂等及状态码。实际隔离 TLS+PG CI 验收候选含双会话、跨用户、错误密码、会话撤销、CSRF、权限及拒绝注册。依赖传递锁由实际 CI 产出后冻结；尚未通过新 CI、未部署，未开放公网。单进程 rate limit；未来部署需审核备份包含 auth/schema、私有证书/配置、密码恢复及 operator orphan 账户处理。W2 UI 等认证HTTP通过后接入，禁止临时无认证入口。
+
+31bff9e 实际验收：Foundation 467/467、W0/PG/HTTPS均成功，HTTPS48783054664/job149976207007 真浏览器图片跨会话持久化、文件夹9图、HTML导入预览、实际JSON/HTML下载、重载注销、0外联；gzip86658B（84.6KiB），audit0，artifact16520918350。复核两锁字节与入库一致、实际三张桌面/移动截图。发现搜索按钮文字换行、文件夹面板小、测试数据过少；本轮仅UI必要修正：合并为单搜索框+收藏/网页切换，搜索按钮不换行，文件夹双列宽/3×3预览，底部许可，66收藏/6组/12根图标的高密度实际截图fixture，1280/1440及320/390；新CI尚待。壁纸为虚构渐变测试，用户壁纸不上传；实际参考中的自由尺寸、跨容器拖拽、内置小组件及正式嵌入仍待，图片总2MiB限制保留。
+
+45bd772 HTTPS48784675549/job日志真实通过，artifact16523240150实际下载复核1440/390壁纸桌面，gzip87009B（85.0KiB），冻结两锁 audit0；图标直接popup已验。W2 本轮实现编辑模式文件夹/上一级明确投放区、跨容器移动（同桌面，保留原ID和尺寸，模型原子拒绝循环/深度）、卡片独立宽1–4高1–3格，指针拖动右下角/方向键调整，CSS Grid响应式逻辑跨度，移动端宽最多2格；仍采用自动排布，非任意xy自由定位。增量0003列、旧记录默认尺寸、JSON兼容、真实PG重启恢复断言及双会话真实浏览器拖入/移出/尺寸测试候选。新增依赖0；本机尚未迁移。正式宿主入口下一切片，保留HTTPS/安全门禁。新CI待验。
+
+W2/W3 宿主入口第一切片：新增独立无数据的 webdeck.bookmarks 0.1.0 注册包，复用原安装启停卸载，左侧品牌下概览上显示有效启用入口，服务端 GET /api/webdeck/entry 复核本机与安装状态，固定操作者 LIFEOS_WEBDECK_ORIGIN HTTPS origin，正式页面可打开真实独立服务；未配置明确提示。无公网开放、无代理、无任意 iframe，保留 HTTPS/Secure/SameSite 与 XFO/CSP；当前 HTTP LifeOS + 独立 HTTPS 的完整内嵌仍未实现（后续验证安全同站HTTPS或受信宿主适配）。入口卸载不触碰独立PG，独立客户端可继续运行。新增真实宿主安装/启停/顶部入口/链接/禁止跨来源/卸载测试候选；此宿主测试只检查独立服务链接，不冒充实际跨服务嵌入。最新CI待验。
+
+b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364、PG48786194459、HTTPS48786194415、Business48786194404/job149987077456，实际安装启停入口/卸载成功，artifact16522916946 下载并复核正式入口截图。当前切片新增可选同站 HTTPS、不同 hostname 的 WebDeck /embed（精确 CSP frame-ancestors，Fetch Metadata same-site iframe；默认独立页 XFO DENY；保留 secure/Lax、原 Host/Origin/CSRF 与 PG 权限）。LifeOS 服务端配置 LIFEOS_WEBDECK_PARENT_ORIGIN + LIFEOS_WEBDECK_ORIGIN，WebDeck WEBDECK_EMBED_PARENT_ORIGIN，新增独立 loopback-only TLS shell gateway（固定 Host、同源请求、固定 loopback upstream、清除 forwarded/cookie，不改原HTTP API授权）；同一React独立页面、右侧 iframe、独立打开。两主机名须属于同一 schemeful site、DNS/hosts 指向本机、真实证书可信；HTTP继续独立打开。新增实际鼠标尺寸1列1行+第二context持久化、实际Next/PG/Chromium HTTPS嵌入登录/CRUD、host-only cookie、同站恶意frame CSP阻断、停用卸载边界等专项候选；新 CI 尚未通过。无新依赖、无数据库迁移。物理设备、真实用户配置和自由xy仍待验。
+
+## 插件中心交付协调专项（2026-12-12，候选）
+- 用户明确批准集中插件发现、安装/更新、依赖与部署、导航、PR/分支/CI/Chromium、问题待办和多窗口交付；复用现有 Supervisor/页面/API，采用 1Panel 分层表格与详情抽屉。基线 main a24950e6，#130/#132/#133 已合并，联合 Business 48857480769 attempt2 通过；此前 response.text() 偶发超时仍为已知风险，main tree bd75ed68 与验收树一致。
+- 在途 #134–#137 为 WebDeck 标准插件实际迁移，#137 涉及 plugin-center、app-install-guide、API、CSS；本专项独立分支 product/plugin-delivery-center-p0，仅在插件中心接入新增交付 Tab，不接管 WebDeck 的业务/服务修改。整合时保留 #137 生命周期接口和本 Tab，公共文档由集成窗口协调。
+- 候选：交付任务按插件、窗口、优先级、状态、PR 与人工验收记录；同插件多窗口进行中/阻塞提示、全局 revision 防覆盖；固定公开仓库 GitHub 只读查询 PR 当前 head、CI 和实际 job step 结论，人工验收与 CI 分离，提交变更时提示复核。私有 .kernel-delivery 记录独立于安装/卸载，无 GitHub 写入、凭据、任意命令或 DB 变更。核心与 Chromium 新增测试待实际 CI。
+- P0：①本候选真实核心/typecheck/build/Chromium、跨窗口冲突与四视口验收；②统一生命周期总览、所有插件安装/依赖/运行环境/初始化与更新适配，待 #137 迁移稳定后实现，保留显式授权和备份；③补齐分支/PR 自动发现、验收证据历史与交付全局摘要，保持状态与来源真实。P1 视觉与历史增强；P2 停止无关功能。用户 Mac 和 GitHub 实际网页查询尚未运行确认。
+
+## 插件生命周期统一总览（2026-12-12，P0 独立候选）
+- 基线 main a24950e6；#137 0524ca9 原生单宿主五项 CI 已通过，分支历史仍较主线落后；#138 c67f2d5 核心 480/480、Foundation/Chromium 交付记录验收通过，Business 待核。本窗口 product/plugin-lifecycle-overview-p0 仅重构统一目录，复用当前 /api/plugin-catalog、/api/plugins、启用快照、原安装/服务操作及 ProductShell。合并协调须保留 #137 与 #138 的 plugin-center 变更，禁止直接覆盖共享文件。
+- 候选统一展示已登记/已发现、安装版本、注册包可用版本/更新回滚、依赖与导航、真实健康观测、WebDeck DB 检查缺失或运行证明，按来源/状态/名称筛选，详情抽屉跳转原操作入口。管理操作仍由原 Supervisor、token 和二次确认约束。未新增自动初始化、安装器或升级执行器；数据库初始化与其他插件环境专项仍待 #137 迁移完成后逐项补齐。
+- 新增纯逻辑及 Chromium 断言，待真实 CI、浏览器截图与 Mac 本机验收。P0：统一三窗口集成后复验全量；P1/P2 暂停。

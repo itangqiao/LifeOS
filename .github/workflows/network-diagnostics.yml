@@ -50,6 +50,26 @@ jobs:
           LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node plugins/network-diagnostics/tests/browser-smoke.mjs "$LIFEOS_DATA_DIR/network.lifeos-plugin"
       - name: Offline dynamic configuration prototype
         run: LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node --experimental-strip-types plugins/network-diagnostics/tests/prototype-browser.mjs
+      - name: Live fixed network tasks via real local HTTP (runner only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y mtr-tiny iproute2
+          export LIFEOS_DATA_DIR="$(mktemp -d)"
+          export LIFEOS_PLUGIN_HOME="$LIFEOS_DATA_DIR/plugin-store"
+          export LIFEOS_RUNTIME_HOME="$LIFEOS_DATA_DIR/runtime-runs"
+          export LIFEOS_APPROVAL_HOME="$LIFEOS_DATA_DIR/runtime-approvals"
+          export LIFEOS_MANAGED_HOME="$LIFEOS_DATA_DIR/managed-tools"
+          node --experimental-strip-types plugins/network-diagnostics/tests/browser-fixture.ts "$LIFEOS_DATA_DIR/network.lifeos-plugin"
+          node scripts/lifeos.mjs start > "$LIFEOS_DATA_DIR/server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3000/api/modules >/dev/null; then break; fi
+            sleep 1
+          done
+          node --experimental-strip-types plugins/network-diagnostics/tests/live-product-http.mjs "$LIFEOS_DATA_DIR/network.lifeos-plugin"
       - name: Print server log on failure
         if: failure()
         run: cat /tmp/lifeos-network-server.log 2>/dev/null || true

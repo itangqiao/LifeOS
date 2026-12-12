@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { catalog } from '@/src/modules/catalog';
 import { ModuleError, type Request } from '@/src/modules/engine';
-import { readState, mutate, plan } from '@/src/modules/store';
-import { isLocalMutationOrigin } from '@/src/modules/local-origin';
+import { readState, mutate, plan } from '@/src/modules/persistence/planning-state-file';
+import { isLocalMutationOrigin } from '@/src/server/http/local-origin';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const error=(e:unknown)=>NextResponse.json({error:e instanceof ModuleError?e.message:'操作失败，请检查服务日志'}, {status:e instanceof ModuleError?e.code:500});

@@ -63,3 +63,15 @@ P2（暂停）
 
 ## I-26 协调更新（2026-12-11）
 #80 已合并5862d7f；#78 最新02f4af4 四工作流成功，实际403/403、真实官方采集和确定性 Chromium 执行/取消通过，合并42a436f。保留原审查快照作历史证据。候选 pg-boss 先独立 PG17 试验，再评估持续授权和调度接入；尚未改变运行依赖。#81 独立、#60 暂停。当前主线状态见 HANDOFF。
+
+### I-27 实测更新（2026-12-11）
+#83 2dd7c4d 已合并8fb6e17，真实 PG17+pg-boss@12.41.0 专项48634454525（job149466912364）实际授权worker、每日claim、撤销、schedule移除、cron、重启持久化、exclusive、共享收据、拒绝重放及排队取消成功。核心408/408。#84 56a60e4 专项48633705021（job149464197929）独立验证两个客户端竞争领取、旧plan重投拒绝、零重试、实际Asia/Shanghai cron。保留独立证据，优先单一 #83 适配，必要时将独有回归整合到同一专项，避免平行队列。直接版本已固定，传递依赖尚未纳入仓库冻结锁；生产连接/角色/worker运维、长任务过期与故障对账需明确；无用户自动任务启动。当前固定 handler 为 refresh，完整日报归档与入箱仍需 A 既有 daily-task 契约。
+I-28：#87/#89 已复用 A 门禁和 pg-boss 单一处理器完成完整日报隔离验收；#88 锁定实际24包依赖（artifact16487957675），MIT/Apache-2.0/ISC/(MIT OR CC0-1.0)，原npm audit 0。#90 复用D Worker并统一两个专项冻结锁，保留根pnpm lock；移除重复部署实现。最终CI及用户环境待验，外部通知关闭。
+
+I-28 收尾：#90 固定0c604dd 五工作流通过，Foundation48719013830 core149760532154 419/419，真实本机socket Worker48719013924 job149760532863 通过身份、重复进程、SIGTERM、重启、撤销、移除定义；真实PG17完整日报48719013878 job149760532420 通过归档/入箱/CAS及cron、每日claim。两个专项冻结24包安装及npm audit 0 vulnerabilities。#90 merge800222a，#86随之合并；#88 86f2522 原始提交为祖先（behind=0），已评论7610981467关闭重复PR，分支保留；#91 merge5439beb。#90 合并后主线两个专项48720679132/48720679113成功，Foundation48720679048已取消，家谱48720679168查询时运行；最新main回归仍待确认。#84独立证据保留，#60暂停。实际用户环境、peer认证、08:00真实运行仍待操作者部署验收，外部通知关闭。
+
+## WebDeck #122（2026-12-11 新授权）
+详细初审见 [WebDeck 专项](workstreams/webdeck.md)：Homarr v2.16.0 Apache-2.0（实际 LICENSE/package catalog 核查）、Mue BSD-3-Clause React 19（实际 package.json）、dnd-kit/RGL MIT 为主要候选；Homepage/nightTab/Tabliss GPL、Linkwarden/Karakeep AGPL 只做参考；Dashy/Sun-Panel 技术栈不同；Tabset NewTab 未确认许可不复制。固定源码 import graph、依赖/许可证、真实 POC/性能对照尚待；不添加依赖、不整站 fork。LifeOS 根目录暂无可见 LICENSE/NOTICE，正式分发或代码移植前确认许可与归属。
+
+## WebDeck W0 实测选型
+W0 6453ce8 已通过：Foundation 48766994729（455/455、类型/构建/application/OCI 成功；独立 AI probe HTTP403 保留），W0 48766994706/job149921131863 六组真实 Chromium pointer/keyboard、390px无横溢出、零外联；artifact16513677948（23文件、12截图）。gzip 76050/78160/78388 B，1000收藏/100当前渲染首屏中位42.4/55.8/42.1ms、JS heap 18.0/28.0/14.8MiB；Homarr 200/1000项 p95 2.253/6.927ms。仅实验切片，5次首屏、单次JS heap非RSS，Mac多标签、完整产品预算待验。选定 dnd-kit@6.3.1/sortable@10.0.0/utilities@3.2.2 + CSS Grid，Homarr c2a11834 三纯算法文件为 W2 局部复用范围（移植保留 Apache-2.0、上游来源和许可；未 vendor），Mue 仅参考。
