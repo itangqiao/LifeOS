@@ -23,6 +23,7 @@ try{
  const webdeckCard=managerGuide.locator('.recipe-card').filter({hasText:'网页收藏'});await webdeckCard.getByText('LifeOS 原生网页收藏桌面，统一宿主 HTTPS 与 PostgreSQL 17',{exact:true}).waitFor();assert.equal(await webdeckCard.getByText('生成安装包',{exact:true}).count(),0,'WebDeck uses the built-in catalog install/update path');assert.doesNotMatch(await webdeckCard.innerText(),/LIFEOS_WEBDECK_ORIGIN/);await webdeckCard.getByRole('button',{name:'一键安装网页收藏',exact:true}).waitFor();
  const nav=p=>p.getByRole('navigation',{name:'已启用应用'});
  const row=(p,a)=>p.getByRole('row').filter({hasText:a.id});
+ async function openRowMenu(row){const details=row.locator('details');if(await details.getAttribute('open')===null)await details.locator('summary').click();}
  for(const a of apps){
   await manager.getByRole('button',{name:'插件目录',exact:true}).click();
   await manager.locator('input[type=file]').setInputFiles(a.file);
@@ -158,7 +159,7 @@ try{
  assert.equal(await aiTasks.count(),0);
  await ai.unroute(base+'/api/plugins',failStatus);
  await aiTasks.waitFor({timeout:15000});
- await row(manager,apps[0]).getByRole('button',{name:'停用',exact:true}).click();
+ await openRowMenu(row(manager,apps[0]));await row(manager,apps[0]).getByRole('button',{name:'停用',exact:true}).click();
  await row(other,apps[0]).getByText('已停用',{exact:true}).waitFor();
  await ai.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});
  assert.equal(await aiTasks.count(),0);
@@ -167,16 +168,16 @@ try{
  // Explicitly observe a concurrent disable in an already-open app and management tab.
  const active=await browser.newPage();await active.goto(base+'/apps/'+apps[1].id);
  await active.locator('iframe').waitFor();
- await row(manager,apps[1]).getByRole('button',{name:'停用',exact:true}).click();
+ await openRowMenu(row(manager,apps[1]));await row(manager,apps[1]).getByRole('button',{name:'停用',exact:true}).click();
  await row(other,apps[1]).getByText('已停用',{exact:true}).waitFor();
  await nav(other).getByRole('link',{name:apps[1].name,exact:true}).waitFor({state:'detached'});
  await active.locator('iframe').waitFor({state:'detached'});await active.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
  await row(manager,apps[1]).getByRole('button',{name:'启用',exact:true}).click();
  await active.locator('iframe').waitFor();
  for(const a of apps){
-  await row(manager,a).getByRole('button',{name:'停用',exact:true}).click();
+  await openRowMenu(row(manager,a));await row(manager,a).getByRole('button',{name:'停用',exact:true}).click();
   await row(manager,a).getByText('已停用',{exact:true}).waitFor();
-  await row(manager,a).locator('details summary').click();await row(manager,a).getByRole('button',{name:'卸载',exact:true}).click();
+  await openRowMenu(row(manager,a));await row(manager,a).getByRole('button',{name:'卸载',exact:true}).click();
   await manager.getByRole('button',{name:'下一步',exact:true}).click();
   await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();
   await row(manager,a).waitFor({state:'detached'});await row(other,a).waitFor({state:'detached'});
