@@ -103,8 +103,47 @@ try{
  await w.getByRole('button',{name:'重庆永川',exact:true}).click();await capture(page,'family-reference-yongchuan-1440-light');
  await w.locator('[data-person="father"]').click();await w.getByRole('button',{name:'关闭成员详情'}).waitFor();await capture(page,'family-interactive-detail-1440-light');await page.keyboard.press('Escape');
  const calc=w.getByRole('region',{name:'称谓计算器'});await calc.getByRole('button',{name:'男',exact:true}).click();await calc.getByRole('button',{name:'爸爸',exact:true}).click();await calc.getByText(/历史记载/).waitFor();await calc.scrollIntoViewIfNeeded();await capture(page,'family-interactive-calculator-1440-light');
+ // Same cards must keep region attribution and follow the active perspective.
+ async function checkRegionalCards(fatherView, reversed=false){
+  const expected=fatherView
+   ? {pgf:['老汉儿（资料候选）','爹（历史记载）'],pgm:['暂无资料','妈（历史记载）']}
+   : {pgf:['爷（地方候选）','公（历史记载）'],pgm:['婆（地方候选）','婆婆（历史记载）']};
+  for(const [person,[luzhou,yongchuan]] of Object.entries(expected)){
+   const card=w.locator('[data-person="'+person+'"]');
+   const labels=await card.locator('small').filter({hasText:/^(四川泸州|重庆永川)：/}).allTextContents();
+   const pair=['四川泸州：'+luzhou,'重庆永川：'+yongchuan];
+   assert.deepEqual(labels,reversed?pair.reverse():pair,person+' regional labels');
+  }
+ }
+ const compareRegions=async()=>{
+  await w.getByRole('button',{name:'地区对照',exact:true}).click();
+  await w.getByLabel('地区 A').selectOption('luzhou');
+  await w.getByLabel('地区 B').selectOption('yongchuan');
+  await checkRegionalCards(false);
+ };
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:844});
+  await compareRegions();
+  await w.getByLabel('地区 A').selectOption('yongchuan');
+  await w.getByLabel('地区 B').selectOption('luzhou');
+  await checkRegionalCards(false,true);
+  await w.getByLabel('当前视角').selectOption('father');
+  await checkRegionalCards(true,true);
+  await w.getByRole('button',{name:'回到我的视角'}).click();
+  await checkRegionalCards(false,true);
+ }
+ await page.setViewportSize({width:1440,height:900});
  assert.equal((await snap(page)).version,regionBaseline,'perspective and region tabs must not write family data');
  await w.getByRole('button',{name:'标准称谓',exact:true}).click();await w.getByRole('button',{name:'添加亲属',exact:true}).click();const siblingEditor=w.getByRole('region',{name:'家谱编辑'});await siblingEditor.getByRole('button',{name:'姐姐',exact:true}).click();await siblingEditor.getByLabel('姓名',{exact:true}).fill('虚构姐姐');await siblingEditor.getByLabel('出生年份',{exact:true}).fill('1990');assert.ok(await siblingEditor.getByRole('button',{name:'预检修改'}).isDisabled());await siblingEditor.getByLabel('虚构父亲',{exact:true}).check();await siblingEditor.getByLabel('虚构母亲',{exact:true}).check();await siblingEditor.getByLabel('亲子类型',{exact:true}).selectOption('biological');await capture(page,'family-interactive-sibling-dialog');await siblingEditor.getByRole('button',{name:'预检修改'}).click();await w.getByText(/成员 13 → 14；关系 18 → 20/).waitFor();await save(w);const siblings=await snap(page),newSibling=siblings.family.people.find(p=>p.name==='虚构姐姐');assert.ok(newSibling);assert.deepEqual(siblings.family.links.filter(l=>l.to===newSibling.id).map(l=>l.from).sort(),['father','mother']);await w.locator('[data-person]').filter({hasText:'虚构姐姐'}).waitFor();
+ // Reopen the existing sibling save rather than creating a second archive mutation.
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:844});
+  w=await open(page);
+  await w.locator('[data-person]').filter({hasText:'虚构姐姐'}).waitFor();
+  await compareRegions();
+  assert.deepEqual((await snap(page)).family,siblings.family);
+ }
+ await page.setViewportSize({width:1440,height:900});
  await disable();const fixturePlan=await manager.plan(id);await manager.uninstall(id,{token:fixturePlan.token,data:'purge',confirmPurge:id});installed=false;
  console.log('Family reference visual fixture: four generations, four sides, spouse pair, dark/light and regional tabs passed.');
  console.log('Family native workspace: real initialize, relative edit, two-tab conflict, encrypted download/restore, four viewport evidence, disable, keep/reinstall and explicit UI purge passed.');

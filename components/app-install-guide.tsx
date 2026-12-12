@@ -1,4 +1,5 @@
 'use client';
+import {WebdeckLaunch} from './webdeck-readiness';
 import {useEffect,useState} from 'react';
 import {WebdeckServiceControls} from './webdeck-service-controls';
 import Link from 'next/link';
@@ -25,7 +26,7 @@ export function AppInstallGuide({snapshot,manager=false,onInstallBuiltin,onUpgra
   {manager&&r.id==='webdeck.bookmarks'&&<p className="muted">{builtin?'内置版本 '+builtin.availableVersion+' · '+(builtin.installedVersion?'已安装 '+builtin.installedVersion:'未安装'):'内置版本检查中或不可用'}</p>}
   {manager&&r.id==='webdeck.bookmarks'&&builtin?.canUpgrade&&onUpgradeBuiltin&&<button className="btn primary" disabled={busy||builtin.token!==token} onClick={()=>onUpgradeBuiltin({id:builtin.id,token:builtin.token,sha256:builtin.sha256})}>更新网页收藏</button>}
   {manager&&r.id==='webdeck.bookmarks'&&builtin?.canRollback&&onRollbackBuiltin&&<button className="btn" disabled={busy||builtin.token!==token||!builtin.rollbackSha256} onClick={()=>{if(builtin.rollbackSha256)onRollbackBuiltin({id:builtin.id,token:builtin.token,sha256:builtin.rollbackSha256});}}>回滚网页收藏注册包至 0.1.0</button>}
-  {manager&&state==='missing'&&r.id==='webdeck.bookmarks'&&onInstallBuiltin?<button className="btn primary" disabled={busy||!builtin||builtin.token!==token} onClick={()=>{if(builtin)onInstallBuiltin({id:builtin.id,token:builtin.token,sha256:builtin.sha256});}}>一键安装网页收藏</button>:state==='ready'?<Link className="btn primary" href={pluginAppHref(r.id)}>打开应用</Link>:manager?<a className="btn" href={state==='missing'?'#install-local-plugin':'#installed-plugins'}>{state==='missing'?'导入安装包':'查看安装状态'}</a>:<Link className="btn" href={'/plugins#'+(state==='missing'?'install-guide':'installed-plugins')}>{state==='missing'?'安装引导':'管理应用'}</Link>}
+  {manager&&state==='missing'&&r.id==='webdeck.bookmarks'&&onInstallBuiltin?<button className="btn primary" disabled={busy||!builtin||builtin.token!==token} onClick={()=>{if(builtin)onInstallBuiltin({id:builtin.id,token:builtin.token,sha256:builtin.sha256});}}>一键安装网页收藏</button>:state==='ready'?(r.id==='webdeck.bookmarks'?<WebdeckLaunch key={token}/>:<Link className="btn primary" href={pluginAppHref(r.id)}>打开应用</Link>):manager?<a className="btn" href={state==='missing'?'#install-local-plugin':'#installed-plugins'}>{state==='missing'?'导入安装包':'查看安装状态'}</a>:<Link className="btn" href={'/plugins#'+(state==='missing'?'install-guide':'installed-plugins')}>{state==='missing'?'安装引导':'管理应用'}</Link>}
   {manager&&r.id==='webdeck.bookmarks'&&<WebdeckServiceControls enabled={state==='ready'} locked={busy}/>}
   </div>;
  })}</div>{message&&<p role="status" className="muted">{message}</p>}</section>;
