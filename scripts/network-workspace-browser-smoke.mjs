@@ -86,7 +86,7 @@ try{
  await region.getByText('暂无地区探针收据。路由检测中可明确授权 Globalping；测量可能公开。',{exact:true}).waitFor();
  await resultTabs.getByRole('button',{name:'连接总览'}).click();
  const extraRequests=[];
- page.on('request',r=>{if(r.method()!=='GET'||!r.url().startsWith(base+'/'))extraRequests.push({method:r.method(),url:r.url()});});
+ page.on('request',r=>{if(r.method()!=='GET'||!r.url().startsWith(base+'/'))extraRequests.push({method:r.method(),origin:new URL(r.url()).origin});});
  const ok=(value,elapsedMs=12)=>({status:'ok',value,elapsedMs});
  const unavailable={status:'unavailable',reason:'FIXTURE_UNOBSERVED',elapsedMs:0};
  const failed={status:'failed',reason:'FIXTURE_TIMEOUT',elapsedMs:40};
