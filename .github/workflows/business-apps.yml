@@ -1,5 +1,7 @@
 name: Business application workspace
 on:
+  push:
+    branches: ['feat/plugin-center-compact-p0']
   pull_request:
     branches: [main]
     paths:
