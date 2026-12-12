@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server';
-import {cities,type WeatherView} from '@/src/modules/home-dashboard';
+import {cities,type WeatherView} from '@/src/features/home/model/dashboard';
 import {checkLocalRequest,readBoundedBody,RequestError} from '@/src/supervisor/web-policy';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

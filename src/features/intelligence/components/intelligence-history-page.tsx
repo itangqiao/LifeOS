@@ -1,5 +1,5 @@
 'use client';
-import {usePluginWorkspace} from './plugin-apps';
+import {usePluginWorkspace} from '@/components/plugin-apps';
 import {enabledPluginApps} from '@/src/modules/plugin-apps';
 import IntelligenceProduct from './intelligence-product';
 export default function IntelligenceHistoryPage(){

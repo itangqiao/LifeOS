@@ -27,6 +27,22 @@ async function connect(){
  instance.on('error',e=>console.error('queue fixture error:',e.message));
  await instance.start();return instance;
 }
+async function verifyCompetingClaims(primary){
+ const claimQueue='lifeos-dual-claim-fixture';
+ await primary.createQueue(claimQueue,{policy:'exclusive',retryLimit:0,expireInSeconds:60});
+ const marker={fixture:'dual-client-claim'};
+ const claimId=await primary.send(claimQueue,marker);assert.ok(claimId);
+ const peer=await connect();
+ try{
+  const [a,b]=await Promise.all([primary.fetch(claimQueue),peer.fetch(claimQueue)]);
+  const claimed=[...a,...b];
+  assert.deepEqual(claimed.map(job=>job.id),[claimId],'two clients must not both claim the same queued job');
+  assert.deepEqual(claimed[0].data,marker);
+  const owner=a.length?primary:peer;
+  await owner.complete(claimQueue,claimId,{fixture:true});
+  assert.equal((await primary.getJobById(claimQueue,claimId)).state,'completed');
+ }finally{await peer.stop()}
+}
 async function waitJob(id,state){
  const deadline=Date.now()+45000;
  while(Date.now()<deadline){const row=await boss.getJobById(queue,id);if(row?.state===state)return row;if(row&&['failed','cancelled','completed'].includes(row.state))throw Error('unexpected terminal queue state '+row.state);await delay(200);}
@@ -38,6 +54,8 @@ try{
  await s.setEnabled(manifest.id,true,(await s.status()).token);
  const data=await bindIntelligenceJob(root);
  boss=await connect();
+ await verifyCompetingClaims(boss);
+ console.log('One claim from two independent clients passed');
  await boss.createQueue(queue,{policy:'exclusive',retryLimit:0,expireInSeconds:60});
  await boss.createQueue(cronQueue,{policy:'exclusive',retryLimit:0,expireInSeconds:60});
  const next=boss.previewSchedule(INTELLIGENCE_DAILY_CRON,{tz:INTELLIGENCE_DAILY_ZONE,from:new Date('2026-12-10T00:01:00Z'),count:2});

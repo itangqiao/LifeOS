@@ -7,6 +7,17 @@ const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.js
 const dates=JSON.parse(await readFile(process.argv[2],'utf8'));
 const base='http://127.0.0.1:3000',api=base+'/api/intelligence-history',path=base+'/apps/ai.intelligence/history';
 const browser=await chromium.launch({headless:true});
+async function newLightDesktopPage(){
+ const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ // Standalone archive pages omit the shell's theme controls. Use the same
+ // preference as the product and verify it has actually been applied.
+ await page.addInitScript(()=>localStorage.setItem('lifeos-theme','light'));
+ return page;
+}
+async function openLightPage(page,url){
+ await page.goto(url);
+ await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
+}
 try{
  const res=await fetch(api+'?day='+dates.second);assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'no-store');
  const view=await res.json();assert.equal(view.digest.candidates.length,1);
@@ -17,8 +28,8 @@ try{
  for(const query of ['?path=/tmp','?day=2026-02-30','?day='+dates.first+'&day='+dates.second])assert.equal((await fetch(api+query)).status,400);
  assert.equal((await fetch(api,{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
  for(const width of [1440]){
-  const page=await browser.newPage({viewport:{width,height:900},colorScheme:'light'});
-  await page.goto(path);await page.getByRole('radio',{name:'浅色主题'}).check();
+  const page=await newLightDesktopPage();
+  await openLightPage(page,path);
   const region=page.getByRole('region',{name:'原生 AI 情报工作区'});
   const date=region.getByLabel('日报观测日期');
   await date.waitFor();await region.getByText('当日暂无采集记录。请选择已有观测日。',{exact:true}).waitFor();
@@ -34,7 +45,7 @@ try{
   await region.getByRole('button',{name:'当日采集证据'}).click();
   await detail.getByRole('heading',{name:'Fixture ChatGPT update',exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow at '+width);
-  await page.goto(base+'/apps/ai.intelligence/inbox');
+  await openLightPage(page,base+'/apps/ai.intelligence/inbox');
   const inboxRegion=page.getByRole('region',{name:'本地情报收件箱'});
   await inboxRegion.getByText(receipt.title,{exact:true}).waitFor();
   await inboxRegion.getByLabel('观测日期',{exact:true}).selectOption(receipt.day);
@@ -57,8 +68,8 @@ try{
   console.log('Native AI history and inbox same persisted candidate passed width '+width);
   await page.close();
  }
- const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
- await page.goto(path);await page.getByRole('radio',{name:'浅色主题'}).check();const region=page.getByRole('region',{name:'原生 AI 情报工作区'});await region.getByLabel('日报观测日期').waitFor();
+ const page=await newLightDesktopPage();
+ await openLightPage(page,path);const region=page.getByRole('region',{name:'原生 AI 情报工作区'});await region.getByLabel('日报观测日期').waitFor();
  const lock=join(process.env.LIFEOS_PLUGIN_HOME,'.kernel-daily','.daily-task.lock');await mkdir(lock,{mode:0o700});
  try{
   assert.equal((await fetch(api)).status,503);await region.getByRole('button',{name:'重新读取档案'}).click();await region.getByRole('alert').waitFor();
