@@ -276,3 +276,18 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 
 ## 2026-12-12 · P0 联合验收续接
 - #131 已合并 b8d7578：标准插件是最终交付形态，现有服务仅作安全迁移兼容层。A 7a8784f Foundation 475/475、Family、真实 PG17/HTTPS/Chromium 服务启停重启与数据保留成功；Business 48850837396 job150215495888 达15分钟作业上限取消，日志证明前三业务安装及 AI 收件箱通过，下一网络专项未结束，具体卡点尚未证实。B #132 2986167 核心476/476、Family、HTTPS通过，Business待；C #133 e1ded32 四项工作流均通过，Business job150223434005 实际网络/家谱/WebDeck回滚/HTTPS三插件和天气通过，部署预检和锁竞争修复通过。新主线联合CI仍待。P0：A→B→C 顺序集成，保护数据与认证；暂停新增功能与独立产品扩展。
+
+## 插件中心交付协调专项（2026-12-12，候选）
+- 用户明确批准集中插件发现、安装/更新、依赖与部署、导航、PR/分支/CI/Chromium、问题待办和多窗口交付；复用现有 Supervisor/页面/API，采用 1Panel 分层表格与详情抽屉。基线 main a24950e6，#130/#132/#133 已合并，联合 Business 48857480769 attempt2 通过；此前 response.text() 偶发超时仍为已知风险，main tree bd75ed68 与验收树一致。
+- 在途 #134–#137 为 WebDeck 标准插件实际迁移，#137 涉及 plugin-center、app-install-guide、API、CSS；本专项独立分支 product/plugin-delivery-center-p0，仅在插件中心接入新增交付 Tab，不接管 WebDeck 的业务/服务修改。整合时保留 #137 生命周期接口和本 Tab，公共文档由集成窗口协调。
+- 候选：交付任务按插件、窗口、优先级、状态、PR 与人工验收记录；同插件多窗口进行中/阻塞提示、全局 revision 防覆盖；固定公开仓库 GitHub 只读查询 PR 当前 head、CI 和实际 job step 结论，人工验收与 CI 分离，提交变更时提示复核。私有 .kernel-delivery 记录独立于安装/卸载，无 GitHub 写入、凭据、任意命令或 DB 变更。核心与 Chromium 新增测试待实际 CI。
+- P0：①本候选真实核心/typecheck/build/Chromium、跨窗口冲突与四视口验收；②统一生命周期总览、所有插件安装/依赖/运行环境/初始化与更新适配，待 #137 迁移稳定后实现，保留显式授权和备份；③补齐分支/PR 自动发现、验收证据历史与交付全局摘要，保持状态与来源真实。P1 视觉与历史增强；P2 停止无关功能。用户 Mac 和 GitHub 实际网页查询尚未运行确认。
+
+## P0 实际 CI 与并行协调（2026-12-12）
+- #138 e25fb73：Foundation 48865098456 核心 479/479、typecheck/build 已通过，application job150266122024 在详情抽屉交付状态 accessible name 精确匹配失败；新增显式 aria-label，保留原 selectOption 断言。OCI job150266121592 在 Docker Hub auth.docker.io 拉取 busybox 认证请求超时，不修改执行器或放宽门禁。Business 48865098457、Family 48865098537 通过。新提交 CI 待验。
+- 安全审查：更换已保存任务的插件/PR 必须清空旧人工验收与证据并重新记录，服务端与 UI 双重校验；拒绝后原记录保持完整，补核心测试。此前私有权限、symlink 拒绝、revision 并发及真实 head 查询 fixture 均通过；真实 GitHub 页面查询尚待。
+- #137 0524ca9 五项 CI 成功，HTTPS job150248210646 真实原生单 HTTPS 宿主、旧账号/数据、React UI、启停/重启、停用自动停止与保留重装通过。#137 base 仍早于当前 main，保持 Draft，由迁移窗口负责对齐和清理；本专项暂不改共享生命周期接口。P0：先验收 #138、协调 #137 最新基线与最终合并，再整合生命周期总览、实际部署状态；不新增业务。Mac 本机未验。
+
+## #138 联合 CI 复验（2026-12-12）
+- c67f2d5 Foundation 48866250685 成功，480/480、真实 application job150270233491 交付持久化、筛选、抽屉、跨窗口冲突、旧 revision 拒绝通过；Family 48866250745 成功。Business 48866250674 job150270233058 在原家谱 fixture line68 遇到 store locked；此前网络实际 runner 已通过。仅将 fixture 的 FilesystemSupervisor 使用与 Web API/网络 fixture 相同的 500ms 有界等待，保留所有断言、不修改生产锁和业务数据。新 CI 待验。
+- B 独立 #139 072593d 复用统一目录和现有状态接口；C 核实真实 PR/Actions REST 结构，当前 Linux 容器 api.github.com DNS 不可用；站内实际 live 查询需 CI。#137 保持独立集成窗口，禁止覆盖共享文件。
