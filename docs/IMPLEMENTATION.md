@@ -1,5 +1,7 @@
 # 实现状态
 
+2026-12-12 · 当前 WebDeck 交付状态：#142 已将认证/PG17 运行与运维依赖迁入 `plugins/webdeck/runtime/` 并删除旧 `services/webdeck/`；#143 已同步部署指南与验收记录。主线 `a8bab28` 的 Foundation CI `48907623933` 四项成功。自动化 fixture 已验收；个人 Mac、真实账号、收藏数据和本机 HTTPS/PG17 仍待操作者现场验收，执行顺序以 [SETUP](SETUP.md#webdeck-正式本机部署) 与 [HANDOFF](HANDOFF.md) 为准。以下早期状态为历史记录。
+
 2026-12-11 · 产品化整改：见 [逐项验收基线](PRODUCT_ACCEPTANCE.md)。已审查固定主线三业务静态入口、已有业务实现目录及任务/调度组件；候选将现有 AI 操作移入已启用情报页，静态沙箱保留。未执行本轮 CI 或用户浏览器验收；网络/家谱正式动态入口、全站统一 Shell、日报历史/收件箱体验仍待整改。
 
 2026-12-10 · V0.1 Foundation 开发分支
