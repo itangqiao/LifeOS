@@ -1,8 +1,10 @@
+# 路线图
+
 ## WebDeck #142/#143 标准插件交付与本机验收（P0）
 
 2026-12-12 当前主线 `a8bab28`：#142 合并提交 `fb731cd` 已将 Better Auth、PostgreSQL 适配器、初始化/迁移/只读预检及 HTTPS/PG smoke 归属 `plugins/webdeck/runtime/`，旧 `services/webdeck/` 已删除；#143 合并提交 `a8bab28` 已修正部署指南锚点、当前验收证据及历史候选标记。#143 PR CI `48907596712` 成功；合并后主线 Foundation CI `48907623933` 四项全部成功（core、intelligence-live-probe、application、oci-experiment）。CI 使用隔离 fixture 账号与数据库。个人 Mac、真实账号、既有收藏和本机证书/PG17 尚未验收。
 
-- 当前唯一部署入口：[SETUP](SETUP.md#webdeck-正式本机部署)；只按该指南操作，旧 `services/webdeck`、旧双域和独立服务命令均为历史方案。
+- 当前唯一部署入口：[SETUP](docs/SETUP.md#webdeck-正式本机部署)；只按该指南操作，旧 `services/webdeck`、旧双域和独立服务命令均为历史方案。
 - [x] 标准插件原生宿主、统一 HTTPS、插件生命周期、运行时依赖归属、删除旧独立服务目录；自动化 PG17/HTTPS/Chromium fixture 已通过。
 - [x] #142、#143 合并；最新主线 Foundation CI 4/4 通过。
 - [ ] P0 用户 Mac：先核对分支/工作区/进程，再备份插件存储、WebDeck PG17 auth/业务 schema、私有配置/证书/密钥，并验证备份可恢复。
