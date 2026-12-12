@@ -1,5 +1,9 @@
 # 测试与验收
 
+## 插件管理 UI 精简验收（候选）
+
+Foundation 复用现有 `scripts/plugin-browser-smoke.mjs` 与隔离 fixture，增加 `LIFEOS_PLUGIN_UI_VISUAL_DIR` 并归档 `plugin-ui-chromium`。1440/1280/390/320 深浅主题已安装页共 8 张，1280/390 详情共 4 张，1440 目录和更新共 4 张；总计 16 张，禁止上传个人数据。原安装、启停、CSP、保留重装、清除二次确认、任务授权/取消、并发收据断言保留。CI 证据与人工截图审阅通过后方可提交 PR，Business/HTTPS 联合验证仍需完成。
+
 本地运行 pnpm test、pnpm typecheck、pnpm build。
 
 Foundation CI 使用标准 Ubuntu runner，core job 包含模块状态、持久化及本机来源校验测试；application job 安装依赖、上传锁文件、类型检查、生产构建、本机 HTTP smoke test（含合法写入及拒绝跨来源写入）。
