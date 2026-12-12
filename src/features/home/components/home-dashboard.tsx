@@ -1,9 +1,10 @@
 'use client';
 import {useEffect,useState,useRef,type FormEvent,type ReactNode} from 'react';
 import {CalendarDays,CloudSun,ListTodo,Hourglass,ChartNoAxesCombined,StickyNote,Bookmark,Plus,Trash2} from 'lucide-react';
-import {beijingDate,timeProgress,daysUntil,safeBookmark,readDashboard,emptyDashboard,type DashboardData,type WeatherView,cities} from '@/src/modules/home-dashboard';
+import {beijingDate,timeProgress,daysUntil,safeBookmark,type WeatherView,cities} from '../model/dashboard';
+import {requestHomeWeather} from '../api/weather';
+import {useHomeDashboardStorage} from '../hooks/use-home-dashboard-storage';
 
-const storageKey='lifeos.home.dashboard.v1';
 function Widget({name,icon,children}:{name:string;icon:ReactNode;children:ReactNode}){return <section className="panel life-widget" aria-label={name}><h2>{icon}{name}</h2>{children}</section>;}
 function Calendar({now}:{now:Date|null}){
  if(!now)return <p className="muted">读取本地时间…</p>;
@@ -14,29 +15,20 @@ function Weather({city,save,ready,revision}:{city:string;save:(city:string)=>voi
  const [result,setResult]=useState<WeatherView|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);const controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>controller.current?.abort(),[city,revision]);
  async function query(){if(busy||!city)return;const c=new AbortController();controller.current=c;setBusy(true);setError('');setResult(null);const timer=setTimeout(()=>c.abort(),12000);
- try{const r=await fetch('/api/home-weather',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({city}),signal:c.signal});if(!r.ok)throw Error();const v=await r.json() as WeatherView;if(!c.signal.aborted)setResult(v);}
+ try{const v=await requestHomeWeather(city,c.signal);if(!c.signal.aborted)setResult(v);}
  catch{if(controller.current===c)setError('天气暂不可读取，请稍后重试。');}finally{clearTimeout(timer);if(controller.current===c)setBusy(false);}}
  return <><div className="life-form"><label>城市 <select aria-label="天气城市" disabled={!ready||busy} value={city} onChange={e=>{setResult(null);setError('');save(e.target.value);}}><option value="">请选择</option>{Object.entries(cities).map(([id,c])=><option value={id} key={id}>{c.name}</option>)}</select></label><button className="btn" disabled={!ready||!city||busy} onClick={()=>void query()}>{busy?'查询中…':'查询天气'}</button></div>
  {error&&<p role="alert" className="alert error">{error}</p>}{result&&result.city===city?<><div className="life-clock">{result.temperature}°C</div><p>天气代码 {result.code} · 湿度 {result.humidity}%</p><div className="life-weather-days">{result.days.map(d=><div key={d.day}><small>{d.day.slice(5)}</small><strong>{d.low}° / {d.high}°</strong><span>降水 {d.rain}%</span></div>)}</div><p className="muted life-caption">模型观测 {result.time} · 城市当地时间</p></>:<p className="muted">选择城市后主动查询。仅发送城市中心坐标。</p>}
  <small className="muted">天气来源：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small></>;
 }
 export default function HomeDashboard({revision}:{revision:number}){
- const [now,setNow]=useState<Date|null>(null),[data,setData]=useState<DashboardData>(emptyDashboard),[ready,setReady]=useState(false),[error,setError]=useState(''),[task,setTask]=useState(''),[goal,setGoal]=useState(''),[date,setDate]=useState(''),[name,setName]=useState(''),[url,setUrl]=useState('');
- const current=useRef(data);
+ const [now,setNow]=useState<Date|null>(null),[task,setTask]=useState(''),[goal,setGoal]=useState(''),[date,setDate]=useState(''),[name,setName]=useState(''),[url,setUrl]=useState('');
+ const {data,ready,error,setError,current,readLocal,save}=useHomeDashboardStorage();
  useEffect(()=>{const tick=()=>setNow(new Date());tick();const t=setInterval(tick,1000);return()=>clearInterval(t);},[]);
  const [noteDraft,setNoteDraft]=useState<string|null>(null);
- function readLocal(){
-  try{
-   const raw=localStorage.getItem(storageKey);
-   const next=raw===null?emptyDashboard:readDashboard(JSON.parse(raw));
-   current.current=next;setData(next);setError('');setReady(true);
-  }catch{setError('本地仪表盘数据无法读取，已暂停写入，原始记录保留。');}
- }
- useEffect(readLocal,[]);
  function saveNote(note:string){
   setNoteDraft(save({...current.current,note})?null:note);
  }
- function save(next:DashboardData){if(!ready)return false;try{localStorage.setItem(storageKey,JSON.stringify(next));current.current=next;setData(next);setError('');return true;}catch{setError('本地保存失败，原有记录保留。');return false;}}
  function addTask(e:FormEvent){e.preventDefault();if(task.trim()&&data.tasks.length<100&&save({...current.current,tasks:[...current.current.tasks,{id:crypto.randomUUID(),text:task.trim(),day:beijingDate(new Date()).toISOString().slice(0,10),done:false}]}))setTask('');}
  function addGoal(e:FormEvent){e.preventDefault();if(goal.trim()&&daysUntil(date,new Date())!==null&&data.goals.length<50&&save({...current.current,goals:[...current.current.goals,{id:crypto.randomUUID(),text:goal.trim(),date}]})){setGoal('');setDate('');}}
  function addLink(e:FormEvent){e.preventDefault();const link=safeBookmark(url);if(!link){setError('收藏地址须为有效 HTTP 或 HTTPS URL。');return;}if(name.trim()&&data.links.length<50&&save({...current.current,links:[...current.current.links,{id:crypto.randomUUID(),name:name.trim(),url:link}]})){setName('');setUrl('');}}

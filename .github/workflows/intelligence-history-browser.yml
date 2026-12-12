@@ -7,8 +7,7 @@ on:
     paths:
       - 'app/apps/ai.intelligence/history/**'
       - 'app/api/intelligence-history/**'
-      - 'components/intelligence-product.tsx'
-      - 'components/intelligence-history-page.tsx'
+      - 'src/features/intelligence/**'
       - 'src/supervisor/intelligence-history-view.ts'
       - 'plugins/ai-intelligence/src/product-workspace.ts'
       - 'scripts/ai-history-browser-*'

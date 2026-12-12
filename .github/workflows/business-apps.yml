@@ -5,6 +5,9 @@ on:
     paths:
       - 'app/**'
       - 'components/**'
+      - 'src/components/**'
+      - 'src/features/**'
+      - 'src/shell/**'
       - 'src/modules/plugin-apps.ts'
       - 'src/supervisor/**'
       - 'plugins/**'
@@ -13,7 +16,6 @@ on:
       - 'scripts/webdeck-https-compat-smoke.mjs'
       - 'src/supervisor/https-host.mjs'
       - 'scripts/home-weather-browser-smoke.mjs'
-      - 'src/modules/home-dashboard.ts'
       - 'scripts/family-workspace-browser-smoke.mjs'
       - '.github/workflows/business-apps.yml'
   workflow_dispatch:
