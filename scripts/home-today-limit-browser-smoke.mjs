@@ -59,6 +59,7 @@ try{
    if(scenario.history){
     // An explicit click is still the only thing that removes eligible history.
     await cleanup.click();
+    await page.waitForFunction(()=>window.fixtureWrites===1);
     assert.equal(await page.evaluate(()=>window.fixtureWrites),1);
     assert.deepEqual(await stored(),[]);
     assert.equal(await input.inputValue(),'合成新事项');
