@@ -2,6 +2,8 @@
 
 ## 2026-12-12 · WebDeck 标准插件安装引导收敛（#145）
 
+网页收藏：管理行与安装引导在原生入口就绪后才提供打开操作；入口按配置缺失、地址不符、访问受限或服务不可用分别提示，可重新检查。未改认证、部署和数据逻辑。
+
 - 插件中心 WebDeck 描述改为 LifeOS 原生标准插件；删除其通用手动打包折叠项，保留可信内置目录一键安装/更新和宿主服务管理。
 - 将旧 `LIFEOS_WEBDECK_ORIGIN` 指引替换为统一 `LIFEOS_HTTPS_ORIGIN/KEY/CERT` 与专用 PG17/认证配置；补充单测及真实 Chromium 安装引导断言。
 - PR #145 Foundation workflow `48917224916` 与 Business Apps/Chromium workflow `48917225015` 总体成功；独立 AI 外部来源探测 HTTP 403 单独记录。合并后主线 Foundation CI `48917655222` 四项全部成功。

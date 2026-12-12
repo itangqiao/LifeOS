@@ -2,6 +2,8 @@
 
 ## WebDeck #142–#145 标准插件交付与本机验收（P0）
 
+WebDeck 入口：启用且无有效 HTTPS、当前地址不符或原生服务不可用时不得挂载工作区。修复后点「重新检查入口」，仅同源原生服务探测通过才可进入。已通过隔离 Chromium 模拟验证，非真实账号验收。
+
 2026-12-12 产品代码基线 `8884ca20`：#142 合并提交 `fb731cd` 已将 Better Auth、PostgreSQL 适配器、初始化/迁移/只读预检及 HTTPS/PG smoke 归属 `plugins/webdeck/runtime/`，旧 `services/webdeck/` 已删除；生产服务由 LifeOS 原生宿主管理。#143 稳定了正式部署指南锚点和验收证据；#144 同步了交接、路线图、产品验收和 WebDeck 专项状态；#145 清理了插件中心旧手动打包/旧环境变量说明，统一显示内置目录安装与更新。#145 的 Foundation workflow `48917224916` 与 Business Apps/Chromium workflow `48917225015` 总体成功；其中独立 AI 外部来源探测曾返回 HTTP 403，未影响确定性测试。合并后主线 Foundation CI `48917655222` 四项全部成功。自动化浏览器使用隔离 fixture 账号和数据库；个人 Mac、真实账号、既有收藏及本机证书/PG17 尚未验收。 #138 (`443f18a0`)、#140 (`5c695f2`) 与 #139 (`8884ca20`) 已依次合并，交付中心、GitHub 实时交付证据和统一生命周期总览均进入主线；各 PR 的 Foundation、Business Apps/Chromium 及适用的 Family integration 验收通过。合并后主线 Foundation CI `48927343620` 全部通过。
 
 - 当前唯一部署入口：[SETUP](SETUP.md#webdeck-正式本机部署)；旧 `services/webdeck`、旧双域、`LIFEOS_WEBDECK_ORIGIN` 和独立服务命令均为历史方案。
