@@ -1,0 +1,60 @@
+name: Docs site
+on:
+  pull_request:
+    paths: ['docs-site/**', 'docs/**', 'README.md', 'ROADMAP.md', '.github/workflows/docs-site.yml']
+  push:
+    branches: [main]
+    paths: ['docs-site/**', 'docs/**', 'README.md', 'ROADMAP.md', '.github/workflows/docs-site.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: docs-site-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs-site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --workspaces=false
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Actual desktop Chromium
+        run: |
+          npm start > "$RUNNER_TEMP/docs-server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3101/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3101/ >/dev/null
+          npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docs-chromium
+          path: docs-site/evidence/*.png
+          if-no-files-found: warn
+      - name: Docker static deployment smoke
+        run: |
+          docker build -t docs-site-smoke .
+          cid=$(docker run -d --rm -p 127.0.0.1:3199:80 docs-site-smoke)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3199/ > /tmp/docs-home.html; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3199/ > /tmp/docs-home.html
+          grep -q 'LifeOS' /tmp/docs-home.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3199/__missing_docs_test__)" = 404
+      - name: Server log
+        if: failure()
+        run: cat "$RUNNER_TEMP/docs-server.log" 2>/dev/null || true

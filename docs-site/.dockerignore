@@ -1,0 +1,6 @@
+node_modules
+.source
+dist
+evidence
+.git
+.env*

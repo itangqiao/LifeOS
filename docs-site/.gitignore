@@ -1,0 +1,6 @@
+content/
+.source/
+dist/
+node_modules/
+evidence/
+.vite/
