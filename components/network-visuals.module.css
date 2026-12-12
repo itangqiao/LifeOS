@@ -142,3 +142,8 @@
 .asnPath button small{color:var(--muted)}
 .asnPath button strong{color:var(--primary);font-variant-numeric:tabular-nums}
 @media(max-width:820px){.probeGrid{grid-template-columns:1fr}}
+
+.probeMetrics dt{min-width:0;overflow-wrap:anywhere}
+.probeMetrics dd{flex-shrink:0;white-space:nowrap}
+.regionScrollHint{display:none;color:var(--muted);font-size:12px}
+@media(max-width:820px){.regionScrollHint{display:block}}
