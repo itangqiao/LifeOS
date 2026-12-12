@@ -4,7 +4,7 @@
 
 ## 本地验证
 
-锁文件候选由 Docs site CI 生成并需复核后提交；提交前仅用于试验，正式部署必须使用固定锁文件。
+正式锁文件已从实际 npm ci 验证的 CI 产物精确入库；后续构建使用 npm ci，不再自动解析依赖。
 
 ```sh
 cd docs-site
@@ -32,3 +32,9 @@ Run 49021519846：npm ping、独立锁候选 16636971749、npm ci、8 篇原文�
 ## 第二轮实际 CI（2026-12-13）
 
 Run 49022122105：依赖解析、npm ci、静态构建、Chromium 安装均成功；真实 1440px 浅色首页已下载复核，左侧导航、正文及右侧目录正常。正文相对链接导航请求带 .md 后缀，RSC 返回 404，导致目标页断言超时；搜索和 Docker 尚未执行。修复生成期 Markdown 链接映射（保留原文、锚点和发布白名单）。精确锁候选 16637650034（449 条 packages、registry npmjs.org），ZIP 及原始文件 SHA-256 已核验：`177f5b49e573ba863dbaf171c4db3645608ce3f7ac22d4ab38db6678ec4eb5c9`；Git blob `eda5f3af5f15ac5445add0cf90831cf08cb83d22`。本环境已取得原始文件但连接器写入接口仅接受文本/base64 参数；临时只读 CI 步骤从固定 run 下载原产物、校验哈希并提供公开依赖元数据的字节交接，不重新解析依赖；正式锁入库后删除临时步骤及 actions:read 权限。当前新修复仍待验收，保持 Draft。
+
+## 第三轮实际 CI（2026-12-13）
+
+Run 49022822986：精确锁 SHA-256/Git blob 校验、npm ci、静态构建、原 Markdown 相对链接均通过。真实 Chromium 首页、产品页、正文搜索结果截图三张已人工复核（artifact 16637118284，ZIP SHA-256 验证通过），Docker 镜像构建、HTTP 首页及缺失路径 404 均通过。
+
+锁文件原始字节通过已校验 CI 日志转移，Git blob `eda5f3af5f15ac5445add0cf90831cf08cb83d22` 与候选一致，SHA-256 `177f5b49e573ba863dbaf171c4db3645608ce3f7ac22d4ab38db6678ec4eb5c9`。本次正式提交锁文件，删除临时 artifact 下载、base64 日志及 actions:read 权限。最新提交仍需正常 CI；保持 Draft，未合并及未公网部署。Mac/1Panel 实机未验证。
