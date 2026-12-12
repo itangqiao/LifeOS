@@ -103,7 +103,7 @@ try{
   {country:'SG',city:'Fixture SG',network:'Fixture network',asn:null,status:'offline',failureSource:null,address:null,stats:null,hops:[]}
  ]};
  report.asn={checkedAt:report.checkedAt,lookupEnabled:false,eligible:0,queried:0,lookups:[],paths:[{label:'mtr IPv4',target:'192.0.2.8',hops:[{hop:1,ip:'192.0.2.1',asns:[],source:'unconfirmed',networks:[]}],recognized:[],commercialGrade:'unconfirmed',returnPath:'unconfirmed'},{label:'Globalping HK Fixture HK',target:'192.0.2.8',hops:[{hop:1,ip:'192.0.2.1',asns:[64512],source:'Globalping',networks:[]},{hop:2,ip:null,asns:[],source:'unconfirmed',networks:[]},{hop:3,ip:'192.0.2.8',asns:[64513,64514],source:'Globalping',networks:[]}],recognized:[],commercialGrade:'unconfirmed',returnPath:'unconfirmed'}]};
- const fixture={...receipt,events,result:{request:receipt.request,state:'completed',events,report}};
+ let fixture={...receipt,events,result:{request:receipt.request,state:'completed',events,report}};
  const receiptUrl=base+'/api/network-task?id='+plan.id;
  await page.route(receiptUrl,route=>route.fulfill({json:fixture}));
  await region.getByText('隔离测试样本',{exact:true}).first().waitFor();
@@ -197,6 +197,44 @@ try{
    }
   }
  }
+ stage('fixture-only RIPEstat positive evidence');
+ // Distinct isolated UI receipt. Documentation addresses/private ASNs are
+ // intentionally fictional; no real RIPEstat request or mutation is made.
+ const authorizedRequest={kind:'route',tool:'mtr',family:4,remote:true,asn:true};
+ const lookupRows=[{ip:'198.51.100.1',result:ok({prefix:'198.51.100.0/24',asns:[64520,64521]},18)},{ip:'192.0.2.8',result:failed}];
+ const localPath={...report.asn.paths[0],hops:[
+  {hop:1,ip:'192.0.2.1',asns:[],source:'unconfirmed',networks:[]},
+  {hop:2,ip:null,asns:[],source:'unconfirmed',networks:[]},
+  {hop:3,ip:'198.51.100.1',asns:[64520,64521],source:'RIPEstat',networks:[]},
+  {hop:4,ip:'192.0.2.8',asns:[],source:'unconfirmed',networks:[]}
+ ]};
+ const authorizedReport={...report,asn:{...report.asn,lookupEnabled:true,eligible:2,queried:2,lookups:lookupRows,paths:[localPath,...report.asn.paths.slice(1)]}};
+ fixture={...fixture,request:authorizedRequest,result:{...fixture.result,request:authorizedRequest,report:authorizedReport}};
+ await page.setViewportSize({width:1440,height:900});
+ await resultTabs.getByRole('button',{name:'地区与 ASN'}).click();
+ await asn.getByText('RIPEstat 已授权 · 查询 2 / 2',{exact:true}).waitFor();
+ const localAsn=asn.getByRole('region',{name:'mtr IPv4 ASN 路径',exact:true});
+ const positive=localAsn.getByRole('button',{name:/TTL 3 AS64520 \/ AS64521/});
+ await positive.getByText('RIPEstat 起源 ASN',{exact:true}).waitFor();
+ await positive.click();
+ await drawer.getByRole('heading',{name:'mtr IPv4 · 第 3 跳归属',exact:true}).waitFor();
+ await drawer.getByText('地址前缀',{exact:true}).waitFor();
+ await drawer.getByText('198.51.100.0/24',{exact:true}).waitFor();
+ await drawer.getByText('RIPEstat',{exact:true}).waitFor();
+ for(const value of ['64520','64521'])assert.equal(await drawer.getByText(value,{exact:true}).count(),2);
+ if(visualDir)await page.screenshot({path:join(visualDir,'network-fixture-ripestat-positive-detail.png'),fullPage:true,animations:'disabled'});
+ await drawer.getByRole('button',{name:'关闭',exact:true}).click();
+ const unsuccessful=localAsn.getByRole('button',{name:/TTL 4 未确认/});
+ await unsuccessful.click();
+ await drawer.getByRole('heading',{name:'mtr IPv4 · 第 4 跳归属',exact:true}).waitFor();
+ await drawer.getByText('FIXTURE_TIMEOUT',{exact:true}).waitFor();
+ assert.equal(await drawer.getByText('地址前缀',{exact:true}).count(),0);
+ await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+ await localAsn.getByRole('button',{name:/TTL 2 未确认/}).click();
+ await drawer.getByRole('heading',{name:'mtr IPv4 · 第 2 跳归属',exact:true}).waitFor();
+ assert.equal(await drawer.getByText('地址前缀',{exact:true}).count(),0);
+ await drawer.getByRole('button',{name:'关闭',exact:true}).click();
+ console.log('Network RIPEstat fixture: consent, matched origin prefix, multiple ASN, failed lookup and unanswered hop passed.');
  assert.deepEqual(extraRequests,[],'regional and ASN result rendering must not initiate extra network requests or mutations');
  await page.unroute(receiptUrl); // Restore authoritative read before disable.
  await manager.setEnabled(id,false,(await manager.status()).token);
