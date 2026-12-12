@@ -14,6 +14,10 @@
 - #84（pg-boss 隔离实验）与 #60（家谱 SQL 预研）保持暂停，不阻塞 WebDeck 本机部署。
 - P1/P2 暂停；本阶段停止新增 WebDeck 业务功能与重复架构扩展。
 
+## 2026-12-12 · 插件卸载范围提示
+
+仅模拟卸载计划：网页收藏无专属文件时不得暗示已删除收藏；家谱仅在计划列明时提示档案；父子级仅列实际文件归属。检查默认保留、错误 ID 阻断、正确 ID 后可确认，随后取消，不执行卸载。
+
 ## WebDeck 原生交付与旧架构清理（P0）
 2026-12-12 #137 5e44ca4 五项 CI 全绿；真实 PG17/HTTPS Job 150242010229 验证既有账号、原生 React、无 iframe、单一 HTTPS、无独立监听、启停重装。基于该验收删除独立服务、构建和 UI 回退，原生为唯一生产模式。LifeOS 启动时配置 LIFEOS_HTTPS_ORIGIN、LIFEOS_HTTPS_KEY、LIFEOS_HTTPS_CERT；保留 WEBDECK_DATABASE_URL、WEBDECK_AUTH_DATABASE_URL、WEBDECK_AUTH_SECRET 和离线初始化/迁移/预检，旧 WEBDECK_ORIGIN、WEBDECK_TLS_*、LIFEOS_WEBDECK_* 不再作为产品入口（旧 managed 配置明确提示迁移）。保留两套 PG 运行角色和所有数据；原用户重新登录，不自动迁移 cookie。统一宿主代理仍剥离非插件请求 cookie，固定插件 API 接管认证。独立 React/esbuild 锁与构建删除；Playwright 固定版本作为纯测试依赖，原有真实拖拽/导入导出/移动/尺寸等用例迁到原生生产 launcher，同一既有账号数据进行停用/重装/端口保护回归。保留隔离旧认证路径仅用于兼容回归，生产不暴露；保留唯一实际需要的 Better Auth/PG 驱动及离线操作工具。新 SHA 必须完成全量 CI 和真实截图，未通过前保持 Draft，禁止删库/提前合并。
 
