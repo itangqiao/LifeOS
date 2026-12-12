@@ -8,9 +8,9 @@
     "node": ">=22.16.0"
   },
   "scripts": {
-    "dev": "node scripts/lifeos.mjs dev",
+    "dev": "node --experimental-strip-types scripts/lifeos.mjs dev",
     "build": "next build",
-    "start": "node scripts/lifeos.mjs start",
+    "start": "node --experimental-strip-types scripts/lifeos.mjs start",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "plugin:validate": "node --experimental-strip-types scripts/plugin-validate.ts",
@@ -36,7 +36,10 @@
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "lucide-react": "^0.468.0"
+    "lucide-react": "^0.468.0",
+    "@dnd-kit/core": "6.3.1",
+    "@dnd-kit/sortable": "10.0.0",
+    "@dnd-kit/utilities": "3.2.2"
   },
   "devDependencies": {
     "typescript": "^5.8.3",

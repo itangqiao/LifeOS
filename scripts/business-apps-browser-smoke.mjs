@@ -19,6 +19,7 @@ try{
  await home.goto(base);await other.goto(base+'/plugins');
  const dashboard=home.getByRole('region',{name:'生活仪表盘'});await dashboard.getByRole('region',{name:'时间与日历'}).waitFor();assert.equal(await home.getByRole('region',{name:'业务插件安装引导'}).count(),0);
  const managerGuide=manager.getByRole('region',{name:'业务插件安装引导'});await managerGuide.getByText('生成安装包',{exact:true}).first().click();await managerGuide.getByText('复制生成命令',{exact:true}).first().waitFor();
+ const webdeckCard=managerGuide.locator('.recipe-card').filter({hasText:'网页收藏'});await webdeckCard.getByText('LifeOS 原生网页收藏桌面，统一宿主 HTTPS 与 PostgreSQL 17',{exact:true}).waitFor();assert.equal(await webdeckCard.getByText('生成安装包',{exact:true}).count(),0,'WebDeck uses the built-in catalog install/update path');assert.doesNotMatch(await webdeckCard.innerText(),/LIFEOS_WEBDECK_ORIGIN/);await webdeckCard.getByRole('button',{name:'一键安装网页收藏',exact:true}).waitFor();
  const nav=p=>p.getByRole('navigation',{name:'已启用应用'});
  const row=(p,a)=>p.getByRole('row').filter({hasText:a.id});
  for(const a of apps){
