@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { readFile,writeFile,access,rm } from 'node:fs/promises';
+import { readFile,writeFile,access,rm,mkdir } from 'node:fs/promises';
 const require=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'));
 const {chromium}=require('playwright');
 let received=0;
@@ -179,6 +179,40 @@ try{
  await writeFile(note,'retained through reinstall');
  await row.getByRole('button',{name:'启用',exact:true}).click();
  await row.getByText('已启用',{exact:true}).waitFor();
+ if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR){
+  const dir=process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR;await mkdir(dir,{recursive:true});
+  const visual=await browser.newPage({viewport:{width:1440,height:900}});
+  try{
+   for(const width of [1440,1280,390,320]){
+    await visual.setViewportSize({width,height:width<=390?844:900});
+    await visual.goto('http://127.0.0.1:3000/plugins');
+    const installed=visual.locator('#installed-plugins');await installed.getByRole('row').filter({hasText:'ci.web'}).getByText('已启用',{exact:true}).waitFor();
+    for(const theme of ['dark','light']){
+     await visual.getByRole('radio',{name:theme==='dark'?'深色主题':'浅色主题'}).check();
+     await visual.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
+     assert.ok(await visual.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+     assert.equal(await visual.locator('.plugin-health-copy').count(),0);
+     assert.equal(await visual.locator('#install-local-plugin').count(),0);
+     assert.deepEqual(await visual.getByRole('group',{name:'插件管理分类'}).getByRole('button').allTextContents(),['已安装','插件目录','可用更新']);
+     assert.equal(await installed.getByRole('button',{name:'开发者预览',exact:true}).count(),0);
+     await visual.screenshot({path:join(dir,'installed-'+width+'-'+theme+'.png'),fullPage:true,animations:'disabled'});
+     if(width===1280||width===390){
+      await installed.getByRole('button',{name:'Web smoke',exact:true}).click();
+      const detail=visual.getByRole('dialog',{name:'插件生命周期抽屉'});await detail.getByRole('region',{name:'生命周期详情'}).waitFor();
+      await visual.screenshot({path:join(dir,'detail-'+width+'-'+theme+'.png'),animations:'disabled'});await detail.getByRole('button',{name:'关闭详情'}).click();
+     }
+     if(width===1440){
+      await visual.getByRole('button',{name:'插件目录',exact:true}).click();await visual.getByRole('region',{name:'统一插件目录'}).getByText('ci.web',{exact:true}).waitFor();
+      await visual.screenshot({path:join(dir,'catalog-'+theme+'.png'),fullPage:true,animations:'disabled'});
+      await visual.getByRole('button',{name:'可用更新',exact:true}).click();await visual.getByText('当前可信内置注册包暂无可执行更新。',{exact:true}).waitFor();
+      await visual.screenshot({path:join(dir,'updates-'+theme+'.png'),fullPage:true,animations:'disabled'});
+      await visual.getByRole('button',{name:'已安装',exact:true}).click();await installed.getByRole('row').filter({hasText:'ci.web'}).waitFor();
+     }
+    }
+   }
+  }finally{await visual.close();}
+  console.log('Plugin manager actual Chromium fixture: 16 deep/light screenshots, responsive layout and contextual controls.');
+ }
  // Actual workspace navigation: management state, home, direct route and disable in another tab.
  const appNav=page.getByRole('navigation',{name:'已启用应用'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor();
