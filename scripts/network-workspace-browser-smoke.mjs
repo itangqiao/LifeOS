@@ -8,6 +8,9 @@ const base='http://127.0.0.1:3000',root=process.env.LIFEOS_PLUGIN_HOME,id='netwo
 assert.ok(root&&process.argv[2]);
 const manager=new FilesystemSupervisor(root,undefined,undefined,500);
 const stage=(name)=>console.log('Network workspace stage: '+name);
+// Desktop is the supported product scope. Preserve historical mobile coverage as an explicit opt-in.
+const mobileVisual=process.env.LIFEOS_MOBILE_VISUAL==='1';
+const visualWidths=mobileVisual?[1440,1280,390,320]:[1440,1280];
 stage('install fixture');
 await manager.install(await readFile(process.argv[2]));
 await manager.setEnabled(id,true,(await manager.status()).token);
@@ -65,16 +68,16 @@ try{
  await region.getByRole('button',{name:'执行主机',exact:false}).click();
  const drawer=region.getByRole('dialog',{name:'网络节点详情'});
  await drawer.waitFor();await drawer.getByRole('button',{name:'关闭',exact:true}).click();await drawer.waitFor({state:'hidden'});
- stage('mobile layout and receipt');
- for(const width of [390,320]){
-  await page.setViewportSize({width,height:844});
+ stage('desktop layout and receipt'+(mobileVisual?' + optional mobile':''));
+ for(const width of visualWidths){
+  await page.setViewportSize({width,height:900});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const title=page.locator('.app-workspace .topbar strong');
   assert.equal(await title.textContent(),'网络诊断中心');
   assert.ok(await title.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&getComputedStyle(e).textOverflow!=='ellipsis'),'workspace title must remain readable');
  }
  stage('reload and disable gate');
- await page.setViewportSize({width:390,height:844});
+ await page.setViewportSize({width:1440,height:900});
  await page.reload();await workspace.getByRole('button',{name:'实时诊断',exact:true}).click();
  await region.getByRole('heading',{name:'网络观测拓扑',exact:true}).waitFor();
  // Visual-only deterministic fixture. Real host task and persisted receipt were asserted above.
@@ -137,7 +140,7 @@ try{
  await drawer.getByText('ASN 列表',{exact:true}).waitFor();await drawer.getByRole('button',{name:'关闭',exact:true}).click();
  const visualDir=process.env.LIFEOS_VISUAL_DIR;
  if(visualDir)await mkdir(visualDir,{recursive:true});
- for(const width of [1440,1280,390,320]){
+ for(const width of visualWidths){
   await page.setViewportSize({width,height:900});
   for(const theme of ['dark','light']){
    await page.getByRole('radio',{name:theme==='dark'?'深色主题':'浅色主题'}).check();
@@ -185,7 +188,7 @@ try{
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'visual fixture overflow '+width+' '+theme+' '+view);
     await page.evaluate(()=>window.scrollTo(0,0));
     if(width>=1280){const tabs=await resultTabs.boundingBox();const bottom=tabs?tabs.y+tabs.height:null;console.log('Network result tabs bottom (px): '+width+' '+theme+' '+view+' '+bottom);assert.ok(bottom!==null&&bottom<480,'result tabs below desktop first-screen budget '+width+' '+theme+' '+view+' (bottom='+bottom+')');}
-    if(visualDir)await page.screenshot({path:join(visualDir,'network-fixture-'+width+'-'+theme+'-'+view+'.png'),fullPage:true,animations:'disabled'});
+    if(visualDir&&(width===1440||mobileVisual))await page.screenshot({path:join(visualDir,'network-fixture-'+width+'-'+theme+'-'+view+'.png'),fullPage:true,animations:'disabled'});
     }catch(error){
      // Only archive the intercepted, fictional result; never capture the real task receipt.
      if(visualDir&&await region.getByText('隔离测试样本',{exact:true}).first().isVisible()){
@@ -241,7 +244,7 @@ try{
  await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});
  assert.equal(await region.count(),0);
  assert.ok(!(await page.request.get(base+'/api/network-task?id='+plan.id)).ok());
- console.log('Network native workspace: real preview, cancel preview, confirmed runner probe, private receipt recovery, mobile and disable gate passed.');
+ console.log('Network native workspace: real preview, cancel preview, confirmed runner probe, private receipt recovery, desktop and disable gate passed (mobile visual opt-in: '+mobileVisual+').');
 }finally{
  stage('close Chromium');
  await browser.close();
