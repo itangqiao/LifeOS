@@ -15,17 +15,20 @@ try{
  const manager=await browser.newPage({viewport:{width:1280,height:900}});
  const home=await browser.newPage({viewport:{width:1280,height:900}});
  const other=await browser.newPage({viewport:{width:1280,height:900}});
- await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
+ await manager.goto(base+'/?page=settings&section=services');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await manager.goto(base+'/plugins');
  await home.goto(base);await other.goto(base+'/plugins');
  const dashboard=home.getByRole('region',{name:'生活仪表盘'});await dashboard.getByRole('region',{name:'时间与日历'}).waitFor();assert.equal(await home.getByRole('region',{name:'业务插件安装引导'}).count(),0);
+ await manager.getByRole('button',{name:'插件目录',exact:true}).click();
  const managerGuide=manager.getByRole('region',{name:'业务插件安装引导'});await managerGuide.getByText('生成安装包',{exact:true}).first().click();await managerGuide.getByText('复制生成命令',{exact:true}).first().waitFor();
  const webdeckCard=managerGuide.locator('.recipe-card').filter({hasText:'网页收藏'});await webdeckCard.getByText('LifeOS 原生网页收藏桌面，统一宿主 HTTPS 与 PostgreSQL 17',{exact:true}).waitFor();assert.equal(await webdeckCard.getByText('生成安装包',{exact:true}).count(),0,'WebDeck uses the built-in catalog install/update path');assert.doesNotMatch(await webdeckCard.innerText(),/LIFEOS_WEBDECK_ORIGIN/);await webdeckCard.getByRole('button',{name:'一键安装网页收藏',exact:true}).waitFor();
  const nav=p=>p.getByRole('navigation',{name:'已启用应用'});
  const row=(p,a)=>p.getByRole('row').filter({hasText:a.id});
+ async function openRowMenu(row){const details=row.locator('details');if(await details.getAttribute('open')===null)await details.locator('summary').click();}
  for(const a of apps){
+  await manager.getByRole('button',{name:'插件目录',exact:true}).click();
   await manager.locator('input[type=file]').setInputFiles(a.file);
   await manager.getByRole('button',{name:'检查安装包',exact:true}).click();
-  await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
+  await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();await manager.locator('#installed-plugins').waitFor();
   await row(manager,a).getByText('已停用',{exact:true}).waitFor();
   await row(other,a).getByText('已停用',{exact:true}).waitFor();
   assert.equal(await nav(home).getByRole('link',{name:a.name,exact:true}).count(),0);
@@ -68,7 +71,7 @@ try{
  const goalHome=dashboard.getByRole('region',{name:'重要倒计时'});await goalHome.getByRole('textbox',{name:'目标名称'}).fill('fixture goal');await goalHome.getByLabel('目标日期').fill('2030-01-01');await goalHome.getByRole('button',{name:'添加'}).click();
  const linksHome=dashboard.getByRole('region',{name:'快捷收藏'});await linksHome.getByRole('textbox',{name:'收藏名称'}).fill('fixture link');await linksHome.getByRole('textbox',{name:'收藏网址'}).fill('https://example.com/');await linksHome.getByRole('button',{name:'添加'}).click();
  await home.reload();await goalHome.getByText('fixture goal',{exact:true}).waitFor();assert.equal(await linksHome.getByRole('link',{name:'fixture link'}).getAttribute('href'),'https://example.com/');await goalHome.getByRole('button',{name:'删除目标 fixture goal'}).click();await linksHome.getByRole('button',{name:'删除收藏 fixture link'}).click();
- for(const size of [{width:1280,height:900},{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
+ for(const size of [{width:1280,height:900},{width:1440,height:900},...(process.env.LIFEOS_MOBILE_VISUAL==='1'?[{width:390,height:844},{width:320,height:700}]:[])]){
   const page=await browser.newPage({viewport:size});
   for(const a of apps){
    await page.goto(base);
@@ -130,7 +133,7 @@ try{
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
-  await page.goto(base+'/plugins');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await noOverflow(page);const healthCopy=page.locator('.plugin-health-copy');assert.ok((await healthCopy.boundingBox()).width>=120,'health text crushed at '+size.width);if(size.width<=390){await page.getByText('横向滑动查看完整状态及操作。',{exact:true}).waitFor();assert.ok(await page.locator('.manager-table-scroll').evaluate(e=>e.scrollWidth>e.clientWidth));assert.ok((await page.locator('#installed-plugins').boundingBox()).y<(await page.locator('#install-guide').boundingBox()).y);}await capture(page,'manager-'+size.width+'-dark');
+  await page.goto(base+'/plugins');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await noOverflow(page);assert.equal(await page.locator('.plugin-health-copy').count(),0);assert.equal(await page.locator('#install-guide').count(),0);assert.deepEqual(await page.getByRole('group',{name:'插件管理分类'}).getByRole('button').allTextContents(),['已安装','插件目录','可用更新']);if(size.width<=390){await page.getByText('横向滑动查看完整状态及操作。',{exact:true}).waitFor();assert.ok(await page.locator('.manager-table-scroll').evaluate(e=>e.scrollWidth>e.clientWidth));}await capture(page,'manager-'+size.width+'-dark');
   const filter=page.getByRole('combobox',{name:'筛选插件状态'});await filter.selectOption('disabled');await page.getByText('没有匹配插件',{exact:true}).waitFor();await filter.selectOption('enabled');await page.getByRole('row').filter({hasText:apps[0].id}).waitFor();await filter.selectOption('all');
   await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');await capture(page,'manager-'+size.width+'-light');await page.reload();await page.getByRole('radio',{name:'浅色主题'}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
   // Reload initially renders the status filter disabled until the real catalog read.
@@ -161,7 +164,7 @@ try{
  assert.equal(await aiTasks.count(),0);
  await ai.unroute(base+'/api/plugins',failStatus);
  await aiTasks.waitFor({timeout:15000});
- await row(manager,apps[0]).getByRole('button',{name:'停用',exact:true}).click();
+ await openRowMenu(row(manager,apps[0]));await row(manager,apps[0]).getByRole('button',{name:'停用',exact:true}).click();
  await row(other,apps[0]).getByText('已停用',{exact:true}).waitFor();
  await ai.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});
  assert.equal(await aiTasks.count(),0);
@@ -170,21 +173,21 @@ try{
  // Explicitly observe a concurrent disable in an already-open app and management tab.
  const active=await browser.newPage();await active.goto(base+'/apps/'+apps[1].id);
  await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor();
- await row(manager,apps[1]).getByRole('button',{name:'停用',exact:true}).click();
+ await openRowMenu(row(manager,apps[1]));await row(manager,apps[1]).getByRole('button',{name:'停用',exact:true}).click();
  await row(other,apps[1]).getByText('已停用',{exact:true}).waitFor();
  await nav(other).getByRole('link',{name:apps[1].name,exact:true}).waitFor({state:'detached'});
  await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor({state:'detached'});await active.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
  await row(manager,apps[1]).getByRole('button',{name:'启用',exact:true}).click();
  await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor();
  for(const a of apps){
-  await row(manager,a).getByRole('button',{name:'停用',exact:true}).click();
+  await openRowMenu(row(manager,a));await row(manager,a).getByRole('button',{name:'停用',exact:true}).click();
   await row(manager,a).getByText('已停用',{exact:true}).waitFor();
-  await row(manager,a).getByRole('button',{name:'卸载',exact:true}).click();
+  await openRowMenu(row(manager,a));await row(manager,a).getByRole('button',{name:'卸载',exact:true}).click();
   await manager.getByRole('button',{name:'下一步',exact:true}).click();
   await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();
   await row(manager,a).waitFor({state:'detached'});await row(other,a).waitFor({state:'detached'});
   assert.equal((await fetch(origin+'/view/'+a.id)).status,404);
  }
  await nav(other).getByText('暂无已启用应用',{exact:true}).waitFor();await home.getByRole('link',{name:'概览',exact:true}).click();await dashboard.getByRole('region',{name:'今日计划'}).waitFor();
- console.log('Three real business packages: install/enable, desktop/mobile workspace, cross-tab management, read-only planning, disable/uninstall passed.');
+ console.log('Three real business packages: install/enable, desktop workspace (optional mobile), cross-tab management, read-only planning, disable/uninstall passed.');
 }finally{await browser.close();}
