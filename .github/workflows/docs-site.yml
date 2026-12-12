@@ -14,7 +14,7 @@ concurrency:
 jobs:
   docs:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: docs-site
@@ -54,6 +54,18 @@ jobs:
           name: docs-chromium
           path: docs-site/evidence/*.png
           if-no-files-found: warn
+      - name: Docker static deployment smoke
+        run: |
+          docker build -t docs-site-smoke .
+          cid=$(docker run -d --rm -p 127.0.0.1:3199:80 docs-site-smoke)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3199/ > /tmp/docs-home.html; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3199/ > /tmp/docs-home.html
+          grep -q 'LifeOS' /tmp/docs-home.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3199/__missing_docs_test__)" = 404
       - name: Server log
         if: failure()
         run: cat "$RUNNER_TEMP/docs-server.log" 2>/dev/null || true
