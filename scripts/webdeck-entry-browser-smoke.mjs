@@ -3,7 +3,7 @@ const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.js
 const base='http://127.0.0.1:3000',browser=await chromium.launch({headless:true});
 try{
  const manager=await browser.newPage(),home=await browser.newPage({viewport:{width:1440,height:900}});
- await manager.goto(base+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await home.goto(base);
+ await manager.goto(base+'/?page=settings&section=services');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await manager.goto(base+'/plugins');await home.goto(base);
  assert.equal((await fetch(base+'/api/webdeck/entry')).status,403);
  const catalog=await (await fetch(base+'/api/plugins?builtin=catalog')).json();assert.equal(catalog.entries.length,4);assert.equal(catalog.entries.find(e=>e.id==='webdeck.bookmarks').mode,'trusted-local-package');assert.ok(catalog.entries.filter(e=>e.id!=='webdeck.bookmarks').every(e=>e.mode==='operator-generated'));
  const installUrl=base+'/api/plugins?action=builtin-install';
@@ -15,7 +15,7 @@ try{
  const initialPlan={id:initial.id,token:initial.token,sha256:initial.sha256};
  assert.equal((await post({...initialPlan,sha256:'0'.repeat(64)})).status,409);
  assert.equal((await post({...initialPlan,token:'0'.repeat(64)})).status,409);
- await manager.getByRole('button',{name:'一键安装网页收藏',exact:true}).click();
+ await manager.getByRole('button',{name:'插件目录',exact:true}).click();await manager.getByRole('button',{name:'一键安装网页收藏',exact:true}).click();await manager.locator('#installed-plugins').waitFor();
  const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();
  assert.equal(await home.getByRole('link',{name:'网页收藏',exact:true}).count(),0);
  await row.getByRole('button',{name:'启用',exact:true}).click();
@@ -28,10 +28,10 @@ try{
  if(process.env.LIFEOS_VISUAL_DIR)await home.screenshot({path:join(process.env.LIFEOS_VISUAL_DIR,'webdeck-formal-entry.png')});
  assert.equal((await fetch(base+'/api/webdeck/entry',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
  await row.getByRole('button',{name:'停用',exact:true}).click();await home.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();await link.waitFor({state:'detached'});assert.equal((await fetch(base+'/api/webdeck/entry')).status,403);
- await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
+ await row.locator('details summary').click();await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
  // Keep the external package import regression and ensure duplicates never replace an installation.
  const legacy=JSON.parse(await readFile(process.argv[2],'utf8'));legacy.manifest.version='0.1.0';
- await manager.locator('input[type=file]').setInputFiles({name:'legacy.lifeos-plugin',mimeType:'application/octet-stream',buffer:Buffer.from(JSON.stringify(legacy))});await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
+ await manager.getByRole('button',{name:'插件目录',exact:true}).click();await manager.locator('input[type=file]').setInputFiles({name:'legacy.lifeos-plugin',mimeType:'application/octet-stream',buffer:Buffer.from(JSON.stringify(legacy))});await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();await manager.locator('#installed-plugins').waitFor();
  await row.getByText('已停用',{exact:true}).waitFor();
  assert.equal((await post(initialPlan)).status,409);
  const plan=await (await fetch(base+'/api/plugins?builtin=webdeck')).json();
@@ -42,7 +42,7 @@ try{
  assert.equal((await update(payload,'https://evil.example')).status,403);
  await row.getByRole('button',{name:'启用',exact:true}).click();await row.getByText('已启用',{exact:true}).waitFor();
  assert.equal((await update(payload)).status,409);
- await manager.getByRole('button',{name:'更新网页收藏',exact:true}).click();
+ await manager.getByRole('button',{name:'可用更新',exact:true}).click();await manager.getByRole('button',{name:'更新网页收藏',exact:true}).click();await manager.getByRole('button',{name:'已安装',exact:true}).click();
  await row.getByText('0.1.1',{exact:true}).waitFor();await row.getByText('已启用',{exact:true}).waitFor();
  assert.equal((await fetch(base+'/api/webdeck/entry')).status,200);
  const rollbackPlan=await (await fetch(base+'/api/plugins?builtin=webdeck')).json();
@@ -51,14 +51,14 @@ try{
  const rollbackPayload={id:rollbackPlan.id,token:rollbackPlan.token,sha256:rollbackPlan.rollbackSha256};
  assert.equal((await rollback({...rollbackPayload,sha256:rollbackPlan.sha256})).status,409);
  assert.equal((await rollback(rollbackPayload,'https://evil.example')).status,403);
- await manager.getByRole('button',{name:'回滚网页收藏注册包至 0.1.0',exact:true}).click();
+ await manager.getByRole('button',{name:'可用更新',exact:true}).click();await manager.getByRole('button',{name:'回滚网页收藏注册包至 0.1.0',exact:true}).click();await manager.getByRole('button',{name:'已安装',exact:true}).click();
  await row.getByText('0.1.0',{exact:true}).waitFor();
  await row.getByText('已启用',{exact:true}).waitFor();
  assert.equal((await fetch(base+'/api/webdeck/entry')).status,200);
  assert.equal((await rollback(rollbackPayload)).status,409);
- await manager.getByRole('button',{name:'更新网页收藏',exact:true}).click();
+ await manager.getByRole('button',{name:'可用更新',exact:true}).click();await manager.getByRole('button',{name:'更新网页收藏',exact:true}).click();await manager.getByRole('button',{name:'已安装',exact:true}).click();
  await row.getByText('0.1.1',{exact:true}).waitFor();
  console.log('WebDeck registration rollback and re-upgrade preserved active entry');
- await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
+ await row.locator('details summary').click();await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
  console.log('WebDeck builtin install, origin/path rejection, enable/entry/disable, manual import, duplicate rejection and keep-data uninstall passed');
 }finally{await browser.close();}
