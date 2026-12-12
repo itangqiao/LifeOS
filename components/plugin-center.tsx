@@ -17,6 +17,7 @@ import KernelTasks from './kernel-tasks';
 import { Blocks, Package, RefreshCw, Search, Upload, ChevronRight, ArrowLeft } from 'lucide-react';
 import type { PluginManifest } from '@/packages/plugin-sdk/src/index';
 import type { UninstallPlan, ActivationSnapshot } from '@/src/supervisor/filesystem';
+import {removalNotice,removalScope} from '@/src/modules/removal-scope';
 import type { ServiceHealth } from '@/src/supervisor/service-health';
 type Preview={manifest:PluginManifest;files:number;bytes:number;sha256:string};
 type Removal={removed:string[];retained:string[];purged:string[]};
@@ -36,6 +37,7 @@ export default function PluginCenter(){
  const [health,setHealth]=useState<ServiceHealth|null>(null);
  const [statusFilter,setStatusFilter]=useState<'all'|'enabled'|'disabled'|'blocked'>('all');
  const input=useRef<HTMLInputElement>(null);
+ const scope=plan?removalScope(plan,stage===1?null:data):null;
  const operation=useRef(false);
  const generation=useRef(0),polling=useRef(false);
  const [statusError,setStatusError]=useState(false);
@@ -78,7 +80,7 @@ export default function PluginCenter(){
  async function openView(id:string){await run('加载静态预览',async()=>{setView(await request<{id:string;html:string}>(endpoint+'?view='+encodeURIComponent(id)));});}
  async function begin(id:string){await run('检查卸载影响',async()=>{const p=await request<UninstallPlan>(endpoint+'?plan='+encodeURIComponent(id));setData('keep');setConfirmation('');setStage(1);setPlan(p);});}
  async function uninstall(){if(statusError||!activation||!plan||plan.blockers.length||stage!==2||data==='purge'&&confirmation!==plan.id)return;
-  await run('清理插件文件',async()=>{const result=await request<Removal>(endpoint+'?action=uninstall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:plan.id,token:plan.token,data,...(data==='purge'?{confirmPurge:confirmation}:{})})});setPlan(null);setNotice('已卸载：'+result.removed.join('、')+'；保留数据：'+(result.retained.join('、')||'无')+'；删除数据：'+(result.purged.join('、')||'无'));await load();});
+  await run('清理插件文件',async()=>{const result=await request<Removal>(endpoint+'?action=uninstall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:plan.id,token:plan.token,data,...(data==='purge'?{confirmPurge:confirmation}:{})})});setPlan(null);setNotice(removalNotice(result));await load();});
  }
  const statuses=new Map(activation?.statuses.map(s=>[s.manifest.id,s])??[]);
  const enabledCount=activation?.statuses.filter(s=>s.effective).length;
@@ -101,11 +103,15 @@ export default function PluginCenter(){
  {preview&&<div className="plugin-preview"><strong>{preview.manifest.name} · {preview.manifest.version}</strong><p className="muted">{preview.manifest.id} · {kindLabel[preview.manifest.kind]} · {preview.files} 个文件 · {preview.bytes} 字节</p><p>父模块：{preview.manifest.parent??'无'}；依赖：{preview.manifest.dependencies.map(d=>d.id+'@'+d.version).join('、')||'无'}</p><p>请求能力：{preview.manifest.capabilities.join('、')||'无'}</p><p>业务资源：{preview.manifest.resources.filter(r=>r.retention==='business').map(r=>r.kind+':'+r.key).join('、')||'无'}</p><button className="btn primary" disabled={locked||!!plan} onClick={install}>确认安装文件</button> <button className="btn" disabled={locked} onClick={clearFile}>取消</button></div>}
  </section>
  <div id="install-guide"><AppInstallGuide snapshot={activation} manager onInstallBuiltin={id=>void installBuiltin(id)} onUpgradeBuiltin={p=>void upgradeBuiltin(p)} onRollbackBuiltin={p=>void upgradeBuiltin(p,true)} busy={stateLocked||!!plan}/></div>{view&&<section className="panel"><div className="plugin-view-head"><h2>开发者预览 · {view.id}</h2><button className="btn" onClick={()=>setView(null)}>关闭预览</button></div><div className="tabs plugin-view-tabs"><button className={!view.rendered?'active':''} onClick={()=>setView(v=>v?{...v,rendered:false}:v)}>HTML 源码</button><button disabled={health?.state!=='ready'} className={view.rendered?'active':''} onClick={()=>setView(v=>v?{...v,rendered:true}:v)}>独立页面</button></div>{view.rendered?<><p className="muted">页面使用独立来源与沙箱；脚本、表单提交和外部子资源受限。仅预览可信内容。</p><iframe key={view.id} title="插件独立页面" className="plugin-frame" sandbox="" referrerPolicy="no-referrer" src={'http://127.0.0.1:3001/view/'+encodeURIComponent(view.id)}/></>:<><p className="muted">纯文本检查 HTML 入口。{health?.state!=='ready'?' 独立页面需启动匹配的服务（pnpm dev / pnpm start 或 pnpm plugin:serve）。':''}</p><pre className="plugin-source">{view.html}</pre></>}</section>}
- {plan&&<section className="panel plugin-preview removal-confirmation" aria-label="卸载确认"><h2>{stage===1?'卸载影响检查':'业务数据处理确认'}</h2><p>目标：<strong>{plan.id}</strong></p><p>将物理移除程序及运行文件：{plan.affected.join('、')}</p><p>专属业务文件归属：{plan.businessData.join('、')||'无'}</p>
+ {plan&&<section className="panel plugin-preview removal-confirmation" aria-label="卸载确认"><h2>{stage===1?'卸载影响检查':'业务数据处理确认'}</h2><p>目标：<strong>{plan.id}</strong></p>{scope&&<>
+  <p>{scope.program}</p>
+  <p role="status"><strong>{scope.files}</strong></p>
+  <p>{scope.outside}</p>
+ </>}
  {plan.blockers.length>0&&<div role="alert" className="alert error">以下依赖阻止卸载：{plan.blockers.join('、')}</div>}
  {stage===2&&<><label className="radio-row"><input type="radio" name="data" checked={data==='keep'} disabled={locked} onChange={()=>{setData('keep');setConfirmation('');}}/>保留业务数据（默认）</label><label className="radio-row"><input type="radio" name="data" checked={data==='purge'} disabled={locked} onChange={()=>setData('purge')}/>彻底删除受影响插件的专属业务文件</label>{data==='purge'&&<label className="plugin-confirm">输入插件 ID {plan.id} 以二次确认删除<input value={confirmation} onChange={e=>setConfirmation(e.target.value)} disabled={locked}/></label>}</>}
  {error&&<div role="alert" className="alert error">{error}</div>}
- <div className="modal-actions"><button className="btn" disabled={locked} onClick={()=>{setPlan(null);setError('');}}>取消</button>{stage===1?<button className="btn danger" disabled={stateLocked||!!plan.blockers.length} onClick={()=>setStage(2)}>下一步</button>:<><button className="btn" disabled={locked} onClick={()=>setStage(1)}>返回</button><button className="btn danger" disabled={stateLocked||!!plan.blockers.length||(data==='purge'&&confirmation!==plan.id)} onClick={uninstall}>确认卸载{data==='purge'?'并删除数据':'并保留数据'}</button></>}</div></section>}
+ <div className="modal-actions"><button className="btn" disabled={locked} onClick={()=>{setPlan(null);setError('');}}>取消</button>{stage===1?<button className="btn danger" disabled={stateLocked||!!plan.blockers.length} onClick={()=>setStage(2)}>下一步</button>:<><button className="btn" disabled={locked} onClick={()=>setStage(1)}>返回</button><button className="btn danger" disabled={stateLocked||!!plan.blockers.length||(data==='purge'&&confirmation!==plan.id)} onClick={uninstall}>确认卸载{data==='purge'?(plan.businessData.length?'并删除数据':'（无专属文件）'):'并保留数据'}</button></>}</div></section>}
  </>}
  </div></main></div>;
 }

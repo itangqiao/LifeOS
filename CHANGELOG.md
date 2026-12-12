@@ -9,6 +9,10 @@
 - PR #145 Foundation workflow `48917224916` 与 Business Apps/Chromium workflow `48917225015` 总体成功；独立 AI 外部来源探测 HTTP 403 单独记录。合并后主线 Foundation CI `48917655222` 四项全部成功。
 - 无新增业务功能、依赖、数据库迁移或认证权限变更；个人 Mac 与真实账号/收藏仍待现场验收。
 
+## 2026-12-12 · 插件卸载范围提示
+
+确认页按卸载计划区分程序、运行配置与缓存、专属业务文件及独立数据库。显示家谱档案归属及网页收藏数据库不受影响；结果按实际返回的文件归属显示。默认保留与插件 ID 复核不变。
+
 ## 2026-12-12 · WebDeck 标准插件运行时归属与部署文档收敛
 
 - #142 合并提交 `fb731cd`：Better Auth、PostgreSQL 适配器、初始化/迁移/只读预检及 HTTPS/PG smoke 统一归属 `plugins/webdeck/runtime/`，旧 `services/webdeck/` 删除；保留插件专用冻结依赖，生产服务由 LifeOS 原生宿主启动。
