@@ -30,6 +30,9 @@
 2026-12-12 P0 独立联合候选：基线 #132 00b94ee（含 #131 main b8d7578、#130 d1ae954），合入 #133 3ddea07 的只读预检、#134 ec230a0 已通过四项 CI 的宿主限制、#135 3739b4d 的原生组件与根依赖候选及 #136 b9d62a4 的同源认证策略。保留 #132 注册安全凭证、#133 证书/PG17/角色预检和双方真实测试；处理 http-smoke 预检 parent 配置及原生身份测试冲突，删除旧 UI 源码副本与 npm 独立 start。联合候选已接通固定 HTTPS 宿主 handler 与 Next 原生组件，真实 fixture 增加原生登录、旧数据、双页面、同站拒绝、停用/保留卸载重装；尚未验证新 CI，生产 launcher 统一原生模式与服务控制仍待接通，禁止提前合并或删除数据/认证/隔离服务。此集成候选尚未验证新 CI。P0 验证依赖、根锁与真实 PG/HTTPS/Chromium，安全等价后删除临时构建和服务；P1/P2 暂停。
 
 
+## GitHub 交付证据 P0（独立 C 候选，2026-12-12）
+- 基于 A 291fd03；通过 GitHub 实际 REST 读取 #138 c67f2d5 及 head_sha Actions 列表，字段、仓库与 job attempt endpoint 符合现有查询契约；本地 Linux 容器 api.github.com DNS 失败，未冒充站内 live 成功。
+- 新增独立 CI live probe 使用真实公开 GitHub、固定仓库/PR 精确 SHA、当前运行结果，外部可用性独立呈现；无 token 或 GitHub 写入。真实 Chromium 增加显式 UI fixture 核对 head/attempt、workflow 与 browser step 结果分离、503 清空旧证据；fixture 明确不是 live。原本跨窗口 revision CAS 已通过。新 CI 待验；合并前须实际读取 live job 日志，避免把 continue-on-error 的 workflow 总体状态误作成功。
 ## #138 联合 CI 复验（2026-12-12）
 - c67f2d5 Foundation 48866250685 成功，480/480、真实 application job150270233491 交付持久化、筛选、抽屉、跨窗口冲突、旧 revision 拒绝通过；Family 48866250745 成功。Business 48866250674 job150270233058 在原家谱 fixture line68 遇到 store locked；此前网络实际 runner 已通过。仅将 fixture 的 FilesystemSupervisor 使用与 Web API/网络 fixture 相同的 500ms 有界等待，保留所有断言、不修改生产锁和业务数据。新 CI 待验。
 - B 独立 #139 072593d 复用统一目录和现有状态接口；C 核实真实 PR/Actions REST 结构，当前 Linux 容器 api.github.com DNS 不可用；站内实际 live 查询需 CI。#137 保持独立集成窗口，禁止覆盖共享文件。

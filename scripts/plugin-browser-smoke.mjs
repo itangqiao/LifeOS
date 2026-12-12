@@ -39,6 +39,23 @@ try{
  await delivery.getByRole('row').filter({hasText:'fixture delivery task'}).getByRole('button',{name:'详情'}).click();
  await drawer.getByRole('button',{name:'GitHub',exact:true}).click();
  await drawer.getByLabel('关联 PR 编号').fill('133');
+ // Deterministic UI transport fixture; live GitHub is tested separately
+ // through the actual server helper in the delivery-live-probe job.
+ const fixtureHead='a'.repeat(40);
+ const fixtureUrl=deliveryUrl+'?pr=133';
+ await page.route(fixtureUrl,r=>r.fulfill({json:{pr:133,title:'fixture GitHub PR',branch:'product/fixture',base:'main',head:fixtureHead,state:'open',draft:true,mergeable:true,checkedAt:'2026-12-12T00:00:00Z',totalRuns:1,runs:[{id:12,name:'Business application workspace',status:'completed',conclusion:'success',attempt:2,browserSteps:[{jobId:99,name:'Real business packages and workspace lifecycle (fictional/offline data)',conclusion:'failure'}]}]}}));
+ await drawer.getByRole('button',{name:'查询 GitHub 实时状态'}).click();
+ await drawer.getByText(fixtureHead,{exact:true}).waitFor();
+ await drawer.getByText('success · attempt 2',{exact:true}).waitFor();
+ await drawer.getByText('failure',{exact:false}).waitFor();
+ await page.unroute(fixtureUrl);
+ await page.route(fixtureUrl,r=>r.fulfill({status:503,json:{error:'fixture GitHub unavailable'}}));
+ await drawer.getByRole('button',{name:'查询 GitHub 实时状态'}).click();
+ await drawer.getByRole('alert').getByText('fixture GitHub unavailable').waitFor();
+ assert.equal(await drawer.getByText(fixtureHead,{exact:true}).count(),0);
+ await page.unroute(fixtureUrl);
+ console.log('Delivery GitHub UI fixture: exact head, attempt, browser failure and unavailable state passed.');
+
  await drawer.getByRole('button',{name:'验收',exact:true}).click();
  await drawer.getByLabel('验收步骤').fill('fixture acceptance steps');
  await drawer.getByLabel('实际结果与证据（脱敏）').fill('fixture result');
