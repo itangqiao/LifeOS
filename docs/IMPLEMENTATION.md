@@ -1,5 +1,7 @@
 # 实现状态
 
+2026-12-12 · 当前 WebDeck 交付状态：#142 归属插件内认证/PG17 运行时并删除旧 `services/webdeck/`；#143/#144 同步部署与交接文档；#145 清理插件中心过期手动打包和 `LIFEOS_WEBDECK_ORIGIN` 指引，改用内置目录安装/更新。主线 `f6eb2e6` 的 Foundation CI `48917655222` 四项成功。自动化 fixture 已验收；个人 Mac、真实账号、收藏数据和本机 HTTPS/PG17 仍待操作者现场验收，执行顺序以 [SETUP](SETUP.md#webdeck-正式本机部署) 与 [HANDOFF](HANDOFF.md) 为准。
+
 2026-12-11 · 产品化整改：见 [逐项验收基线](PRODUCT_ACCEPTANCE.md)。已审查固定主线三业务静态入口、已有业务实现目录及任务/调度组件；候选将现有 AI 操作移入已启用情报页，静态沙箱保留。未执行本轮 CI 或用户浏览器验收；网络/家谱正式动态入口、全站统一 Shell、日报历史/收件箱体验仍待整改。
 
 2026-12-10 · V0.1 Foundation 开发分支
@@ -96,6 +98,12 @@ W1 第二切片候选：独立 services/webdeck Node HTTPS 服务（继续复用
 W2/W3 宿主入口第一切片：新增独立无数据的 webdeck.bookmarks 0.1.0 注册包，复用原安装启停卸载，左侧品牌下概览上显示有效启用入口，服务端 GET /api/webdeck/entry 复核本机与安装状态，固定操作者 LIFEOS_WEBDECK_ORIGIN HTTPS origin，正式页面可打开真实独立服务；未配置明确提示。无公网开放、无代理、无任意 iframe，保留 HTTPS/Secure/SameSite 与 XFO/CSP；当前 HTTP LifeOS + 独立 HTTPS 的完整内嵌仍未实现（后续验证安全同站HTTPS或受信宿主适配）。入口卸载不触碰独立PG，独立客户端可继续运行。新增真实宿主安装/启停/顶部入口/链接/禁止跨来源/卸载测试候选；此宿主测试只检查独立服务链接，不冒充实际跨服务嵌入。最新CI待验。
 
 b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364、PG48786194459、HTTPS48786194415、Business48786194404/job149987077456，实际安装启停入口/卸载成功，artifact16522916946 下载并复核正式入口截图。当前切片新增可选同站 HTTPS、不同 hostname 的 WebDeck /embed（精确 CSP frame-ancestors，Fetch Metadata same-site iframe；默认独立页 XFO DENY；保留 secure/Lax、原 Host/Origin/CSRF 与 PG 权限）。LifeOS 服务端配置 LIFEOS_WEBDECK_PARENT_ORIGIN + LIFEOS_WEBDECK_ORIGIN，WebDeck WEBDECK_EMBED_PARENT_ORIGIN，新增独立 loopback-only TLS shell gateway（固定 Host、同源请求、固定 loopback upstream、清除 forwarded/cookie，不改原HTTP API授权）；同一React独立页面、右侧 iframe、独立打开。两主机名须属于同一 schemeful site、DNS/hosts 指向本机、真实证书可信；HTTP继续独立打开。新增实际鼠标尺寸1列1行+第二context持久化、实际Next/PG/Chromium HTTPS嵌入登录/CRUD、host-only cookie、同站恶意frame CSP阻断、停用卸载边界等专项候选；新 CI 尚未通过。无新依赖、无数据库迁移。物理设备、真实用户配置和自由xy仍待验。
+
+## 插件中心交付协调专项（2026-12-12，候选）
+- 用户明确批准集中插件发现、安装/更新、依赖与部署、导航、PR/分支/CI/Chromium、问题待办和多窗口交付；复用现有 Supervisor/页面/API，采用 1Panel 分层表格与详情抽屉。基线 main a24950e6，#130/#132/#133 已合并，联合 Business 48857480769 attempt2 通过；此前 response.text() 偶发超时仍为已知风险，main tree bd75ed68 与验收树一致。
+- 在途 #134–#137 为 WebDeck 标准插件实际迁移，#137 涉及 plugin-center、app-install-guide、API、CSS；本专项独立分支 product/plugin-delivery-center-p0，仅在插件中心接入新增交付 Tab，不接管 WebDeck 的业务/服务修改。整合时保留 #137 生命周期接口和本 Tab，公共文档由集成窗口协调。
+- 候选：交付任务按插件、窗口、优先级、状态、PR 与人工验收记录；同插件多窗口进行中/阻塞提示、全局 revision 防覆盖；固定公开仓库 GitHub 只读查询 PR 当前 head、CI 和实际 job step 结论，人工验收与 CI 分离，提交变更时提示复核。私有 .kernel-delivery 记录独立于安装/卸载，无 GitHub 写入、凭据、任意命令或 DB 变更。核心与 Chromium 新增测试待实际 CI。
+- P0：①本候选真实核心/typecheck/build/Chromium、跨窗口冲突与四视口验收；②统一生命周期总览、所有插件安装/依赖/运行环境/初始化与更新适配，待 #137 迁移稳定后实现，保留显式授权和备份；③补齐分支/PR 自动发现、验收证据历史与交付全局摘要，保持状态与来源真实。P1 视觉与历史增强；P2 停止无关功能。用户 Mac 和 GitHub 实际网页查询尚未运行确认。
 
 ## 插件生命周期统一总览（2026-12-12，P0 独立候选）
 - 基线 main a24950e6；#137 0524ca9 原生单宿主五项 CI 已通过，分支历史仍较主线落后；#138 c67f2d5 核心 480/480、Foundation/Chromium 交付记录验收通过，Business 待核。本窗口 product/plugin-lifecycle-overview-p0 仅重构统一目录，复用当前 /api/plugin-catalog、/api/plugins、启用快照、原安装/服务操作及 ProductShell。合并协调须保留 #137 与 #138 的 plugin-center 变更，禁止直接覆盖共享文件。

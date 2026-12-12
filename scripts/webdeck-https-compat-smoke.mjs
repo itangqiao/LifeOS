@@ -5,21 +5,19 @@ import {join} from 'node:path';
 import {readFile,mkdir} from 'node:fs/promises';
 import {createServer} from 'node:https';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
-import {createShellHttps} from './webdeck-shell-https.mjs';
-const env=process.env,base=env.LIFEOS_WEBDECK_PARENT_ORIGIN,staticOrigin='http://127.0.0.1:3001',evil='https://other.webdeck.test:3445';
+const env=process.env,base=env.LIFEOS_HTTPS_ORIGIN,staticOrigin='http://127.0.0.1:3001',evil='https://other.webdeck.test:3445';
 assert.equal(base,'https://lifeos.webdeck.test:3444');assert.equal(env.LIFEOS_PLUGIN_HOME,join(env.LIFEOS_DATA_DIR,'plugin-store'));
 const {chromium}=createRequire(join(env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const key=await readFile(env.LIFEOS_HTTPS_KEY),cert=await readFile(env.LIFEOS_HTTPS_CERT);
 const manager=new FilesystemSupervisor(env.LIFEOS_PLUGIN_HOME);
 const apps=[['ai.intelligence','AI 产品情报',process.argv[2]],['network.diagnostics','网络诊断中心',process.argv[3]],['family.graph','亲属关系图谱',process.argv[4]]];assert.ok(apps.every(a=>a[2]));
-const gateway=createShellHttps({origin:base,deckOrigin:env.LIFEOS_WEBDECK_ORIGIN,port:3000,key,cert});
 const attacker=createServer({key,cert},(req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('<iframe src="'+staticOrigin+'/view/ai.intelligence"></iframe>');});
 let browser;const installed=[];
 const listen=(s,p)=>new Promise((resolve,reject)=>{s.once('error',reject);s.listen(p,'127.0.0.1',resolve);});
 const capture=async(page,name)=>{if(env.LIFEOS_VISUAL_DIR){await mkdir(env.LIFEOS_VISUAL_DIR,{recursive:true});await page.screenshot({path:join(env.LIFEOS_VISUAL_DIR,'https-'+name+'.png'),fullPage:true});}};
 try{
  for(const [id,,file] of apps){await manager.install(await readFile(file));installed.push(id);await manager.setEnabled(id,true,(await manager.status()).token);}
- await listen(gateway,3444);await listen(attacker,3445);
+ await listen(attacker,3445);
  browser=await chromium.launch({headless:true,args:['--host-resolver-rules=MAP *.webdeck.test 127.0.0.1','--no-proxy-server','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  // Self-signed CI cert only, no production bypass.
  const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
@@ -52,6 +50,6 @@ try{
  const bad=await context.newPage();const blocked=bad.waitForEvent('console',{predicate:m=>/frame-ancestors|Refused to frame/i.test(m.text()),timeout:10000});await bad.goto(evil);await blocked;assert.equal(await bad.frameLocator('iframe').getByRole('heading',{name:'AI 产品情报',exact:true}).count(),0);
  console.log('All three existing HTTPS plugin reports/native workspaces and unrelated ancestor rejection passed');
 }finally{
- await browser?.close();for(const s of [gateway,attacker])if(s.listening)await new Promise(r=>s.close(r));
+ await browser?.close();for(const s of [attacker])if(s.listening)await new Promise(r=>s.close(r));
  for(const id of installed.reverse()){const status=await manager.status();if(status.statuses.some(s=>s.manifest.id===id&&s.desiredEnabled))await manager.setEnabled(id,false,status.token);const plan=await manager.plan(id);await manager.uninstall(id,{token:plan.token,data:'keep'});}
 }
