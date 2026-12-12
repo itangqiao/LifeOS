@@ -58,7 +58,9 @@ export function buildCatalog(staticStatus:ActivationSnapshot,managed:readonly Ma
  * Other snapshots are lock-free observations; never hold multiple registry locks for a read.
  */
 export async function readUnifiedCatalog(){
- const staticStatus=await new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store')).status();
+ // Match the existing /api/plugins web lock budget: concurrent advisory reads
+ // may wait for a cooperating holder, but stale locks remain fail-closed.
+ const staticStatus=await new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'),undefined,undefined,500).status();
  const managed=await localManagedTools().snapshot(),approvals=await localApprovals().snapshot();
  const runs=await new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs')).snapshot();
  return buildCatalog(staticStatus,managed.records,approvals.records,{managedLocked:managed.locked,approvalLocked:approvals.locked},{drainingIds:managed.drainingIds,receipts:runs.records,runtimeLocked:runs.locked});

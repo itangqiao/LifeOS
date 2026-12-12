@@ -4,6 +4,7 @@ import {ProductSidebar,useProductShell} from './product-shell';
 import {usePluginWorkspace} from './plugin-apps';
 import {enabledPluginApps} from '@/src/modules/plugin-apps';
 import HomeDashboard from './home-dashboard';
+import {PluginSettingsTools,PluginAuditTools} from '@/src/features/plugin-management/components/plugin-admin-tools';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Blocks, LayoutDashboard, History, Settings, ChevronDown, ChevronRight, Search, RefreshCw, PanelLeftClose, PanelLeftOpen, Package, Rss, Network, Server } from 'lucide-react';
 import type { Manifest } from '@/src/modules/catalog';
@@ -11,7 +12,7 @@ import { createEngine, type State, type Action } from '@/src/modules/engine';
 const icons={情报:Rss,工具:Network,资产:Server};
 const actions={install:'安装登记',enable:'启用',disable:'禁用',uninstall:'卸载登记'};
 const pages=[{name:'概览',icon:LayoutDashboard},{name:'规划目录',icon:Blocks},{name:'操作日志',icon:History},{name:'系统设置',icon:Settings}];
-export default function Workbench({catalog,initial,page='概览'}:{catalog:readonly Manifest[];initial:State;page?:string}){
+export default function Workbench({catalog,initial,page='概览',section}:{catalog:readonly Manifest[];initial:State;page?:string;section?:string}){
  const {collapsed,toggleCollapsed}=useProductShell();
  const workspace=usePluginWorkspace();
  const [dashboardRevision,setDashboardRevision]=useState(0);
@@ -38,7 +39,7 @@ export default function Workbench({catalog,initial,page='概览'}:{catalog:reado
  )}
  {page==='概览'&&<HomeDashboard revision={dashboardRevision}/>}
  {page==='规划目录'&&<><div className="alert info">历史规划目录仅供查阅；实际插件安装、启用、停用及卸载统一进入「插件管理」。</div><section className="panel table-panel"><div className="toolbar"><div className="tabs">{['全部模块','已安装','未安装'].map(t=><button key={t} className={tab===t?'active':''} onClick={()=>setTab(t)}>{t}</button>)}</div><label className="search"><Search size={16}/><input aria-label="搜索模块" placeholder="搜索模块" value={query} onChange={e=>setQuery(e.target.value)}/></label></div><div className="table-scroll"><div className="module-table"><div className="module-row table-header"><span>模块名称</span><span>版本</span><span>状态</span><span>实现状态</span><span>记录类型</span></div>{catalog.filter(m=>!m.parent).map(m=>moduleRow(m))}{!catalog.some(matches)&&<p className="empty">没有符合条件的模块</p>}</div></div><div className="table-footer">共 {catalog.length} 个目录条目</div></section></>}
- {page==='操作日志'&&<section className="panel"><h2>历史规划登记日志</h2>{state.audit.length===0?<p>暂无操作记录</p>:[...state.audit].reverse().map((a,i)=><div className="audit" key={i}><strong>{actions[a.action as Action]??a.action}</strong><span>{a.id} · {a.affected.join('、')} {a.data?'· 数据意向：'+a.data:''}</span><time>{new Date(a.at).toLocaleString('zh-CN')}</time></div>)}</section>}
- {page==='系统设置'&&<section className="panel"><h2>开发实例</h2><p>回环访问 · 单进程 JSON 持久化</p><p>自动日报的 PostgreSQL Worker 与授权在 AI 情报页面配置。当前 Shell 仅限可信本机使用，禁止公网部署。</p></section>}</div></main>
+ {page==='操作日志'&&<PluginAuditTools section={section} history={<section className="panel"><h2>历史规划登记日志</h2>{state.audit.length===0?<p>暂无操作记录</p>:[...state.audit].reverse().map((a,i)=><div className="audit" key={i}><strong>{actions[a.action as Action]??a.action}</strong><span>{a.id} · {a.affected.join('、')} {a.data?'· 数据意向：'+a.data:''}</span><time>{new Date(a.at).toLocaleString('zh-CN')}</time></div>)}</section>}/>}
+ {page==='系统设置'&&<PluginSettingsTools snapshot={workspace.snapshot} section={section}/>}</div></main>
  </div>;
 }

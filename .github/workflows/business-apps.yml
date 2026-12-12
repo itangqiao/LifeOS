@@ -5,6 +5,7 @@ on:
     paths:
       - 'app/**'
       - 'components/**'
+      - 'src/features/plugin-management/**'
       - 'src/modules/plugin-apps.ts'
       - 'src/supervisor/**'
       - 'plugins/**'
