@@ -1,6 +1,13 @@
 # Changelog
 
-## WebDeck #137 最终交付与部署验收（P0）
+## 2026-12-12 · WebDeck 标准插件运行时归属与部署文档收敛
+
+- #142 合并提交 `fb731cd`：Better Auth、PostgreSQL 适配器、初始化/迁移/只读预检及 HTTPS/PG smoke 统一归属 `plugins/webdeck/runtime/`，旧 `services/webdeck/` 删除；保留插件专用冻结依赖，生产服务由 LifeOS 原生宿主启动。
+- #143 合并提交 `a8bab28`：统一部署指南稳定锚点，更新 README、预检指南及自动化验收证据。#143 PR CI `48907596712` 成功；合并后 Foundation CI `48907623933` 的 core、intelligence-live-probe、application、oci-experiment 四项全部成功。
+- 自动化验收使用隔离 PG17/认证 fixture；个人 Mac、真实账号、既有收藏、证书信任及本机服务仍待实际部署验收。数据保护要求：先核对本地工作区、备份并验证恢复，再执行只读预检和启动；不初始化既有库、不删除插件存储、不迁移旧 Cookie。
+- #138/#139/#140 仍为 Draft，基线落后于当前 main；#140 堆叠 #138。需先协调共享插件中心文件、更新基线并重跑 CI/Chromium。#84/#60 继续暂停。
+
+## 历史验收记录：WebDeck #137 原生宿主与部署 fixture（P0）
 
 2026-12-12：#137 已合并 `d1f2a6f`，最终 head `2d5f188` 的 Foundation 48867365737（476/476）、PG17 48867365824、HTTPS 48867365588、家谱 48867365635、业务 48867365601 全部成功；合并后 Foundation 48868759653、家谱 48868759778 成功。实际 HTTPS job 150276466313 验证原生生产 launcher、既有 fixture 账号与数据库、原生收藏界面、无独立 WebDeck 监听、停用自动停止、保留数据重装；截图 artifact 16565761817 已下载复核。个人 Mac、实际账号及收藏未验，保持 P0；无新增业务、运行代码或数据库变更。
 
