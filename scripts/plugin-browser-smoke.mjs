@@ -144,6 +144,10 @@ try{
  await lifeDetail.getByText('可信内置注册包',{exact:true}).waitFor();
  await lifeDetail.getByText('未提供可执行更新',{exact:false}).waitFor();
  await lifeDetail.getByText('初始化与运行角色尚需独立预检',{exact:false}).waitFor();
+ await lifeDetail.getByText('环境观测时间',{exact:true}).waitFor();
+ await lifeDetail.getByText('部署检查与数据保护',{exact:true}).click();
+ await lifeDetail.getByText('npm run --prefix plugins/webdeck/runtime check:deployment',{exact:true}).waitFor();
+ await lifeDetail.getByText('已有数据库禁止执行 initialize-empty。',{exact:false}).waitFor();
  await lifeDrawer.getByRole('button',{name:'关闭详情'}).click();
  await catalog.getByRole('button',{name:'全部',exact:true}).click();
  console.log('Unified lifecycle browser: discovered vs installed, fixed package observation, unknown database state and detail drawer passed.');
