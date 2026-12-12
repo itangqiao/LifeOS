@@ -8,6 +8,10 @@ Foundation 复用现有 `scripts/plugin-browser-smoke.mjs` 与隔离 fixture，�
 
 Foundation CI 使用标准 Ubuntu runner，core job 包含模块状态、持久化及本机来源校验测试；application job 安装依赖、上传锁文件、类型检查、生产构建、本机 HTTP smoke test（含合法写入及拒绝跨来源写入）。
 
+## 6294580 实际插件 UI 证据
+
+Foundation 49005129102 成功，491/491；原始 16 PNG artifact 16629488879 SHA-256 已匹配并人工逐张复核。目录 ID/命令折叠及 #163 源码归属兼容修复后须重新验收；Business 现有 workflow 增加仅专项分支的 push 验收入口，原 PR 门禁不变。旧截图不得作为新 SHA 的通过证明。
+
 ## 已观测记录
 - [首次 CI](https://github.com/itangqiao/LifeOS/actions/runs/48557093333)：核心测试通过，安装成功，第三方声明文件类型报错。添加 skipLibCheck，业务代码仍为 strict。
 - [第二次 PR CI](https://github.com/itangqiao/LifeOS/actions/runs/48557270978)：核心测试、依赖安装、类型检查、Next.js 生产构建通过，服务已启动；POST 返回 403，推断 Next.js 内部 URL 规范化与 Origin 不一致。
