@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import {ProductSidebar,useProductShell} from './product-shell';
-import {usePluginWorkspace} from './plugin-apps';
+import {ProductSidebar,useProductShell} from '@/src/shell/components/product-shell';
+import {usePluginWorkspace} from '@/components/plugin-apps';
 import {enabledPluginApps} from '@/src/modules/plugin-apps';
 import HomeDashboard from './home-dashboard';
 import { useMemo, useState, type ReactNode } from 'react';

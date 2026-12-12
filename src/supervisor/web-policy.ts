@@ -1,4 +1,4 @@
-import { isLocalMutationOrigin } from '../modules/local-origin.ts';
+import { isLocalMutationOrigin } from '../server/http/local-origin.ts';
 export class RequestError extends Error {
   status:number;
   constructor(status:number,message:string){super(message);this.status=status;}

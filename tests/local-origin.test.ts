@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isLocalMutationOrigin as allowed } from '../src/modules/local-origin.ts';
+import { isLocalMutationOrigin as allowed } from '../src/server/http/local-origin.ts';
 test('accepts same-origin loopback requests',()=>{
   assert.equal(allowed('http://127.0.0.1:3000','127.0.0.1:3000'),true);
   assert.equal(allowed('http://localhost:3000','localhost:3000'),true);
