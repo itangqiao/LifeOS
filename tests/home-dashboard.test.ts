@@ -1,5 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {beijingDate,daysUntil,timeProgress,safeBookmark,readDashboard,emptyDashboard} from '../src/modules/home-dashboard.ts';
+import {beijingDate,daysUntil,timeProgress,safeBookmark,readDashboard,emptyDashboard} from '../src/features/home/model/dashboard.ts';
 test('Beijing date, week and day boundaries; leap month',()=>{const n=new Date('2024-02-29T16:00:00Z');assert.equal(beijingDate(n).toISOString().slice(0,10),'2024-03-01');assert.equal(daysUntil('2024-03-02',n),1);assert.equal(daysUntil('2024-02-30',n),null);assert.equal(timeProgress(n).find(p=>p.label==='本月')?.percent,0);assert.equal(timeProgress(n).find(p=>p.label==='今天')?.percent,0);assert.equal(timeProgress(new Date('2024-03-03T16:00:00Z')).find(p=>p.label==='本周')?.percent,0);});
 test('only safe http bookmarks and validated local data',()=>{assert.equal(safeBookmark('javascript:alert(1)'),null);assert.equal(safeBookmark('https://u:p@example.com'),null);assert.equal(safeBookmark('http://127.0.0.1:3002'),'http://127.0.0.1:3002/');assert.deepEqual(readDashboard(emptyDashboard),emptyDashboard);assert.throws(()=>readDashboard({...emptyDashboard,city:'unknown'}));assert.throws(()=>readDashboard({...emptyDashboard,links:[{id:'x',name:'x',url:'javascript:alert(1)'}]}));});

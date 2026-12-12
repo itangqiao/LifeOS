@@ -17,13 +17,13 @@ try{
  const preflight=spawnSync(process.execPath,['--experimental-strip-types','plugins/webdeck/runtime/check-deployment.mjs'],{encoding:'utf8',env,timeout:15000});assert.equal(preflight.status,0,preflight.stderr);assert.match(preflight.stdout,/native deployment preflight passed/);
  shell=spawn(process.execPath,['--experimental-strip-types','scripts/lifeos.mjs','start'],{env,stdio:'inherit'});
  for(let i=0;i<100;i++){try{if((await fetch(origin+'/api/plugins')).ok)break;}catch{}if(i===99)throw Error('native launcher readiness timeout');await new Promise(r=>setTimeout(r,300));}
- browser=await chromium.launch({headless:true});const ctx=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+ browser=await chromium.launch({headless:true});const ctx=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900},colorScheme:'light'});
  console.log('Native launcher: HTTPS ready');
- const manager=await ctx.newPage();await manager.goto(origin+'/plugins');await manager.getByText('页面服务就绪',{exact:true}).waitFor();
- await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
- const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
+ const manager=await ctx.newPage(),services=await ctx.newPage();await services.goto(origin+'/?page=settings&section=services');await services.getByRole('radio',{name:'浅色主题'}).check();await services.getByText('页面服务就绪',{exact:true}).waitFor();await manager.goto(origin+'/plugins');
+ await manager.getByRole('button',{name:'插件目录',exact:true}).click();await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
+ const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});async function openRowMenu(){const details=row.locator('details');if(await details.getAttribute('open')===null)await details.locator('summary').click();}await row.getByText('已停用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
  await row.getByRole('button',{name:'启用',exact:true}).click();await row.getByText('已启用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,503);
- await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await manager.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
+ await services.reload();await services.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await services.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
  console.log('Native launcher: service running');
  await runWorkspaceBrowser(browser,origin);
  const page=await ctx.newPage();await page.goto(origin+'/apps/webdeck.bookmarks');const region=page.getByRole('region',{name:'网页收藏工作区'});
@@ -38,17 +38,17 @@ try{
  assert.equal((await fetch(origin+'/embed')).status,404);
  assert.equal((await fetch('http://127.0.0.1:3000/api/webdeck/workspace')).status,404);await assert.rejects(fetch('https://127.0.0.1:3443/'));
  await page.screenshot({path:'tests/fixtures/webdeck-browser/evidence/native-launcher.png'});
- await manager.getByRole('button',{name:'停止网页收藏服务',exact:true}).click();await manager.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,503);
+ await services.getByRole('button',{name:'停止网页收藏服务',exact:true}).click();await services.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,503);
  assert.equal((await fetch(origin+'/api/plugins')).status,200);
  occupied=createServer({key:await readFile(env.LIFEOS_HTTPS_KEY),cert:await readFile(env.LIFEOS_HTTPS_CERT)},(req,res)=>res.end('unrelated listener'));
  await new Promise((ok,fail)=>{occupied.once('error',fail);occupied.listen(3443,'127.0.0.1',ok);});
- await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await manager.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
+ await services.reload();await services.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await services.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
  assert.equal(await (await fetch('https://127.0.0.1:3443/')).text(),'unrelated listener');
  await page.reload();await region.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
- await row.getByRole('button',{name:'停用',exact:true}).click();await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
- await manager.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});
- await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
- await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();await row.getByText('已停用',{exact:true}).waitFor();await row.getByRole('button',{name:'启用',exact:true}).click();await row.getByText('已启用',{exact:true}).waitFor();
- await manager.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await manager.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});await page.reload();await region.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
+ await openRowMenu();await row.getByRole('button',{name:'停用',exact:true}).click();await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
+ await services.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});
+ await openRowMenu();await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
+ await manager.getByRole('button',{name:'插件目录',exact:true}).click();await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();await row.getByText('已停用',{exact:true}).waitFor();await row.getByRole('button',{name:'启用',exact:true}).click();await row.getByText('已启用',{exact:true}).waitFor();
+ await services.reload();await services.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await services.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});await page.reload();await region.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
  console.log('Actual native production launcher: one HTTPS host, no independent listener, old account/data, authenticated React UI, stop/restart, disable automatic stop and keep-data reinstall passed');
 }finally{await browser?.close();if(occupied)await new Promise(r=>{occupied.close(r);occupied.closeAllConnections();});if(shell){shell.kill('SIGTERM');await new Promise(r=>{if(shell.exitCode!==null||shell.signalCode!==null)r();else shell.once('exit',r);});}await rm(root,{recursive:true,force:true});}

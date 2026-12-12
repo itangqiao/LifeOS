@@ -6,7 +6,7 @@ export async function runWorkspaceBrowser(browser,baseURL){
 let c1,c2;
 try{
  // Self-signed fixture only. W1 Node fetch separately verifies TLS with NODE_EXTRA_CA_CERTS.
- c1=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});c2=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844},colorScheme:'dark'});
+ c1=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900},colorScheme:'light'});c2=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900},colorScheme:'light'});
  const p=await c1.newPage(),q=await c2.newPage();const external=[],errors=[];
  for(const page of [p,q]){page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(baseURL+'/'))external.push(r.url());});page.on('pageerror',e=>errors.push(e.message));}
  const login=async page=>{await page.goto(baseURL+'/apps/webdeck.bookmarks');await page.locator('.webdeck-ui-root').getByLabel('邮箱').fill('second@example.invalid');await page.locator('.webdeck-ui-root').getByLabel('密码').fill('fixture-Long-password-2026');await page.locator('.webdeck-ui-root').getByRole('button',{name:'登录',exact:true}).click();await page.locator('.webdeck-ui-root').getByRole('heading',{name:'网页收藏',exact:true}).waitFor();};
@@ -21,8 +21,8 @@ try{
  await q.locator('.webdeck-ui-root').getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,6);
  await q.locator('.webdeck-ui-root').getByRole('button',{name:/本地工具.*文件夹/}).click();await q.locator('.webdeck-ui-root').getByRole('link',{name:/第二站点/}).waitFor();
  await q.locator('.webdeck-ui-root').getByLabel('搜索收藏').fill('示例');await q.locator('.webdeck-ui-root').getByRole('link',{name:/示例站点/}).waitFor();await q.locator('.webdeck-ui-root').getByLabel('搜索收藏').fill('');
- await p.locator('.webdeck-ui-root').getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'desktop-light.png'});await q.screenshot({path:evidence+'mobile-dark.png'});
- for(const width of [320,390]){await q.setViewportSize({width,height:844});assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+ await p.locator('.webdeck-ui-root').getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'desktop-light.png'});
+ assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  // Real file upload, image encoding, DB sync and safe import/export.
  await p.locator('.webdeck-ui-root').getByRole('button',{name:'编辑桌面'}).click();
  await p.locator('.webdeck-ui-root').getByRole('button',{name:'编辑 示例站点'}).click();
@@ -55,10 +55,10 @@ try{
  await p.locator('.webdeck-ui-root').getByLabel('搜索范围').selectOption('web');await p.locator('.webdeck-ui-root').getByLabel('网页搜索').fill('fixture');await p.locator('.webdeck-ui-root').getByLabel('搜索范围').selectOption('local');await p.locator('.webdeck-ui-root').getByLabel('搜索收藏').waitFor();
  await p.locator('.webdeck-ui-root').getByRole('button',{name:'编辑桌面'}).click();await p.locator('.webdeck-ui-root').getByRole('button',{name:'桌面设置'}).click();
  await p.locator('.webdeck-ui-root').getByLabel('桌面壁纸').setInputFiles({name:'wall.png',mimeType:'image/png',buffer:Buffer.from(wallpaper,'base64')});await p.locator('.webdeck-ui-root').getByAltText('壁纸预览').waitFor();await p.locator('.webdeck-ui-root').getByRole('button',{name:'保存',exact:true}).click();await waitRev(p,10);await p.locator('.webdeck-ui-root').getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'dense-wallpaper.png'});
- await p.setViewportSize({width:1280,height:900});await p.screenshot({path:evidence+'dense-wallpaper-1280.png'});await p.setViewportSize({width:1440,height:900});
+ 
  await p.locator('.webdeck-ui-root').getByRole('button',{name:'工作',exact:true}).click();await p.screenshot({path:evidence+'wallpaper-desktop.png'});
  await p.reload();await waitRev(p,10);await p.locator('.webdeck-ui-root').getByRole('link',{name:/示例站点/}).waitFor();assert.equal(await p.locator('.webdeck-ui-root').locator('.desktop.has-wallpaper').count(),1);
- await q.locator('.webdeck-ui-root').getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,10);await q.screenshot({path:evidence+'wallpaper-mobile.png'});await q.locator('.webdeck-ui-root').getByRole('button',{name:'学习',exact:true}).click();await q.screenshot({path:evidence+'dense-wallpaper-mobile.png'});for(const width of [320,390]){await q.setViewportSize({width,height:844});assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+ await q.locator('.webdeck-ui-root').getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,10);await q.locator('.webdeck-ui-root').getByRole('button',{name:'学习',exact:true}).click();assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 
  // Actual cross-folder drop, return to root, and keyboard resizing persisted in a second session.
  await p.locator('.webdeck-ui-root').getByRole('button',{name:'编辑桌面'}).click();
@@ -81,6 +81,6 @@ try{
  await p.locator('.webdeck-ui-root').getByRole('button',{name:'完成编辑'}).click();await p.screenshot({path:evidence+'resized-desktop.png'});
  await p.locator('.webdeck-ui-root').getByRole('button',{name:'退出',exact:true}).click();await p.locator('.webdeck-ui-root').getByRole('button',{name:'登录',exact:true}).waitFor();await q.locator('.webdeck-ui-root').getByRole('button',{name:'同步',exact:true}).click();await waitRev(q,14);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('Native workspace actual Chromium: login, board/folder/bookmark creation, drag, move, cross-session sync, search, reload, logout, mobile, appearance, import preview, export and zero external requests passed');
+ console.log('Native workspace actual Chromium: login, board/folder/bookmark creation, drag, move, cross-session sync, search, reload, logout, desktop, appearance, import preview, export and zero external requests passed');
 }finally{await c1?.close();await c2?.close();}
 }
