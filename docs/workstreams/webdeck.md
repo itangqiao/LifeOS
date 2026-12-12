@@ -2,11 +2,12 @@
 
 ## 当前实现与部署状态（2026-12-12，权威状态）
 
-#142 合并提交 `fb731cd` 将 Better Auth、PG17 适配器、初始化/迁移/只读预检及 HTTPS/PG smoke 归属 `plugins/webdeck/runtime/`，删除旧 `services/webdeck/`。生产进程由 LifeOS 原生宿主管理，WebDeck 通过标准插件目录、安装/启停/升级/卸载、原生 UI、统一 HTTPS 与宿主认证接入。插件专用 `runtime/package-lock.json` 保留为运行/运维依赖隔离；它不构成独立产品、独立 UI 或独立生产服务。#143 合并提交 `a8bab28` 修订本机部署指南及稳定链接锚点。
+#142 合并提交 `fb731cd` 将 Better Auth、PG17 适配器、初始化/迁移/只读预检及 HTTPS/PG smoke 归属 `plugins/webdeck/runtime/`，删除旧 `services/webdeck/`。生产进程由 LifeOS 原生宿主管理；WebDeck 通过标准插件目录、安装/启停/升级/卸载、原生 UI、统一 HTTPS 与宿主认证接入。插件专用 `runtime/package-lock.json` 保留为运行/运维依赖隔离，不构成独立产品或独立生产服务。#143/#144 同步正式部署指南与交接文档；#145 清理插件中心旧手动打包说明及 `LIFEOS_WEBDECK_ORIGIN`，用户操作统一为内置目录一键安装/更新和宿主服务管理。
 
-最新主线 Foundation CI `48907623933` 四项成功；#142 的 Foundation、WebDeck HTTPS、PG17 隔离和 Business Apps/Chromium PR CI 均通过。自动化 fixture 覆盖原生生产 launcher、隔离账号/数据库、停用自动停止、保留数据重装与浏览器界面。个人 Mac、真实账号、既有收藏、本机证书信任、DNS/端口及 PG17 尚待现场验收。
+最新主线 `f6eb2e6` Foundation CI `48917655222` 四项成功；#145 的确定性测试、Business Apps/Chromium 安装引导验收成功。独立 AI 来源探测在 PR CI 中曾返回 HTTP 403，主线合并后探测成功。自动化 fixture 覆盖原生生产 launcher、隔离账号/数据库、停用自动停止、保留数据重装和浏览器界面。个人 Mac、真实账号、既有收藏、本机证书信任、DNS/端口及 PG17 尚待现场验收。
 
-唯一执行指南：[docs/SETUP.md](../SETUP.md#webdeck-正式本机部署)。本文件下方 W0/W1、独立 `services/webdeck`、旧双域和服务网关内容均为历史设计/验收记录；不得照搬旧命令或恢复旧独立服务。当前生产不执行空库初始化、不自动迁移 Cookie、不清理用户数据库或插件存储。
+唯一执行指南：[docs/SETUP.md](../SETUP.md#webdeck-正式本机部署)。本文件下方 W0/W1、独立 `services/webdeck`、旧双域和服务网关内容均为历史设计/验收记录；不得照搬旧命令或恢复旧独立服务。当前生产不执行既有库空库初始化、不自动迁移 Cookie、不清理用户数据库或插件存储。
+
 
 ## 历史记录：WebDeck 原生交付与旧架构清理（已由 #137/#142 完成）
 2026-12-12 #137 5e44ca4 五项 CI 全绿；真实 PG17/HTTPS Job 150242010229 验证既有账号、原生 React、无 iframe、单一 HTTPS、无独立监听、启停重装。基于该验收删除独立服务、构建和 UI 回退，原生为唯一生产模式。LifeOS 启动时配置 LIFEOS_HTTPS_ORIGIN、LIFEOS_HTTPS_KEY、LIFEOS_HTTPS_CERT；保留 WEBDECK_DATABASE_URL、WEBDECK_AUTH_DATABASE_URL、WEBDECK_AUTH_SECRET 和离线初始化/迁移/预检，旧 WEBDECK_ORIGIN、WEBDECK_TLS_*、LIFEOS_WEBDECK_* 不再作为产品入口（旧 managed 配置明确提示迁移）。保留两套 PG 运行角色和所有数据；原用户重新登录，不自动迁移 cookie。统一宿主代理仍剥离非插件请求 cookie，固定插件 API 接管认证。独立 React/esbuild 锁与构建删除；Playwright 固定版本作为纯测试依赖，原有真实拖拽/导入导出/移动/尺寸等用例迁到原生生产 launcher，同一既有账号数据进行停用/重装/端口保护回归。保留隔离旧认证路径仅用于兼容回归，生产不暴露；保留唯一实际需要的 Better Auth/PG 驱动及离线操作工具。新 SHA 必须完成全量 CI 和真实截图，未通过前保持 Draft，禁止删库/提前合并。
