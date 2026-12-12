@@ -19,10 +19,11 @@ export function useWebdeckReadiness(){
  return {state,retry(){setState('checking');setRevision(n=>n+1);}};
 }
 
-export function WebdeckLaunch(){
+const compactCopy:Record<Readiness,string>={checking:'检查入口…',denied:'入口未授权',missing:'需配置 HTTPS',mismatch:'地址不匹配',unavailable:'入口状态未知',offline:'服务未响应',ready:'入口就绪'};
+export function WebdeckLaunch({compact=false}:{compact?:boolean}={}){
  const {state,retry}=useWebdeckReadiness();
  return state==='ready'
   ? <Link className="btn primary" href={pluginAppHref(WEBDECK_ID)}>打开应用</Link>
-  : <span><small role="status">{statusCopy[state]}</small>
+  : <span><small role="status" title={statusCopy[state]}>{compact?compactCopy[state]:statusCopy[state]}</small>
     {state!=='checking'&&<button type="button" className="btn" onClick={retry}>重新检查入口</button>}</span>;
 }
