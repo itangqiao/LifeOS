@@ -1,8 +1,9 @@
 'use client';
 import {useState} from 'react';
-import type {ProductRequest,ProductResult,StageEvent,ProductStage} from '@/plugins/network-diagnostics/src/product-probe';
+import NetworkVisuals,{NetworkStages} from './network-visuals';
+import styles from './network-visuals.module.css';
+import type {ProductRequest,ProductResult,StageEvent} from '@/plugins/network-diagnostics/src/product-probe';
 import type {Result} from '@/plugins/network-diagnostics/src/diagnostics';
-const stageLabels:Record<ProductStage,string>={local:'网卡、网关、DNS 与 TLS',egress:'公网出口',samples:'多目标 HTTPS 采样',trace:'本机逐跳路由',remote:'Globalping 地区探针',asn:'ASN 归属证据'};
 function evidence<T>(r:Result<T>,format:(x:T)=>string){return r.status==='ok'?'成功 · '+r.elapsedMs+' ms · '+format(r.value):(r.status==='failed'?'失败':'未确认')+' · '+r.reason+' · '+r.elapsedMs+' ms';}
 const labels={basic:'基础检测',proxy:'代理质量',route:'路由与地区探针'} as const;
 /** Host supplies an authorized transport and real receipts. Missing transport disables execution. */
@@ -12,7 +13,7 @@ export default function NetworkProduct({start,prepare,busy=false,events=[],resul
  const report=result?.report;
  const rows=events.length?events:result?.events??[];
  async function preview(){if(busy||preparing||!start)return;let request:ProductRequest;if(kind==='basic')request={kind};else if(kind==='proxy'&&valid)request={kind,protocol,port:Number(port)};else if(kind==='route')request={kind,tool,family,remote,asn};else return;setPreparing(true);try{setPending(prepare?await prepare(request):request);}finally{setPreparing(false);}}
- return <section className="panel table-panel" aria-label="网络诊断">
+ return <section className={"panel "+styles.workspace} aria-label="网络诊断">
  <div className="toolbar"><div><h2>网络诊断中心</h2><p className="muted">执行主机观测 · 结果含私有网络信息 · 请勿共享</p></div><span>{report?'最近结果 '+new Date(report.checkedAt).toLocaleString('zh-CN'):'暂无检测记录'}</span></div>
  <div className="tabs" role="group" aria-label="检测类型">{(Object.keys(labels) as ProductRequest['kind'][]).map(k=><button key={k} className={kind===k?'active':''} aria-pressed={kind===k} disabled={busy||preparing||!!pending} onClick={()=>setKind(k)}>{labels[k]}</button>)}</div>
  <fieldset disabled={busy||preparing||!!pending}><legend>检测参数</legend>
@@ -24,9 +25,10 @@ export default function NetworkProduct({start,prepare,busy=false,events=[],resul
  {!start&&<p role="status" className="muted">当前执行不可用，请核查本机任务状态。</p>}
  {pending&&<div className="alert info"><strong>确认 {labels[pending.kind]}</strong><p>检测将对固定公共目标发出网络请求；目标可观察来源 IP。结果将保存在当前执行主机的私有任务收据。确认参数：{JSON.stringify(pending)}</p><button className="btn primary" disabled={!start||busy} onClick={()=>{const request=pending;setPending(null);start?.(request);}}>确认执行</button> <button className="btn" onClick={()=>setPending(null)}>取消</button></div>}
  {preparing&&<p role="status">正在读取服务端确认参数…</p>}{busy&&<p role="status">任务正在执行或状态待确认，请勿重复提交。</p>}{status&&<p role="status">{status}</p>}{cancel&&<button className="btn" disabled={cancelBusy} onClick={cancel}>{cancelBusy?'正在提交取消':'取消检测'}</button>}{error&&<p className="alert error" role="alert">{error}</p>}
- {!!rows.length&&<details open><summary>实际执行阶段</summary><ol>{rows.map((e,i)=><li key={i}>{stageLabels[e.stage]} · {e.state==='running'?'开始':e.state==='completed'?'采集返回':'采集异常'} · {new Date(e.at).toLocaleTimeString('zh-CN')}</li>)}</ol></details>}
+ <NetworkStages events={rows}/>
  {result&&<p role="status">采集状态：{result.state==='completed'?'已返回（各探测成功情况见证据）':result.state==='partial'?'部分阶段异常':result.state==='cancelled'?'已取消，未发布报告':'采集失败'}</p>}
- {report&&<>
+ {!report&&!busy&&<section className={styles.section}><h3>暂无检测结果</h3><p className="muted">选择检测类型并确认执行，结果会显示在此处。</p></section>}
+ {report&&<><NetworkVisuals key={report.checkedAt} report={report}/><details className={styles.evidence}><summary>查看原始检测明细</summary>
  <h3>本机连接</h3><p>{report.platform} · {report.target} · DNS {report.dnsServers.join('、')||'未发现'}</p>
  <div className="table-scroll"><table className="plugin-table"><thead><tr><th>地址族</th><th>默认网关</th><th>DNS</th><th>直连 TLS</th></tr></thead><tbody>{report.families.map(f=><tr key={f.family}><td>IPv{f.family}</td><td>{evidence(f.gateway,v=>v.map(g=>(g.gateway??'未知')+' / '+(g.interface??'未知')).join('；')||'无默认路由')}</td><td>{evidence(f.dns,v=>v.join('、'))}</td><td>{evidence(f.tls,v=>v.address)}</td></tr>)}</tbody></table></div>
  <details><summary>网卡地址（{report.interfaces.length}）</summary><div className="table-scroll"><table className="plugin-table"><thead><tr><th>网卡</th><th>地址族</th><th>地址 / CIDR</th></tr></thead><tbody>{report.interfaces.map((x,i)=><tr key={i}><td>{x.name}</td><td>IPv{x.family}</td><td>{x.cidr??x.address}</td></tr>)}</tbody></table></div></details>
@@ -38,6 +40,6 @@ export default function NetworkProduct({start,prepare,busy=false,events=[],resul
  {report.asn&&<><h3>运营商 / ASN</h3>{report.asn.paths.map((p,i)=><p key={i}>{p.label} · {p.recognized.map(x=>'AS'+x).join('、')||'未确认'}</p>)}</>}
  <p className="muted">商业线路等级与回程：未确认。独立目标侧证据尚需授权采集与匹配。</p>
  <details><summary>结构化采集证据（私有）</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(report,null,2)}</pre></details>
- </>}
+ </details></>}
  </section>;
 }
