@@ -5,14 +5,14 @@
 | 要找什么 | 去哪里 |
 | --- | --- |
 | 页面 URL、布局、导航入口 | `app/**/page.tsx`、`app/**/layout.tsx` |
-| HTTP URL、服务器入口及授权 | `app/api/**/route.ts`，敏感运行时实现调用 `src/supervisor/` |
+| HTTP URL、服务器入口及授权 | `app/api/**/route.ts`，通用 HTTP 校验见 `src/server/http/`，插件运行时实现调用 `src/supervisor/` |
 | 应用通用外壳、导航 | `src/shell/components/`，仅与外壳相关的 hooks 放 `src/shell/hooks/` |
 | 真正跨业务的基础组件 | `src/components/`，不依赖特定业务或服务器实现 |
 | 某个领域的宿主 UI | `src/features/<domain>/components/`，CSS Module 可与组件相邻 |
 | 业务专属 React hook、浏览器请求、纯规则 | 同领域下 `hooks/use-*.ts`、`api/`、`model/`；仅有跨组件的业务状态才建 `store/`，局部状态保留在组件 |
-| 插件自身的契约、实现、运行资源 | `plugins/<plugin>/`；SDK 在 `packages/plugin-sdk/`，核心模块引擎在 `src/modules/` |
+| 插件自身的契约、实现、运行资源 | `plugins/<plugin>/`；SDK 在 `packages/plugin-sdk/`，核心模块引擎在 `src/modules/`，规划目录文件适配在 `src/modules/persistence/` |
 | 数据访问、插件协调、安全和运行时权限 | `src/supervisor/`，不移入客户端组件 |
-| 测试、运维入口、源工作 | `tests/`、`scripts/`、`docs/workstreams/`；用户数据、秘密和运行产物不进 Git |
+| 测试、运维入口、源工作 | `tests/`、`scripts/`、`docs/workstreams/`；运维命令留在 `scripts/`，新浏览器测试按领域归至 `tests/browser/`；现有路径由对应 CI 逐批迁移。用户数据、秘密和运行产物不进 Git |
 
 例如：`app/page.tsx` → `src/features/home/components/workbench.tsx` → 仪表盘；便签、本地待办持久化在 `home/hooks/use-home-dashboard-storage.ts`，天气请求在 `home/api/weather.ts`，日期及持久化数据校验在 `home/model/dashboard.ts`。不创空目录、万能 `utils` 或没有复用价值的全局 store。
 

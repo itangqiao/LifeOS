@@ -1,4 +1,4 @@
-import { readState } from '@/src/modules/store';
+import { readState } from '@/src/modules/persistence/planning-state-file';
 import { catalog } from '@/src/modules/catalog';
 import Workbench from '@/src/features/home/components/workbench';
 export const dynamic='force-dynamic';

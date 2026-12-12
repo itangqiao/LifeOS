@@ -35,7 +35,7 @@ test('root components cannot grow outside known compatibility or active migratio
 });
 
 test('generic shared UI depends on neither features nor server internals',()=>{
- const banned=/^(?:src\/(?:features|modules|supervisor)|plugins|app|components)\//;
+ const banned=/^(?:src\/(?:features|modules|server|supervisor)|plugins|app|components)\//;
  for(const file of files(path('src/components')).filter(file=>/\.[cm]?[jt]sx?$/.test(file))){
   const source=readFileSync(file,'utf8');
   const imports=source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"]([^'"]+)['"]/g);
