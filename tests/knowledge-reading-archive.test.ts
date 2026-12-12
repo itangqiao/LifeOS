@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,symlink,readFile,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {packDirectory} from '../packages/plugin-sdk/src/package.ts';
+import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
+import {archive,Conflict,InvalidImport} from '../plugins/knowledge-reading/archive.ts';
+
+const id='knowledge.reading';
+const sourceUrl='https://www.bilibili.com/video/BV1234567890';
+const note={sourceUrl,observedUrl:sourceUrl+'/?spm=abc',noteUrl:'https://www.biji.com/mine/notes/test-1',
+  title:'示例',original:'[00:00 - 00:01] 示例\n',summary:'摘要',confirmed:true};
+
+async function setup(t:import('node:test').TestContext){
+  const root=await mkdtemp(join(tmpdir(),'reading-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const store=new FilesystemSupervisor(root,undefined,undefined,500);
+  const pkg=Buffer.from(JSON.stringify(await packDirectory('plugins/knowledge-reading/host-package')));
+  const enable=async (value=true)=>store.setEnabled(id,value,(await store.status()).token);
+  const access=(body?:unknown)=>store.withReadingNotes((dir,rev)=>archive(dir,rev,body));
+  await store.install(pkg);
+  await assert.rejects(access(),/inactive/);
+  await enable();
+  return {store,pkg,enable,access,root,revision:(await access()).revision};
+}
+
+test('reading survives restart and keep/reinstall, rejects stale sessions, requires exact purge confirmation',async t=>{
+  const {store,pkg,enable,access,root,revision}=await setup(t);
+  await access({...note,revision});
+  assert.equal((await new FilesystemSupervisor(root).withReadingNotes(archive)).rows[0].original,note.original);
+  await enable(false);
+  await assert.rejects(access(),/inactive/);
+  await enable();
+  await assert.rejects(access({...note,revision,sourceUrl:sourceUrl+'?p=2',observedUrl:sourceUrl+'?p=2',noteUrl:note.noteUrl+'2'}),Conflict);
+  await store.uninstall(id,{token:(await store.plan(id)).token,data:'keep'});
+  await assert.rejects(access(),/inactive/);
+  await store.install(pkg);await enable();
+  assert.equal((await access()).rows[0].summary,note.summary);
+  const token=(await store.plan(id)).token;
+  await assert.rejects(store.uninstall(id,{token,data:'purge',confirmPurge:'wrong'}),/second confirmation/);
+  await store.uninstall(id,{token,data:'purge',confirmPurge:id});
+  await store.install(pkg);await enable();
+  assert.deepEqual((await access()).rows,[]);
+});
+test('reading fails closed on malformed data, mismatch, duplicates and forged provider',async t=>{
+  const {access,revision}=await setup(t);
+  for(const change of [{observedUrl:sourceUrl+'?p=2'},{noteUrl:'https://www.biji.com.invalid/mine/notes/abc'},{original:note.summary},{summary:''}]){
+    await assert.rejects(access({...note,revision,...change}),InvalidImport);
+  }
+  await assert.rejects(access({...note,revision,confirmed:false}),Conflict);
+  await access({...note,revision});
+  await assert.rejects(access({...note,revision,noteUrl:note.noteUrl+'2'}),Conflict);
+  await assert.rejects(access({...note,revision,sourceUrl:sourceUrl+'?p=2',observedUrl:sourceUrl+'?p=2'}),Conflict);
+  assert.equal((await access()).rows.length,1);
+});
+test('archive refuses links and corrupt records without overwriting',async t=>{
+  const {access,store,root,revision}=await setup(t);
+  const path=await store.withReadingNotes(async dir=>join(dir,'notes-v1.json'));
+  await symlink(join(root,'missing'),path);
+  await assert.rejects(access({...note,revision}),/unsafe archive/);
+  await rm(path);
+  await writeFile(path,'{',{mode:0o600});
+  await assert.rejects(access({...note,revision}));
+  assert.equal(await readFile(path,'utf8'),'{');
+});

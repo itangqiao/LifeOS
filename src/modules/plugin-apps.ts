@@ -12,6 +12,7 @@ export function enabledPluginApps(snapshot:ActivationSnapshot|null):PluginStatus
 /** Curated local setup recipes, never executed by the browser. The installed
  * snapshot remains the sole source of app eligibility. */
 export const businessAppRecipes=[
+ {id:'knowledge.reading',name:'知识精读',description:'B 站逐字稿与得到大脑笔记',command:'mkdir -p .lifeos/exports && pnpm plugin:pack plugins/knowledge-reading/host-package .lifeos/exports/reading-$(date +%Y%m%d-%H%M%S).lifeos-plugin',note:'安装后启用。仅在本机保存已确认导入的资料，卸载默认保留。'},
  {id:'ai.intelligence',name:'AI 产品情报',description:'官方公告、日报与历史情报',command:'pnpm ai:intelligence .lifeos/exports/ai-$(date +%Y%m%d-%H%M%S).lifeos-plugin',note:'会采集公开官方来源；报告留在本机。'},
  {id:'network.diagnostics',name:'网络诊断中心',description:'网卡、DNS、连通性与路由报告',command:'node --experimental-strip-types plugins/network-diagnostics/src/cli.ts .lifeos/exports/network-$(date +%Y%m%d-%H%M%S).lifeos-plugin --confirm-network-probe',note:'会读取本机网络并探测固定公开目标；报告含私人网络信息。'},
  {id:'family.graph',name:'亲属关系图谱',description:'亲属关系、称谓与家谱快照',command:'node --experimental-strip-types plugins/family-graph/generate.mjs plugins/family-graph/example.json .lifeos/exports/family-$(date +%Y%m%d-%H%M%S).lifeos-plugin',note:'需本机 Graphviz、中文字体及 relationship.js@1.2.9；示例仅为虚构家谱。'},

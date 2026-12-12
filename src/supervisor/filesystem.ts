@@ -88,6 +88,25 @@ export class FilesystemSupervisor{
       });
     });
   }
+  // Fixed host operation under the same locks as activation and removal.
+  withReadingNotes<T>(fn:(directory:string,revision:string)=>Promise<T>){
+    return this.mutate(async(root,all)=>{
+      const row=all.find(r=>r.source==='static'&&r.manifest.id==='knowledge.reading');
+      const m=row?.manifest, resource=m?.resources[0];
+      if(!row?.desiredEnabled||!m||m.kind!=='native'||m.version!=='0.1.0'||m.parent||
+         m.dependencies.length||m.capabilities.length||m.entrypoints.ui!=='dist/index.html'||
+         m.resources.length!==1||resource?.kind!=='file'||resource.key!=='notes'||resource.retention!=='business')
+        throw Error('reading installation inactive');
+      await this.checkRetainedBusiness(root,m);
+      const notes=join(root,'business',key(m.id),'notes');
+      for(const path of [dirname(dirname(notes)),dirname(notes),notes]){
+        await directory(path);
+        const stat=await lstat(path);
+        if((stat.mode&0o077)||(process.getuid&&stat.uid!==process.getuid()))throw Error('unsafe reading directory');
+      }
+      return fn(notes,row.revision);
+    });
+  }
   /** Fixed first-party family archive, compatible with the already installed
    * stateless 0.1.0 manifest. Register its host-owned directory in the same
    * business area and ownership format used by keep/purge transactions.

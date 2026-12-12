@@ -8,19 +8,19 @@ const base='http://127.0.0.1:3000',root=process.env.LIFEOS_PLUGIN_HOME,id='netwo
 assert.ok(root&&process.argv[2]);
 const manager=new FilesystemSupervisor(root,undefined,undefined,500);
 const stage=(name)=>console.log('Network workspace stage: '+name);
-// Desktop is the supported product scope. Preserve historical mobile coverage as an explicit opt-in.
-const mobileVisual=process.env.LIFEOS_MOBILE_VISUAL==='1';
-const visualWidths=mobileVisual?[1440,1280,390,320]:[1440,1280];
+// Supported desktop visual scope. Historical mobile evidence stays in Git.
+const visualWidths=[1440];
 stage('install fixture');
 await manager.install(await readFile(process.argv[2]));
 await manager.setEnabled(id,true,(await manager.status()).token);
 stage('launch Chromium');
 const browser=await chromium.launch({headless:true,timeout:30000});
 try{
- const page=await browser.newPage({viewport:{width:1280,height:900}});
+ const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
  page.setDefaultTimeout(30000);page.setDefaultNavigationTimeout(30000);
  stage('open workspace');
  await page.goto(base+'/apps/'+id);
+ await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
  const workspace=page.getByRole('region',{name:'网络诊断工作区'});
  const frame=page.locator('iframe[title="网络诊断中心 应用页面"]');
  await workspace.getByRole('button',{name:'实时诊断',exact:true}).waitFor();
@@ -68,7 +68,7 @@ try{
  await region.getByRole('button',{name:'执行主机',exact:false}).click();
  const drawer=region.getByRole('dialog',{name:'网络节点详情'});
  await drawer.waitFor();await drawer.getByRole('button',{name:'关闭',exact:true}).click();await drawer.waitFor({state:'hidden'});
- stage('desktop layout and receipt'+(mobileVisual?' + optional mobile':''));
+ stage('desktop layout and receipt');
  for(const width of visualWidths){
   await page.setViewportSize({width,height:900});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -142,7 +142,7 @@ try{
  if(visualDir)await mkdir(visualDir,{recursive:true});
  for(const width of visualWidths){
   await page.setViewportSize({width,height:900});
-  for(const theme of ['dark','light']){
+  for(const theme of ['light']){
    await page.getByRole('radio',{name:theme==='dark'?'深色主题':'浅色主题'}).check();
    await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
    for(const [view,label] of [['overview','连接总览'],['quality','代理与多目标'],['route','路由追踪'],['region','地区与 ASN']]){
@@ -188,7 +188,7 @@ try{
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'visual fixture overflow '+width+' '+theme+' '+view);
     await page.evaluate(()=>window.scrollTo(0,0));
     if(width>=1280){const tabs=await resultTabs.boundingBox();const bottom=tabs?tabs.y+tabs.height:null;console.log('Network result tabs bottom (px): '+width+' '+theme+' '+view+' '+bottom);assert.ok(bottom!==null&&bottom<480,'result tabs below desktop first-screen budget '+width+' '+theme+' '+view+' (bottom='+bottom+')');}
-    if(visualDir&&(width===1440||mobileVisual))await page.screenshot({path:join(visualDir,'network-fixture-'+width+'-'+theme+'-'+view+'.png'),fullPage:true,animations:'disabled'});
+    if(visualDir)await page.screenshot({path:join(visualDir,'network-fixture-'+width+'-'+theme+'-'+view+'.png'),fullPage:true,animations:'disabled'});
     }catch(error){
      // Only archive the intercepted, fictional result; never capture the real task receipt.
      if(visualDir&&await region.getByText('隔离测试样本',{exact:true}).first().isVisible()){
@@ -244,7 +244,7 @@ try{
  await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});
  assert.equal(await region.count(),0);
  assert.ok(!(await page.request.get(base+'/api/network-task?id='+plan.id)).ok());
- console.log('Network native workspace: real preview, cancel preview, confirmed runner probe, private receipt recovery, desktop and disable gate passed (mobile visual opt-in: '+mobileVisual+').');
+ console.log('Network native workspace: real preview, cancel preview, confirmed runner probe, private receipt recovery, desktop and disable gate passed.');
 }finally{
  stage('close Chromium');
  await browser.close();

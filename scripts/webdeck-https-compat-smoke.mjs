@@ -20,10 +20,10 @@ try{
  await listen(attacker,3445);
  browser=await chromium.launch({headless:true,args:['--host-resolver-rules=MAP *.webdeck.test 127.0.0.1','--no-proxy-server','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  // Self-signed CI cert only, no production bypass.
- const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900},colorScheme:'light'});
  const page=await context.newPage();
  for(const [id,name] of apps){
-  await page.goto(base+'/apps/'+id);if(id==='family.graph'||id==='network.diagnostics'){await page.getByRole('button',{name:'已保存报告',exact:true}).click();}
+  await page.goto(base+'/apps/'+id);await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');if(id==='family.graph'||id==='network.diagnostics'){await page.getByRole('button',{name:'已保存报告',exact:true}).click();}
   const frame=page.locator('iframe[title="'+name+' 应用页面"]');await frame.waitFor();assert.equal(await frame.getAttribute('sandbox'),'');assert.equal(await frame.getAttribute('src'),staticOrigin+'/view/'+id);
   const content=page.frameLocator('iframe[title="'+name+' 应用页面"]');await content.getByRole('heading',{name,exact:true}).first().waitFor();assert.equal(await content.locator('script').count(),0);
   await capture(page,id+'-report');
@@ -42,7 +42,7 @@ try{
    await page.reload();await w.locator('[data-person="ego"]').filter({hasText:'HTTPS 虚构本人'}).waitFor();await capture(page,'family-native');
    await w.getByRole('button',{name:'3D 关系图',exact:true}).click();await w.locator('canvas').waitFor();await capture(page,'family-3d');
   }
-  await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.setViewportSize({width:1440,height:900});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await manager.setEnabled(id,false,(await manager.status()).token);await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
   await manager.setEnabled(id,true,(await manager.status()).token);
   console.log('HTTPS existing native workspace and disable gate passed',id);

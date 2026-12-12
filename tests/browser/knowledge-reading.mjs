@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {join} from 'node:path';
+
+export async function readingSmoke(page,install,openRowMenu){
+  const base='http://127.0.0.1:3000';
+  const pkg=join(process.env.LIFEOS_DATA_DIR,'reading.lifeos-plugin');
+  execFileSync(process.execPath,['--experimental-strip-types','scripts/plugin-package.ts','pack','plugins/knowledge-reading/host-package',pkg]);
+  await page.goto(base+'/plugins');
+  await install(pkg);
+  const row=page.getByRole('row').filter({hasText:'knowledge.reading'});
+  await row.getByRole('button',{name:'启用',exact:true}).click();
+  await row.getByText('已启用',{exact:true}).waitFor();
+  await page.goto(base+'/apps/knowledge.reading');
+  const url='https://www.bilibili.com/video/BV1234567890';
+  const add=page.getByRole('button',{name:'添加链接',exact:true});
+  await add.click();
+  const dialog=page.getByRole('dialog',{name:'导入视频笔记'});
+  await dialog.getByLabel('B 站视频').fill(url);
+  await dialog.getByLabel('笔记关联的视频地址').fill(url+'/?p=1');
+  const note={title:'阅读示例',noteUrl:'https://www.biji.com/mine/notes/fixture',original:'[00:00 - 00:10] 虚构原文',summary:'智能总结 · 示例'};
+  await dialog.getByLabel('导入采集结果').evaluate((el,value)=>{
+    const data=new DataTransfer();data.setData('text/plain',JSON.stringify(value));
+    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  },note);
+  await dialog.getByRole('button',{name:'确认导入'}).click();
+  await page.getByText(note.original,{exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole('button',{name:'AI 笔记',exact:true}).click();
+  await page.getByText(note.summary,{exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading.png')});
+  await add.click();
+  await dialog.getByLabel('B 站视频').fill(url+'/?p=1');
+  await dialog.getByRole('button',{name:'复制规范链接'}).click();
+  await dialog.getByText(/已收录/).waitFor();
+  await dialog.getByRole('button',{name:'取消'}).click();
+  await page.goto(base+'/plugins');
+  await openRowMenu(row);
+  await row.getByRole('button',{name:'停用',exact:true}).click();
+  await row.getByText('已停用',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(async()=> (await fetch('/api/knowledge-reading',{headers:{'X-LifeOS-Reading':'1'}})).status),403);
+  await openRowMenu(row);
+  await row.getByRole('button',{name:'卸载',exact:true}).click();
+  await page.getByRole('button',{name:'下一步',exact:true}).click();
+  await page.getByRole('radio',{name:'彻底删除受影响插件的专属业务文件'}).check();
+  await page.getByLabel('输入插件 ID knowledge.reading 以二次确认删除').fill('knowledge.reading');
+  await page.getByRole('button',{name:'确认卸载并删除数据',exact:true}).click();
+  await page.getByText('暂无已安装插件，请查看内置插件安装引导或选择安装包。').waitFor();
+  console.log('Knowledge reading desktop import, tabs, reload, duplicate guard, disable and purge passed (fictional)');
+}
