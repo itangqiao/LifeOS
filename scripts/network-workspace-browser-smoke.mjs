@@ -40,13 +40,25 @@ try{
  await confirm.waitFor();
  stage('confirm real runner');
  // Real runner collection, no proxy/third-party remote probe consent.
+ // Chromium's application already consumes the POST response body. Reading
+ // it again via Playwright/CDP has intermittently hung after response headers.
+ // Assert the actual confirmed request and status, the application's own
+ // successful response consumption, and the authoritative exact-ID receipt.
  const run=page.waitForResponse(r=>r.url()===base+'/api/network-task'&&r.request().method()==='POST'&&r.request().postDataJSON().action==='run',{timeout:180000});
- await confirm.click();const response=await run;const responseBody=await response.text();
- if(response.status()!==200){const receipt=await page.request.get(base+'/api/network-task?id='+plan.id);const receiptBody=await receipt.text();assert.fail('network runner rejected: HTTP '+response.status()+' body='+responseBody+' receipt='+receiptBody);}
+ await confirm.click();const response=await run;
+ assert.deepEqual(response.request().postDataJSON(),{action:'run',id:plan.id,confirm:plan.id});
+ assert.equal(response.status(),200,'network runner rejected');
+ stage('runner response headers received');
+ await region.getByRole('heading',{name:'本机连接',exact:true}).waitFor({timeout:30000});
+ // start is enabled only after the run POST has been consumed and the
+ // matching terminal receipt is healthy. A failed POST must not be hidden.
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent?.trim()==='开始检测'&&!b.disabled),undefined,{timeout:30000});
+ assert.equal(await region.getByText('执行响应未确认；请查看真实任务收据，不要重复提交。',{exact:true}).count(),0);
  stage('runner response received');
- const done=JSON.parse(responseBody);assert.equal(done.id,plan.id);
- await region.getByRole('heading',{name:'本机连接',exact:true}).waitFor({timeout:15000});
- const receipt=await (await page.request.get(base+'/api/network-task?id='+plan.id)).json();
+ const persisted=await page.request.get(base+'/api/network-task?id='+plan.id,{timeout:15000});
+ assert.equal(persisted.status(),200);
+ const receipt=await persisted.json();
+ assert.equal(receipt.id,plan.id);assert.deepEqual(receipt.request,{kind:'basic'});assert.equal(receipt.revision,plan.revision);
  assert.ok(['completed','partial'].includes(receipt.state));assert.ok(receipt.result?.report?.interfaces?.length>0);
  assert.equal((await stat(join(root,'.kernel-network',plan.id+'.json'))).mode&0o077,0);
  stage('mobile layout and receipt');

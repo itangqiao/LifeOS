@@ -31,3 +31,9 @@
 ## GitHub 交付证据 P0（独立 C 候选，2026-12-12）
 - 基于 A 291fd03；通过 GitHub 实际 REST 读取 #138 c67f2d5 及 head_sha Actions 列表，字段、仓库与 job attempt endpoint 符合现有查询契约；本地 Linux 容器 api.github.com DNS 失败，未冒充站内 live 成功。
 - 新增独立 CI live probe 使用真实公开 GitHub、固定仓库/PR 精确 SHA、当前运行结果，外部可用性独立呈现；无 token 或 GitHub 写入。真实 Chromium 增加显式 UI fixture 核对 head/attempt、workflow 与 browser step 结果分离、503 清空旧证据；fixture 明确不是 live。原本跨窗口 revision CAS 已通过。新 CI 待验；合并前须实际读取 live job 日志，避免把 continue-on-error 的 workflow 总体状态误作成功。
+
+## P0 最终本机交付及缺口核查（2026-12-12）
+- 主线 70c61d8 Tree 03ba231，Foundation 48942136419 实际 481/481、交付协调、并发保护、生命周期抽屉通过。#137/#138/#140/#139 均已合并；#142–#145 清理独立服务并统一部署文档。#149 cbc34cf Foundation/HTTPS 成功，Business 48941855210 job150528506531 再现 network-workspace-browser-smoke.mjs:44 response.text() 等待 300s 超时；已请求原失败任务重跑。#149 由原窗口负责，当前分支不覆盖其组件。
+- 本候选仅消除网络 fixture 对真实 POST 响应的二次 CDP body 读取；保留真实确认、HTTP 200、页面完成（开始按钮重新可用且无执行响应错误）、同一 ID/revision 持久化报告、移动及停用门禁，GET 有明确超时。CDP 等待的深层原因尚未完全证实，需实际联合 CI。生产网络探测、认证、锁、数据库均不变。
+- 生命周期详情补齐实际观测时间、未安装/未观测的明确状态、各插件独立数据库适用性和部署检查指引；复用现有业务 recipe、运行健康和原只读预检，不自动执行命令、访问外网、初始化或迁移；新增 Chromium 检查。统一初始化/升级执行仅现有固定受信注册包可用，其他插件生成/刷新及 PG17 初始化仍需显式终端操作，自动发现和验收不可变历史仍缺。真实截图与新 CI 待核。
+- 本环境 Linux，无法访问用户 Mac 的工作区、证书、数据库、进程及真实浏览器；不宣称实机通过。正式本机使用 docs/SETUP.md#webdeck-正式本机部署；先核对工作区及备份可恢复，再冻结依赖、原私有环境只读预检、构建、统一 HTTPS 启动和实际浏览器回归。#149、候选 CI 与 Mac 实机验收优先，P1/P2 暂停。不要为验收建立真实账号或收藏，使用既有数据或明确授权的隔离 fixture。
