@@ -1,5 +1,9 @@
 # 已知问题
 
+## 2026-12-13 插件管理专项待核验
+
+当前 Linux 容器 DNS 无法访问 GitHub，无法直接克隆、安装或运行 LifeOS。分支通过 GitHub connector 提交，需核对最终 CI、实际截图及 Business/HTTPS/PG17。更多菜单为原生 disclosure，已加入四视口测试，实际键盘及视觉仍待验。#161 共用 Business 脚本和文档须协调合并。
+
 - 依赖安装在本地执行环境因 npm registry DNS EAI_AGAIN 受阻；远程依赖安装、类型检查及生产构建已通过；锁文件已进入 main，frozen CI 48558465434 通过。HTTP smoke 403 已在 de31ded 修复并通过 CI；PR #1 合并旧提交，修复已在 PR #2 分支复验通过，已合并。
 - 本地 JSON 仅支持单进程；无正式认证、数据库及备份恢复，不允许公网部署。
 - 原型 UI 的卸载仍是登记状态变化；文件 Supervisor 开发分支提供真实静态文件安装/清理，已新增独立插件管理 UI（待 CI），无真实数据库清理或升级。
