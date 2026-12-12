@@ -58,8 +58,59 @@ try{
   await plan.getByRole('checkbox',{name:'今天需要完成的事项'}).waitFor();
   assert.equal(await plan.getByRole('checkbox').count(),2);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('lifeos.home.dashboard.v1')).tasks.map(t=>t.text)),['已完成样例','昨日待办','昨日已做','明天','今天需要完成的事项']);
+  // A failed read is not an empty dashboard. Repair only the synthetic fixture;
+  // the application's retry must be read-only, including on a second failure.
+  const key='lifeos.home.dashboard.v1';
+  const original=await page.evaluate(key=>{
+   const raw=localStorage.getItem(key);
+   localStorage.setItem(key,'');
+   return raw;
+  },key);
+  await page.reload();
+  const retry=dashboard.getByRole('button',{name:'重新读取本地记录'});
+  await retry.waitFor();
+  await page.evaluate(key=>{
+   const read=Storage.prototype.getItem;
+   Storage.prototype.getItem=function(k){
+    if(k===key)throw new DOMException('fixture','SecurityError');
+    return read.call(this,k);
+   };
+   window.restoreTestReads=()=>{Storage.prototype.getItem=read;};
+  },key);
+  await retry.click();
+  await page.evaluate(()=>window.restoreTestReads());
+  assert.match(await dashboard.getByRole('alert').innerText(),/暂停写入/);
+  assert.doesNotMatch(await dashboard.innerText(),/待办 0|暂无待办|暂无倒计时|暂无收藏/);
+  assert.equal(await dashboard.locator('input, textarea, select').count(),0);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),'');
+  await page.evaluate(({key,original})=>{
+   localStorage.setItem(key,original);
+   const write=Storage.prototype.setItem;
+   window.testWrites=0;
+   Storage.prototype.setItem=function(k,v){
+    if(k===key){window.testWrites++;throw new DOMException('fixture','QuotaExceededError');}
+    return write.call(this,k,v);
+   };
+   window.restoreTestWrites=()=>{Storage.prototype.setItem=write;};
+  },{key,original});
+  await retry.click();
+  await plan.getByRole('checkbox',{name:'今天需要完成的事项'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.testWrites),0);
+  const note=dashboard.getByRole('textbox',{name:'个人便签'});
+  await note.fill('尚未写入的样例');
+  await dashboard.getByRole('alert').waitFor();
+  assert.equal(await retry.count(),0);
+  await page.getByRole('button',{name:'刷新',exact:true}).click();
+  assert.equal(await note.inputValue(),'尚未写入的样例');
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),original);
+  await page.evaluate(()=>window.restoreTestWrites());
+  await dashboard.getByRole('button',{name:'重试保存便签'}).click();
+  await page.reload();
+  await note.waitFor();
+  assert.equal(await note.inputValue(),'尚未写入的样例');
+  assert.equal(await plan.getByRole('checkbox').count(),2);
   assert.deepEqual(errors,[]);
-  console.log(width,'today-first, carryover, persistence and layout passed');
+  console.log(width,'today-first, carryover, persistence, layout, read retry and unsaved note passed');
   await page.close();
  }
 }finally{await browser.close()}

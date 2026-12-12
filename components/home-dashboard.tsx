@@ -24,11 +24,26 @@ export default function HomeDashboard({revision}:{revision:number}){
  const [now,setNow]=useState<Date|null>(null),[data,setData]=useState<DashboardData>(emptyDashboard),[ready,setReady]=useState(false),[error,setError]=useState(''),[task,setTask]=useState(''),[goal,setGoal]=useState(''),[date,setDate]=useState(''),[name,setName]=useState(''),[url,setUrl]=useState('');
  const current=useRef(data);
  useEffect(()=>{const tick=()=>setNow(new Date());tick();const t=setInterval(tick,1000);return()=>clearInterval(t);},[]);
- useEffect(()=>{try{const raw=localStorage.getItem(storageKey);const next=raw?readDashboard(JSON.parse(raw)):emptyDashboard;current.current=next;setData(next);setReady(true);}catch{setError('本地仪表盘数据无法读取，已暂停写入，原始记录保留。');}},[]);
+ const [noteDraft,setNoteDraft]=useState<string|null>(null);
+ function readLocal(){
+  try{
+   const raw=localStorage.getItem(storageKey);
+   const next=raw===null?emptyDashboard:readDashboard(JSON.parse(raw));
+   current.current=next;setData(next);setError('');setReady(true);
+  }catch{setError('本地仪表盘数据无法读取，已暂停写入，原始记录保留。');}
+ }
+ useEffect(readLocal,[]);
+ function saveNote(note:string){
+  setNoteDraft(save({...current.current,note})?null:note);
+ }
  function save(next:DashboardData){if(!ready)return false;try{localStorage.setItem(storageKey,JSON.stringify(next));current.current=next;setData(next);setError('');return true;}catch{setError('本地保存失败，原有记录保留。');return false;}}
  function addTask(e:FormEvent){e.preventDefault();if(task.trim()&&data.tasks.length<100&&save({...current.current,tasks:[...current.current.tasks,{id:crypto.randomUUID(),text:task.trim(),day:beijingDate(new Date()).toISOString().slice(0,10),done:false}]}))setTask('');}
  function addGoal(e:FormEvent){e.preventDefault();if(goal.trim()&&daysUntil(date,new Date())!==null&&data.goals.length<50&&save({...current.current,goals:[...current.current.goals,{id:crypto.randomUUID(),text:goal.trim(),date}]})){setGoal('');setDate('');}}
  function addLink(e:FormEvent){e.preventDefault();const link=safeBookmark(url);if(!link){setError('收藏地址须为有效 HTTP 或 HTTPS URL。');return;}if(name.trim()&&data.links.length<50&&save({...current.current,links:[...current.current.links,{id:crypto.randomUUID(),name:name.trim(),url:link}]})){setName('');setUrl('');}}
+ if(!ready)return <section className="life-dashboard" aria-label="生活仪表盘">
+  {error?<div role="alert" className="alert error">{error}{' '}<button type="button" className="btn" onClick={readLocal}>重新读取本地记录</button></div>
+   :<p role="status">正在读取本地记录…</p>}
+ </section>;
  const today=now?beijingDate(now).toISOString().slice(0,10):'';
  // Sort the visible copy only. Preserve insertion order within each group and in storage.
  const tasks=data.tasks.filter(t=>t.day===today||(!t.done&&t.day<today))
@@ -50,7 +65,7 @@ export default function HomeDashboard({revision}:{revision:number}){
  <Widget name="时间进度" icon={<ChartNoAxesCombined size={19}/>}><div className="life-progress">{progress.map(p=><div key={p.label}><div><span>{p.label}</span><strong>{p.percent.toFixed(1)}%</strong></div><progress max={100} value={p.percent} aria-label={p.label}/></div>)}</div></Widget>
  <Widget name="重要倒计时" icon={<Hourglass size={19}/>}><form className="life-form" onSubmit={addGoal}><input aria-label="目标名称" placeholder="目标名称" maxLength={80} value={goal} onChange={e=>setGoal(e.target.value)} disabled={!ready}/><input type="date" aria-label="目标日期" value={date} onChange={e=>setDate(e.target.value)} disabled={!ready}/><button className="btn" disabled={!ready||!goal.trim()||!date||data.goals.length>=50}>添加</button></form>
  {!data.goals.length&&<p className="empty">暂无倒计时</p>}<div className="life-items">{data.goals.map(g=>{const days=now?daysUntil(g.date,now):null;return <div key={g.id}><div><strong>{g.text}</strong><small>{g.date}</small></div><strong>{days===null?'—':days===0?'今天':days>0?days+' 天':'已过 '+(-days)+' 天'}</strong><button className="icon-btn" aria-label={'删除目标 '+g.text} disabled={!ready} onClick={()=>save({...current.current,goals:current.current.goals.filter(x=>x.id!==g.id)})}><Trash2 size={16}/></button></div>;})}</div></Widget>
- <Widget name="便签" icon={<StickyNote size={19}/>}><textarea aria-label="个人便签" placeholder="记录想法、提醒或临时信息…" rows={6} maxLength={4000} value={data.note} disabled={!ready} onChange={e=>save({...current.current,note:e.target.value})}/><p className="muted life-caption">{data.note.length} / 4000 · 自动保存</p></Widget>
+ <Widget name="便签" icon={<StickyNote size={19}/>}><textarea aria-label="个人便签" placeholder="记录想法、提醒或临时信息…" rows={6} maxLength={4000} value={noteDraft??data.note} disabled={!ready} onChange={e=>saveNote(e.target.value)}/><p className="muted life-caption">{(noteDraft??data.note).length} / 4000 · {noteDraft===null?'自动保存':<>便签尚未保存，离开页面可能丢失。<button type="button" className="btn" onClick={()=>saveNote(noteDraft)}>重试保存便签</button></>}</p></Widget>
  <Widget name="快捷收藏" icon={<Bookmark size={19}/>}><form className="life-form" onSubmit={addLink}><input aria-label="收藏名称" placeholder="名称" maxLength={80} value={name} disabled={!ready} onChange={e=>setName(e.target.value)}/><input aria-label="收藏网址" placeholder="https://…" maxLength={2048} value={url} disabled={!ready} onChange={e=>setUrl(e.target.value)}/><button className="btn" disabled={!ready||!name.trim()||!url.trim()||data.links.length>=50}>添加</button></form>
  {!data.links.length&&<p className="empty">暂无收藏</p>}<div className="life-items">{data.links.map(l=><div key={l.id}><a href={l.url} target="_blank" rel="noopener noreferrer">{l.name}</a><button className="icon-btn" aria-label={'删除收藏 '+l.name} disabled={!ready} onClick={()=>save({...current.current,links:current.current.links.filter(x=>x.id!==l.id)})}><Trash2 size={16}/></button></div>)}</div></Widget>
  </div></section>;
