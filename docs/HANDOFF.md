@@ -1,15 +1,16 @@
 # LifeOS — 当前开发交接
 
-## WebDeck #142/#143 标准插件交付与本机验收（P0）
+## WebDeck #142–#145 标准插件交付与本机验收（P0）
 
-2026-12-12 当前主线 `a8bab28`：#142 合并提交 `fb731cd` 已将 Better Auth、PostgreSQL 适配器、初始化/迁移/只读预检及 HTTPS/PG smoke 归属 `plugins/webdeck/runtime/`，旧 `services/webdeck/` 已删除；#143 合并提交 `a8bab28` 已修正部署指南锚点、当前验收证据及历史候选标记。#143 PR CI `48907596712` 成功；合并后主线 Foundation CI `48907623933` 四项全部成功（core、intelligence-live-probe、application、oci-experiment）。CI 使用隔离 fixture 账号与数据库。个人 Mac、真实账号、既有收藏和本机证书/PG17 尚未验收。
+2026-12-12 当前代码主线 `f6eb2e6`：#142 合并提交 `fb731cd` 已将 Better Auth、PostgreSQL 适配器、初始化/迁移/只读预检及 HTTPS/PG smoke 归属 `plugins/webdeck/runtime/`，旧 `services/webdeck/` 已删除；生产服务由 LifeOS 原生宿主管理。#143 稳定了正式部署指南锚点和验收证据；#144 同步了交接、路线图、产品验收和 WebDeck 专项状态；#145 清理了插件中心旧手动打包/旧环境变量说明，统一显示内置目录安装与更新。#145 的 Foundation workflow `48917224916` 与 Business Apps/Chromium workflow `48917225015` 总体成功；其中独立 AI 外部来源探测曾返回 HTTP 403，未影响确定性测试。合并后主线 Foundation CI `48917655222` 四项全部成功。自动化浏览器使用隔离 fixture 账号和数据库；个人 Mac、真实账号、既有收藏及本机证书/PG17 尚未验收。
 
-- 当前唯一部署入口：[SETUP](SETUP.md#webdeck-正式本机部署)；只按该指南操作，旧 `services/webdeck`、旧双域和独立服务命令均为历史方案。
-- [x] 标准插件原生宿主、统一 HTTPS、插件生命周期、运行时依赖归属、删除旧独立服务目录；自动化 PG17/HTTPS/Chromium fixture 已通过。
-- [x] #142、#143 合并；最新主线 Foundation CI 4/4 通过。
+- 当前唯一部署入口：[SETUP](SETUP.md#webdeck-正式本机部署)；旧 `services/webdeck`、旧双域、`LIFEOS_WEBDECK_ORIGIN` 和独立服务命令均为历史方案。
+- [x] 标准插件原生宿主、统一 HTTPS、插件生命周期、插件内运行/运维依赖归属；删除旧独立服务目录。
+- [x] 插件中心内置目录一键安装/更新与宿主服务管理；移除 WebDeck 通用手动打包指引及过期环境变量说明。
+- [x] #142–#145 合并；最新主线 Foundation CI 4/4 通过，PR #145 的 Chromium 安装引导断言通过。
 - [ ] P0 用户 Mac：先核对分支/工作区/进程，再备份插件存储、WebDeck PG17 auth/业务 schema、私有配置/证书/密钥，并验证备份可恢复。
 - [ ] P0 用户 Mac：只读部署预检、统一 HTTPS 启动、原账号重新登录、既有收藏读取/同步、停用/启动及其他三个插件回归；默认保留全部数据。
-- [ ] #138、#139、#140：均为 Draft，head 分别为 `291fd03`、`072593d`、`400af7e`，base 均停留在旧提交 `a24950e`，GitHub 当前报告不可合并。#140 堆叠于 #138；#139 与两者共享插件中心接入点。先分别更新至最新 main、协调共享文件，再执行各自完整 CI 和 Chromium 验收；保持 Draft，禁止强推、覆盖或提前合并。
+- [ ] #138、#139、#140：均为 Draft，head 分别为 `291fd03`、`072593d`、`400af7e`，base 仍停留在旧提交 `a24950e`，GitHub 当前报告不可合并。#140 堆叠于 #138；#139 与两者共享插件中心接入点。先分别更新至最新 main、协调共享文件，再执行各自完整 CI 和 Chromium 验收；保持 Draft，禁止强推、覆盖或提前合并。
 - #84（pg-boss 隔离实验）与 #60（家谱 SQL 预研）保持暂停，不阻塞 WebDeck 本机部署。
 - P1/P2 暂停；本阶段停止新增 WebDeck 业务功能与重复架构扩展。
 
