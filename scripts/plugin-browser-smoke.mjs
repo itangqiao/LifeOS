@@ -18,13 +18,13 @@ try{
  assert.equal(control.status,200);await control.arrayBuffer();assert.equal(received,1);received=0;
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1280,height:900}});
- async function openAdvanced(){const disclosure=page.locator('details.manager-help');if(!(await disclosure.getAttribute('open')!==null))await disclosure.locator('summary').click();}
+ async function openAdvanced(label){const routes={'服务管理':'settings&section=services','交付协调':'settings&section=delivery','动态工具':'settings&section=managed','权限审批':'settings&section=approvals','运行记录':'audit&section=runs','卸载事务':'audit&section=removal','业务任务':'audit&section=tasks'};if(new URL(page.url()).pathname==='/plugins'){const disclosure=page.locator('details.manager-help');if(await disclosure.getAttribute('open')===null)await disclosure.locator('summary').click();await disclosure.getByRole('link',{name:label,exact:true}).click();await page.waitForURL('**/?page='+routes[label]);}else await page.goto('http://127.0.0.1:3000/?page='+routes[label]);}
  async function openRowMenu(row){const details=row.locator('details');if(await details.getAttribute('open')===null)await details.locator('summary').click();}
 
  await page.goto('http://127.0.0.1:3000/plugins');
  // Delivery tasks are private local coordination data; no network fixture is
  // reported as actual GitHub CI. Exercise real browser persistence and CAS.
- await openAdvanced();await page.getByRole('button',{name:'交付协调',exact:true}).click();
+ await openAdvanced('交付协调');
  const delivery=page.getByRole('region',{name:'插件交付协调'});
  await delivery.getByRole('button',{name:'新增交付任务'}).click();
  let drawer=page.getByRole('dialog',{name:'交付任务详情'});
@@ -72,7 +72,7 @@ try{
  await delivery.getByRole('combobox',{name:'交付优先级'}).selectOption('P1');
  await delivery.getByText('没有匹配任务',{exact:true}).waitFor();
  await delivery.getByRole('combobox',{name:'交付优先级'}).selectOption('all');
- await page.reload();await openAdvanced();await page.getByRole('button',{name:'交付协调',exact:true}).click();
+ await page.reload();await openAdvanced('交付协调');
  await delivery.getByText('fixture delivery task',{exact:true}).waitFor();
  await page.setViewportSize({width:320,height:700});
  await delivery.getByRole('row').filter({hasText:'fixture delivery task'}).getByRole('button',{name:'详情'}).click();
@@ -82,14 +82,14 @@ try{
  await page.setViewportSize({width:1280,height:900});
  console.log('Delivery browser: private persisted records, filtering, drawer, cross-window conflict and stale write rejection passed.');
 
- await openAdvanced();await page.getByRole('button',{name:'卸载事务',exact:true}).click();
+ await openAdvanced('卸载事务');
  const removal=page.getByRole('region',{name:'卸载事务状态'});
  await removal.getByText('当前无待处理事务',{exact:true}).waitFor();
  const statusResponse=await fetch('http://127.0.0.1:3000/api/plugin-removal-status');
  assert.equal(statusResponse.status,200);assert.equal((await statusResponse.json()).state,'idle');
  assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
  assert.equal((await fetch('http://127.0.0.1:3000/api/plugin-removal-status',{method:'POST'})).status,405);
- await openAdvanced();await page.getByRole('button',{name:'业务任务',exact:true}).click();
+ await openAdvanced('业务任务');
  const tasks=page.getByRole('region',{name:'业务任务记录'});
  await tasks.getByText('暂无匹配业务任务').waitFor();
  const taskResponse=await fetch('http://127.0.0.1:3000/api/kernel-tasks');
@@ -99,7 +99,7 @@ try{
  const taskPost=body=>fetch('http://127.0.0.1:3000/api/kernel-tasks',{method:'POST',headers:{'Origin':'http://127.0.0.1:3000','Content-Type':'application/json'},body:JSON.stringify(body)});
  assert.equal((await taskPost({action:'run',task:'arbitrary.command',command:'whoami'})).status,400);
  assert.equal((await taskPost({action:'preview',task:'ai.intelligence.refresh'})).status,409);
- await openAdvanced();await page.getByRole('button',{name:'运行记录',exact:true}).click();
+ await openAdvanced('运行记录');
  const runs=page.getByRole('region',{name:'实验运行记录'});
  await runs.getByText('ci.completed',{exact:true}).waitFor();
  await runs.getByText('ci.uncertain',{exact:true}).waitFor();
@@ -107,13 +107,13 @@ try{
  await runs.getByText('ci.completed',{exact:true}).waitFor({state:'detached'});
  await runs.getByRole('textbox',{name:'搜索运行记录'}).fill('missing');
  await runs.getByText('暂无匹配运行记录').waitFor();
- await openAdvanced();await page.getByRole('button',{name:'动态工具',exact:true}).click();
+ await openAdvanced('动态工具');
  const managed=page.getByRole('region',{name:'动态工具'});
  await managed.getByText('managed.fixture',{exact:true}).waitFor();
  await managed.getByText('审批 ID 匹配',{exact:true}).waitFor();
  await managed.getByRole('textbox',{name:'搜索动态工具'}).fill('missing');
  await managed.getByText('暂无匹配动态工具').waitFor();
- await openAdvanced();await page.getByRole('button',{name:'权限审批',exact:true}).click();
+ await openAdvanced('权限审批');
  const approvals=page.getByRole('region',{name:'插件权限审批'});
  await approvals.getByText('ci.completed',{exact:true}).waitFor();
  await approvals.getByText('ci.uncertain',{exact:true}).waitFor();
@@ -121,14 +121,16 @@ try{
  await approvals.getByText('ci.completed',{exact:true}).waitFor({state:'detached'});
  await approvals.getByRole('textbox',{name:'搜索审批记录'}).fill('missing');
  await approvals.getByText('暂无匹配审批记录').waitFor();
- await page.getByRole('button',{name:'已安装',exact:true}).click();
- await openAdvanced();await page.getByText('页面服务就绪',{exact:true}).waitFor();
+ await openAdvanced('服务管理');await page.getByText('页面服务就绪',{exact:true}).waitFor();
  await page.getByRole('button',{name:'检测服务',exact:true}).click();
+ await page.goto('http://127.0.0.1:3000/plugins');
  await page.getByText('暂无已安装插件，请查看内置插件安装引导或选择安装包。').waitFor();
  async function install(file=process.argv[2]){
+  await page.getByRole('button',{name:'插件目录',exact:true}).click();
   await page.locator('input[type=file]').setInputFiles(file);
   await page.getByRole('button',{name:'检查安装包',exact:true}).click();
   await page.getByRole('button',{name:'确认安装文件',exact:true}).click();
+  await page.locator('#installed-plugins').waitFor();
  }
  await install();
  const row=page.getByRole('row').filter({hasText:'ci.web'});
@@ -260,7 +262,7 @@ try{
   await intelligence.getByText('Refreshed fixture stable',{exact:true}).first().waitFor();
   await intelligence.getByText('Refreshed fixture ChatGPT update',{exact:true}).waitFor();
 
-  await openAdvanced();await page.getByRole('button',{name:'业务任务',exact:true}).click();
+  await openAdvanced('业务任务');
   const previewPanel=page.getByRole('region',{name:'业务任务记录'});
   await previewPanel.getByRole('button',{name:'发起情报刷新'}).click();
   await previewPanel.getByRole('button',{name:'确认执行'}).waitFor();
@@ -359,7 +361,7 @@ try{
   await taskPanel.getByRole('button',{name:'需核查',exact:true}).click();
   await taskPanel.getByText('暂无匹配业务任务').waitFor();
   console.log('Actual browser task execution, durable cancellation and unchanged business page passed (deterministic upstream HTTP fixture)');
-  await page.getByRole('button',{name:'已安装',exact:true}).click();
+  await page.goto('http://127.0.0.1:3000/plugins');
   await intel.getByRole('button',{name:'停用',exact:true}).click();
   await intel.getByText('已停用',{exact:true}).waitFor();
   await openRowMenu(intel);await intel.getByRole('button',{name:'卸载',exact:true}).click();
