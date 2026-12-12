@@ -80,6 +80,13 @@ try{
  // Visual-only deterministic fixture. Real host task and persisted receipt were asserted above.
  // The fixture is intercepted exclusively in this isolated browser page; no writes, no real IPs in artifacts.
  stage('fixture-only visual coverage');
+ const resultTabs=region.getByRole('group',{name:'结果视图'});
+ await resultTabs.getByRole('button',{name:'地区与 ASN'}).click();
+ await region.getByText('暂无 ASN 归属收据。',{exact:true}).waitFor();
+ await region.getByText('暂无地区探针收据。路由检测中可明确授权 Globalping；测量可能公开。',{exact:true}).waitFor();
+ await resultTabs.getByRole('button',{name:'连接总览'}).click();
+ const extraRequests=[];
+ page.on('request',r=>{if(r.method()!=='GET'||!r.url().startsWith(base+'/'))extraRequests.push({method:r.method(),url:r.url()});});
  const ok=(value,elapsedMs=12)=>({status:'ok',value,elapsedMs});
  const unavailable={status:'unavailable',reason:'FIXTURE_UNOBSERVED',elapsedMs:0};
  const failed={status:'failed',reason:'FIXTURE_TIMEOUT',elapsedMs:40};
@@ -89,11 +96,17 @@ try{
  const quality=[q('IPv4 直连',86),q('HTTP 代理',154),{label:'IPv6 直连',mode:'head',result:failed}];
  const report={checkedAt:'2026-01-01T00:00:00Z',platform:'隔离测试样本',target:'example.invalid',interfaces:[{name:'fixture0',family:4,address:'192.0.2.2',cidr:'192.0.2.2/24',internal:false}],dnsServers:['192.0.2.1'],comparisonServer:null,families:[family(4),family(6)],proxyVariables:[],proxy:{connect:unavailable,tls:unavailable},quality,series:[{target:'example.invalid',path:'IPv4 直连',samples:[],summary:{attempted:2,successful:2,failed:0,unavailable:0,successRate:100,minMs:80,medianMs:86,maxMs:92,spreadMs:12}},{target:'example.invalid',path:'HTTP 代理',samples:[],summary:{attempted:2,successful:0,failed:1,unavailable:1,successRate:0,minMs:null,medianMs:null,maxMs:null,spreadMs:null}},{target:'another.invalid',path:'IPv4 直连',samples:[],summary:{attempted:2,successful:1,failed:0,unavailable:1,successRate:100,minMs:42,medianMs:42,maxMs:42,spreadMs:0}}],traces:[{tool:'mtr',family:4,target:'192.0.2.8',result:ok({destination:'replied',hops:[hop(1,'192.0.2.1',2,0),hop(2,null,null,null),hop(3,'198.51.100.1',70,33.3),hop(4,'192.0.2.8',86,0)]})}]};
  const events=[{stage:'local',state:'running',at:'2026-01-01T00:00:00Z'},{stage:'local',state:'completed',at:'2026-01-01T00:00:00.100Z'},{stage:'egress',state:'completed',at:'2026-01-01T00:00:00.200Z'},{stage:'trace',state:'completed',at:'2026-01-01T00:00:01Z'}];
+ // Documentary addresses and private ASN numbers are fictional UI coverage only.
+ const remoteHop=(index,ip,asn,rtts)=>({index,ip,asn,rtts,stats:null});
+ report.globalping={type:'traceroute',target:'192.0.2.8',locations:[{country:'HK',limit:1},{country:'SG',limit:1},{country:'JP',limit:1}],id:'fixture-only',expected:3,state:'partial',reason:'FIXTURE_INCOMPLETE',probes:[
+  {country:'HK',city:'Fixture HK',network:'Fixture network',asn:64512,status:'finished',failureSource:null,address:'192.0.2.8',stats:null,hops:[remoteHop(1,'192.0.2.1',[64512],[0,2]),remoteHop(2,null,[],[]),remoteHop(3,'192.0.2.8',[64513,64514],[40,44])]},
+  {country:'SG',city:'Fixture SG',network:'Fixture network',asn:null,status:'offline',failureSource:null,address:null,stats:null,hops:[]}
+ ]};
+ report.asn={checkedAt:report.checkedAt,lookupEnabled:false,eligible:0,queried:0,lookups:[],paths:[{label:'mtr IPv4',target:'192.0.2.8',hops:[{hop:1,ip:'192.0.2.1',asns:[],source:'unconfirmed',networks:[]}],recognized:[],commercialGrade:'unconfirmed',returnPath:'unconfirmed'},{label:'Globalping HK Fixture HK',target:'192.0.2.8',hops:[{hop:1,ip:'192.0.2.1',asns:[64512],source:'Globalping',networks:[]},{hop:2,ip:null,asns:[],source:'unconfirmed',networks:[]},{hop:3,ip:'192.0.2.8',asns:[64513,64514],source:'Globalping',networks:[]}],recognized:[],commercialGrade:'unconfirmed',returnPath:'unconfirmed'}]};
  const fixture={...receipt,events,result:{request:receipt.request,state:'completed',events,report}};
  const receiptUrl=base+'/api/network-task?id='+plan.id;
  await page.route(receiptUrl,route=>route.fulfill({json:fixture}));
  await region.getByText('隔离测试样本',{exact:true}).first().waitFor();
- const resultTabs=region.getByRole('group',{name:'结果视图'});
  await resultTabs.getByRole('button',{name:'代理与多目标'}).click();
  await region.getByRole('heading',{name:'多目标检测矩阵'}).waitFor();
  const sample=region.getByRole('button',{name:'example.invalid IPv4 直连 采样详情'});
@@ -107,6 +120,21 @@ try{
  assert.equal(await resultTabs.getByRole('button',{name:'路由追踪'}).getAttribute('aria-pressed'),'true');
  const hopButton=region.getByRole('button',{name:/TTL 2/});await hopButton.click();await drawer.waitFor();await drawer.getByRole('heading',{name:'第 2 跳 · 未回应'}).waitFor();await drawer.getByText('平均 RTT',{exact:true}).waitFor();assert.ok(await drawer.getByText('未确认',{exact:true}).count()>0);await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
  await region.getByRole('button',{name:'第 3 跳丢包 33.3%'}).click();await drawer.getByRole('heading',{name:'第 3 跳 · 198.51.100.1'}).waitFor();await drawer.getByRole('button',{name:'关闭'}).click();
+ await resultTabs.getByRole('button',{name:'地区与 ASN'}).click();
+ const gp=region.getByRole('region',{name:'Globalping 地区探针'});
+ await gp.getByText('已返回 2 / 3 · 采集返回 1',{exact:true}).waitFor();
+ await gp.getByText('离线',{exact:true}).waitFor();
+ const remoteRows=gp.getByRole('region',{name:/Fixture HK.*逐跳样本/});
+ await remoteRows.getByText('1.0 ms',{exact:true}).waitFor();
+ await remoteRows.getByText('42.0 ms',{exact:true}).waitFor();
+ const missing=remoteRows.getByRole('row').filter({hasText:'2 · 未回应'});
+ await missing.getByText('未确认',{exact:true}).last().waitFor();
+ await gp.getByRole('button',{name:'探针详情',exact:true}).first().click();await drawer.getByRole('heading',{name:/地区探针 · 香港/}).waitFor();await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+ const asn=region.getByRole('region',{name:'ASN 逐跳归属证据'});
+ await asn.getByText('RIPEstat 未授权 · 查询 0 / 0',{exact:true}).waitFor();
+ await asn.getByRole('button',{name:/TTL 3 AS64513 \/ AS64514/}).click();
+ await drawer.getByRole('heading',{name:'Globalping HK Fixture HK · 第 3 跳归属'}).waitFor();
+ await drawer.getByText('ASN 列表',{exact:true}).waitFor();await drawer.getByRole('button',{name:'关闭',exact:true}).click();
  const visualDir=process.env.LIFEOS_VISUAL_DIR;
  if(visualDir)await mkdir(visualDir,{recursive:true});
  for(const width of [1440,1280,390,320]){
@@ -114,7 +142,7 @@ try{
   for(const theme of ['dark','light']){
    await page.getByRole('radio',{name:theme==='dark'?'深色主题':'浅色主题'}).check();
    await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
-   for(const [view,label] of [['overview','连接总览'],['quality','代理与多目标'],['route','路由追踪']]){
+   for(const [view,label] of [['overview','连接总览'],['quality','代理与多目标'],['route','路由追踪'],['region','地区与 ASN']]){
     await resultTabs.getByRole('button',{name:label,exact:true}).click();
     try{
     if(view==='route'){
@@ -157,6 +185,7 @@ try{
    }
   }
  }
+ assert.deepEqual(extraRequests,[],'regional and ASN result rendering must not initiate extra network requests or mutations');
  await page.unroute(receiptUrl); // Restore authoritative read before disable.
  await manager.setEnabled(id,false,(await manager.status()).token);
  await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});
