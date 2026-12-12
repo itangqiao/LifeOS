@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
-import {readFile,stat} from 'node:fs/promises';
+import {readFile,stat,mkdir} from 'node:fs/promises';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const base='http://127.0.0.1:3000',root=process.env.LIFEOS_PLUGIN_HOME,id='network.diagnostics';
@@ -20,8 +20,7 @@ try{
  await page.goto(base+'/apps/'+id);
  const workspace=page.getByRole('region',{name:'网络诊断工作区'});
  const frame=page.locator('iframe[title="网络诊断中心 应用页面"]');
- await frame.waitFor();
- await workspace.getByRole('button',{name:'实时诊断',exact:true}).click();
+ await workspace.getByRole('button',{name:'实时诊断',exact:true}).waitFor();
  const region=page.getByRole('region',{name:'网络诊断',exact:true});
  const start=region.getByRole('button',{name:'开始检测',exact:true});
  await start.waitFor();
@@ -49,7 +48,7 @@ try{
  assert.deepEqual(response.request().postDataJSON(),{action:'run',id:plan.id,confirm:plan.id});
  assert.equal(response.status(),200,'network runner rejected');
  stage('runner response headers received');
- await region.getByRole('heading',{name:'本机连接',exact:true}).waitFor({timeout:30000});
+ await region.getByRole('heading',{name:'网络观测拓扑',exact:true}).waitFor({timeout:30000});
  // start is enabled only after the run POST has been consumed and the
  // matching terminal receipt is healthy. A failed POST must not be hidden.
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent?.trim()==='开始检测'&&!b.disabled),undefined,{timeout:30000});
@@ -61,6 +60,11 @@ try{
  assert.equal(receipt.id,plan.id);assert.deepEqual(receipt.request,{kind:'basic'});assert.equal(receipt.revision,plan.revision);
  assert.ok(['completed','partial'].includes(receipt.state));assert.ok(receipt.result?.report?.interfaces?.length>0);
  assert.equal((await stat(join(root,'.kernel-network',plan.id+'.json'))).mode&0o077,0);
+ stage('real visual report and details');
+ await region.getByRole('heading',{name:'IPv4 / IPv6 连通性'}).waitFor();
+ await region.getByRole('button',{name:'执行主机',exact:false}).click();
+ const drawer=region.getByRole('dialog',{name:'网络节点详情'});
+ await drawer.waitFor();await drawer.getByRole('button',{name:'关闭',exact:true}).click();await drawer.waitFor({state:'hidden'});
  stage('mobile layout and receipt');
  for(const width of [390,320]){
   await page.setViewportSize({width,height:844});
@@ -72,7 +76,38 @@ try{
  stage('reload and disable gate');
  await page.setViewportSize({width:390,height:844});
  await page.reload();await workspace.getByRole('button',{name:'实时诊断',exact:true}).click();
- await region.getByRole('heading',{name:'本机连接',exact:true}).waitFor();
+ await region.getByRole('heading',{name:'网络观测拓扑',exact:true}).waitFor();
+ // Visual-only deterministic fixture. Real host task and persisted receipt were asserted above.
+ // The fixture is intercepted exclusively in this isolated browser page; no writes, no real IPs in artifacts.
+ stage('fixture-only visual coverage');
+ const ok=(value,elapsedMs=12)=>({status:'ok',value,elapsedMs});
+ const unavailable={status:'unavailable',reason:'FIXTURE_UNOBSERVED',elapsedMs:0};
+ const failed={status:'failed',reason:'FIXTURE_TIMEOUT',elapsedMs:40};
+ const family=(family)=>({family,gateway:ok([{family,gateway:family===4?'192.0.2.1':'2001:db8::1',interface:'fixture0'}]),dns:ok([family===4?'192.0.2.8':'2001:db8::8'],family===4?18:36),comparisonDns:unavailable,tls:family===4?ok({address:'192.0.2.8'},62):failed});
+ const hop=(ttl,ip,averageMs,loss)=>({ttl,ip,sent:3,loss,averageMs,bestMs:averageMs,worstMs:averageMs,stdevMs:averageMs===null?null:0});
+ const q=(label,totalMs)=>({label,mode:'head',result:ok({httpStatus:200,connectMs:20,tlsMs:40,totalMs})});
+ const quality=[q('IPv4 直连',86),q('HTTP 代理',154),{label:'IPv6 直连',mode:'head',result:failed}];
+ const report={checkedAt:'2026-01-01T00:00:00Z',platform:'隔离测试样本',target:'example.invalid',interfaces:[{name:'fixture0',family:4,address:'192.0.2.2',cidr:'192.0.2.2/24',internal:false}],dnsServers:['192.0.2.1'],comparisonServer:null,families:[family(4),family(6)],proxyVariables:[],proxy:{connect:unavailable,tls:unavailable},quality,series:[{target:'example.invalid',path:'IPv4 直连',samples:[],summary:{attempted:2,successful:2,failed:0,unavailable:0,successRate:100,minMs:80,medianMs:86,maxMs:92,spreadMs:12}}],traces:[{tool:'mtr',family:4,target:'192.0.2.8',result:ok({destination:'replied',hops:[hop(1,'192.0.2.1',2,0),hop(2,null,null,null),hop(3,'198.51.100.1',70,33.3),hop(4,'192.0.2.8',86,0)]})}]};
+ const events=[{stage:'local',state:'running',at:'2026-01-01T00:00:00Z'},{stage:'local',state:'completed',at:'2026-01-01T00:00:00.100Z'},{stage:'egress',state:'completed',at:'2026-01-01T00:00:00.200Z'},{stage:'trace',state:'completed',at:'2026-01-01T00:00:01Z'}];
+ const fixture={...receipt,events,result:{request:receipt.request,state:'completed',events,report}};
+ const receiptUrl=base+'/api/network-task?id='+plan.id;
+ await page.route(receiptUrl,route=>route.fulfill({json:fixture}));
+ await region.getByText('隔离测试样本',{exact:true}).first().waitFor();
+ await region.getByRole('img',{name:'逐跳平均 RTT 折线图，缺失值断开'}).waitFor();
+ const hopButton=region.getByRole('button',{name:/TTL 2/});await hopButton.click();await drawer.waitFor();await drawer.getByRole('heading',{name:'第 2 跳 · 未回应'}).waitFor();await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+ await region.getByRole('button',{name:'第 3 跳丢包 33.3%'}).click();await drawer.getByRole('heading',{name:'第 3 跳 · 198.51.100.1'}).waitFor();await drawer.getByRole('button',{name:'关闭'}).click();
+ const visualDir=process.env.LIFEOS_VISUAL_DIR;
+ if(visualDir)await mkdir(visualDir,{recursive:true});
+ for(const width of [1440,1280,390,320]){
+  await page.setViewportSize({width,height:900});
+  for(const theme of ['dark','light']){
+   await page.getByRole('radio',{name:theme==='dark'?'深色主题':'浅色主题'}).check();
+   await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'visual fixture overflow '+width+' '+theme);
+   if(visualDir)await page.screenshot({path:join(visualDir,'network-fixture-'+width+'-'+theme+'.png'),fullPage:true,animations:'disabled'});
+  }
+ }
+ await page.unroute(receiptUrl); // Restore authoritative read before disable.
  await manager.setEnabled(id,false,(await manager.status()).token);
  await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});
  assert.equal(await region.count(),0);
