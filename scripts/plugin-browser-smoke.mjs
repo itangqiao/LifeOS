@@ -212,7 +212,7 @@ try{
  assert.equal(await image.evaluate(el=>el.naturalWidth),0);
  assert.equal(received,0,'CSP-blocked resource must never reach the destination server');
  assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,200);
- await row.getByRole('button',{name:'停用',exact:true}).click();
+ await openRowMenu(row);await row.getByRole('button',{name:'停用',exact:true}).click();
  await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor({state:'detached'});
  await appFrame.waitFor({state:'detached',timeout:12000});await workspace.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();await workspace.close();
@@ -362,7 +362,7 @@ try{
   await taskPanel.getByText('暂无匹配业务任务').waitFor();
   console.log('Actual browser task execution, durable cancellation and unchanged business page passed (deterministic upstream HTTP fixture)');
   await page.goto('http://127.0.0.1:3000/plugins');
-  await intel.getByRole('button',{name:'停用',exact:true}).click();
+  await openRowMenu(intel);await intel.getByRole('button',{name:'停用',exact:true}).click();
   await intel.getByText('已停用',{exact:true}).waitFor();
   await openRowMenu(intel);await intel.getByRole('button',{name:'卸载',exact:true}).click();
   await page.getByRole('button',{name:'下一步',exact:true}).click();
