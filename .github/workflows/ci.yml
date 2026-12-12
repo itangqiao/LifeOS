@@ -189,7 +189,7 @@ jobs:
           node --experimental-strip-types scripts/plugin-package.ts pack plugins/ci.web /tmp/ci-web.lifeos-plugin
           node scripts/plugin-web-smoke.mjs /tmp/ci-web.lifeos-plugin
           node --experimental-strip-types scripts/ai-intelligence-fixture.ts "$LIFEOS_DATA_DIR/ai-intelligence.lifeos-plugin"
-          LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node scripts/plugin-browser-smoke.mjs /tmp/ci-web.lifeos-plugin "$LIFEOS_DATA_DIR/ai-intelligence.lifeos-plugin"
+          LIFEOS_PLUGIN_UI_VISUAL_DIR="$RUNNER_TEMP/plugin-ui-visual" LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node scripts/plugin-browser-smoke.mjs /tmp/ci-web.lifeos-plugin "$LIFEOS_DATA_DIR/ai-intelligence.lifeos-plugin"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/installed")"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/business")"
           test -z "$(ls -A "$LIFEOS_PLUGIN_HOME/transactions")"
@@ -199,6 +199,13 @@ jobs:
           wait "$pid"
           ! curl --max-time 2 -fsS http://127.0.0.1:3000/api/modules
           ! curl --max-time 2 -fsS http://127.0.0.1:3001/health
+      - name: Archive actual plugin UI screenshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-ui-chromium
+          path: ${{ runner.temp }}/plugin-ui-visual/*.png
+          if-no-files-found: error
       - name: Print server log on failure
         if: failure()
         run: cat /tmp/lifeos-server.log /tmp/lifeos-occupied.log 2>/dev/null || true
