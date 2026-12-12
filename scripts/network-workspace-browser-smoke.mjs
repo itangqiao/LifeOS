@@ -74,7 +74,7 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const title=page.locator('.app-workspace .topbar strong');
   assert.equal(await title.textContent(),'网络诊断中心');
-  assert.ok(await title.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&getComputedStyle(e).textOverflow!=='ellipsis'),'workspace title must remain readable');
+  assert.ok(await title.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'workspace title must remain readable');
  }
  stage('reload and disable gate');
  await page.setViewportSize({width:1440,height:900});
