@@ -123,3 +123,8 @@ P0 门禁仍为真实数据库、认证、插件生命周期及本机验收；�
 - 在途 #134–#137 为 WebDeck 标准插件实际迁移，#137 涉及 plugin-center、app-install-guide、API、CSS；本专项独立分支 product/plugin-delivery-center-p0，仅在插件中心接入新增交付 Tab，不接管 WebDeck 的业务/服务修改。整合时保留 #137 生命周期接口和本 Tab，公共文档由集成窗口协调。
 - 候选：交付任务按插件、窗口、优先级、状态、PR 与人工验收记录；同插件多窗口进行中/阻塞提示、全局 revision 防覆盖；固定公开仓库 GitHub 只读查询 PR 当前 head、CI 和实际 job step 结论，人工验收与 CI 分离，提交变更时提示复核。私有 .kernel-delivery 记录独立于安装/卸载，无 GitHub 写入、凭据、任意命令或 DB 变更。核心与 Chromium 新增测试待实际 CI。
 - P0：①本候选真实核心/typecheck/build/Chromium、跨窗口冲突与四视口验收；②统一生命周期总览、所有插件安装/依赖/运行环境/初始化与更新适配，待 #137 迁移稳定后实现，保留显式授权和备份；③补齐分支/PR 自动发现、验收证据历史与交付全局摘要，保持状态与来源真实。P1 视觉与历史增强；P2 停止无关功能。用户 Mac 和 GitHub 实际网页查询尚未运行确认。
+
+## 插件生命周期统一总览（2026-12-12，P0 独立候选）
+- 基线 main a24950e6；#137 0524ca9 原生单宿主五项 CI 已通过，分支历史仍较主线落后；#138 c67f2d5 核心 480/480、Foundation/Chromium 交付记录验收通过，Business 待核。本窗口 product/plugin-lifecycle-overview-p0 仅重构统一目录，复用当前 /api/plugin-catalog、/api/plugins、启用快照、原安装/服务操作及 ProductShell。合并协调须保留 #137 与 #138 的 plugin-center 变更，禁止直接覆盖共享文件。
+- 候选统一展示已登记/已发现、安装版本、注册包可用版本/更新回滚、依赖与导航、真实健康观测、WebDeck DB 检查缺失或运行证明，按来源/状态/名称筛选，详情抽屉跳转原操作入口。管理操作仍由原 Supervisor、token 和二次确认约束。未新增自动初始化、安装器或升级执行器；数据库初始化与其他插件环境专项仍待 #137 迁移完成后逐项补齐。
+- 新增纯逻辑及 Chromium 断言，待真实 CI、浏览器截图与 Mac 本机验收。P0：统一三窗口集成后复验全量；P1/P2 暂停。

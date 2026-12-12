@@ -295,3 +295,8 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ## GitHub 交付证据 P0（独立 C 候选，2026-12-12）
 - 基于 A 291fd03；通过 GitHub 实际 REST 读取 #138 c67f2d5 及 head_sha Actions 列表，字段、仓库与 job attempt endpoint 符合现有查询契约；本地 Linux 容器 api.github.com DNS 失败，未冒充站内 live 成功。
 - 新增独立 CI live probe 使用真实公开 GitHub、固定仓库/PR 精确 SHA、当前运行结果，外部可用性独立呈现；无 token 或 GitHub 写入。真实 Chromium 增加显式 UI fixture 核对 head/attempt、workflow 与 browser step 结果分离、503 清空旧证据；fixture 明确不是 live。原本跨窗口 revision CAS 已通过。新 CI 待验；合并前须实际读取 live job 日志，避免把 continue-on-error 的 workflow 总体状态误作成功。
+
+## 插件生命周期统一总览（2026-12-12，P0 独立候选）
+- 基线 main a24950e6；#137 0524ca9 原生单宿主五项 CI 已通过，分支历史仍较主线落后；#138 c67f2d5 核心 480/480、Foundation/Chromium 交付记录验收通过，Business 待核。本窗口 product/plugin-lifecycle-overview-p0 仅重构统一目录，复用当前 /api/plugin-catalog、/api/plugins、启用快照、原安装/服务操作及 ProductShell。合并协调须保留 #137 与 #138 的 plugin-center 变更，禁止直接覆盖共享文件。
+- 候选统一展示已登记/已发现、安装版本、注册包可用版本/更新回滚、依赖与导航、真实健康观测、WebDeck DB 检查缺失或运行证明，按来源/状态/名称筛选，详情抽屉跳转原操作入口。管理操作仍由原 Supervisor、token 和二次确认约束。未新增自动初始化、安装器或升级执行器；数据库初始化与其他插件环境专项仍待 #137 迁移完成后逐项补齐。
+- 新增纯逻辑及 Chromium 断言，待真实 CI、浏览器截图与 Mac 本机验收。P0：统一三窗口集成后复验全量；P1/P2 暂停。

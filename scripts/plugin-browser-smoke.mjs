@@ -135,6 +135,19 @@ try{
  const catalog=page.getByRole('region',{name:'统一插件目录'});
  await catalog.getByText('ci.web',{exact:true}).waitFor();
  await catalog.getByText('managed.fixture',{exact:true}).waitFor();
+ await catalog.getByRole('button',{name:'已发现',exact:true}).click();
+ const deckRow=catalog.getByRole('row').filter({hasText:'webdeck.bookmarks'});
+ await deckRow.getByText('未安装',{exact:true}).waitFor();
+ await deckRow.getByRole('button',{name:'关系与影响'}).click();
+ const lifeDrawer=page.getByRole('dialog',{name:'插件生命周期抽屉'});
+ const lifeDetail=lifeDrawer.getByRole('region',{name:'生命周期详情'});
+ await lifeDetail.getByText('可信内置注册包',{exact:true}).waitFor();
+ await lifeDetail.getByText('未提供可执行更新',{exact:false}).waitFor();
+ await lifeDetail.getByText('初始化与运行角色尚需独立预检',{exact:false}).waitFor();
+ await lifeDrawer.getByRole('button',{name:'关闭详情'}).click();
+ await catalog.getByRole('button',{name:'全部',exact:true}).click();
+ console.log('Unified lifecycle browser: discovered vs installed, fixed package observation, unknown database state and detail drawer passed.');
+
  await catalog.locator('thead th').filter({hasText:'期望 / 激活资格'}).waitFor({state:'attached'});
  const catalogTool=catalog.locator('tbody tr').filter({hasText:'managed.fixture'});
  await catalogTool.getByText('期望开启',{exact:true}).waitFor();
