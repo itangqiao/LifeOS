@@ -116,6 +116,7 @@ try{
    await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme);
    for(const [view,label] of [['overview','连接总览'],['quality','代理与多目标'],['route','路由追踪']]){
     await resultTabs.getByRole('button',{name:label,exact:true}).click();
+    try{
     if(view==='route'){
      const chart=region.getByRole('img',{name:'逐跳平均 RTT 折线图，缺失值断开'});
      await chart.waitFor();
@@ -143,8 +144,16 @@ try{
     }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'visual fixture overflow '+width+' '+theme+' '+view);
     await page.evaluate(()=>window.scrollTo(0,0));
-    if(width>=1280){const tabs=await resultTabs.boundingBox();assert.ok(tabs&&tabs.y+tabs.height<480,'result tabs below desktop first-screen budget '+width+' '+theme);}
+    if(width>=1280){const tabs=await resultTabs.boundingBox();const bottom=tabs?tabs.y+tabs.height:null;console.log('Network result tabs bottom (px): '+width+' '+theme+' '+view+' '+bottom);assert.ok(bottom!==null&&bottom<480,'result tabs below desktop first-screen budget '+width+' '+theme+' '+view+' (bottom='+bottom+')');}
     if(visualDir)await page.screenshot({path:join(visualDir,'network-fixture-'+width+'-'+theme+'-'+view+'.png'),fullPage:true,animations:'disabled'});
+    }catch(error){
+     // Only archive the intercepted, fictional result; never capture the real task receipt.
+     if(visualDir&&await region.getByText('隔离测试样本',{exact:true}).first().isVisible()){
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.screenshot({path:join(visualDir,'network-failure-'+width+'-'+theme+'-'+view+'.png'),fullPage:true,animations:'disabled'}).catch(()=>{});
+     }
+     throw error;
+    }
    }
   }
  }
