@@ -7,6 +7,9 @@ try{
  for(const width of [1280,390]){
   const page=await browser.newPage({viewport:{width,height:860}});
   page.setDefaultTimeout(7500);
+  let writes=0;
+  page.on('request',request=>{if(!['GET','HEAD'].includes(request.method()))writes++;});
+  const hint=page.getByRole('main').getByRole('link',{name:'前往插件管理'});
   let mode='fail',requests=0,release;
   const hold=new Promise(resolve=>{release=resolve});
   await page.route('**/api/plugins?health=static',route=>route.fulfill({json:{}}));
@@ -21,6 +24,7 @@ try{
   const nav=page.getByRole('navigation',{name:'已启用应用'});
   const retry=page.getByRole('button',{name:'重试读取应用'});
   await retry.waitFor();
+  assert.equal(await hint.count(),0);
   assert.match(await nav.textContent(),/应用列表读取失败/);
   assert.doesNotMatch(await nav.textContent(),/暂无已启用应用/);
   const before=requests;
@@ -28,17 +32,35 @@ try{
   await retry.click();
   const pending=page.getByRole('button',{name:'重试中…'});
   await pending.waitFor();
+  assert.equal(await hint.count(),0);
   assert.equal(await pending.isDisabled(),true);
   assert.equal(await page.getByRole('button',{name:'刷新',exact:true}).isDisabled(),true);
   release();
   await pending.waitFor({state:'detached'});
   assert.equal(requests,before+1);
   assert.match(await nav.textContent(),/暂无已启用应用/);
+  await hint.waitFor();
+  assert.equal(await hint.getAttribute('href'),'/plugins');
   mode='ready';
   await page.getByRole('button',{name:'刷新',exact:true}).click();
   await nav.getByRole('link',{name:'AI 产品情报'}).waitFor();
   assert.equal(await retry.count(),0);
-  console.log(width,'500 → retry → empty → enabled passed');
+  assert.equal(await hint.count(),0);
+  mode='empty';
+  await page.reload();
+  await hint.waitFor();
+  assert.ok(await hint.evaluate(e=>e.getBoundingClientRect().right<=innerWidth));
+  await page.goto(new URL('/?page=settings',page.url()).href);
+  await page.locator('.app-nav-empty',{hasText:'暂无已启用应用'}).waitFor({state:'attached'});
+  assert.equal(await hint.count(),0);
+  await page.goto(new URL('/',page.url()).href);
+  await hint.waitFor();
+  await page.unroute('**/api/plugins');
+  await hint.click();
+  await page.waitForURL('**/plugins');
+  await page.getByRole('heading',{name:'插件管理',exact:true}).waitFor();
+  assert.equal(writes,0);
+  console.log(width,'failed, pending, empty, enabled, settings and plugin navigation passed; zero writes');
   await page.close();
  }
 }finally{await browser.close()}
