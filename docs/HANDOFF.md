@@ -1,3 +1,5 @@
+# LifeOS — 当前开发交接
+
 ## WebDeck #142/#143 标准插件交付与本机验收（P0）
 
 2026-12-12 当前主线 `a8bab28`：#142 合并提交 `fb731cd` 已将 Better Auth、PostgreSQL 适配器、初始化/迁移/只读预检及 HTTPS/PG smoke 归属 `plugins/webdeck/runtime/`，旧 `services/webdeck/` 已删除；#143 合并提交 `a8bab28` 已修正部署指南锚点、当前验收证据及历史候选标记。#143 PR CI `48907596712` 成功；合并后主线 Foundation CI `48907623933` 四项全部成功（core、intelligence-live-probe、application、oci-experiment）。CI 使用隔离 fixture 账号与数据库。个人 Mac、真实账号、既有收藏和本机证书/PG17 尚未验收。
