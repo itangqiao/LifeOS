@@ -27,3 +27,9 @@
 4. 共享 PRODUCT/ROADMAP/CHANGELOG/HANDOFF 与实现状态在最新主线协调后同步，防止覆盖其他窗口。
 
 P1 批量队列与 Codex 教材加工、P2 复习能力暂停；P0 免费链路不可用时停止并报告，不扩大权限或购买会员。
+
+## 续接核验（2026-12-13）
+
+- 最新 main 586080810821cc98d6da403b9b62f68080ffb62f 已合并 #168；实际读取新 AGENTS，正式验收仅 1440×900 浅色桌面，认证、数据、生命周期为 L3。开放 PR 仅 #169 文档站；本分支核验前 head 1352022，未发生新增业务改动。未重跑原有单测。
+- 重新查询已连接浏览器，实际错误：Browser access requires the originating browser context. 当前会话无法访问已登录页面或控制浏览器。官方链接说明 https://doc.biji.com/docs/GfPqwZfDRibB44kXvmvcQBRDngd 明确支持 B 站链接；官方 API 文档 https://doc.biji.com/docs/WOxgwObNNiyMHWk1dl0cJqSxnEd/ 列出 not_member 限制；网页自动化许可仍未确认。未验证真实免费账户、未提交链接、未读取笔记。
+- 恢复条件：在本机工作区开启有真实浏览器控制权限的 Codex 会话，用户自行登录，确认条款后仅验证单个用户选定公开视频及原文/摘要；若只能手动操作则记录实际用户操作并明确自动化尚未验证。成功后才进行注册、UI、存储及 L3；保留现有分支，不开 PR、不合并、不调用 GPT 加工。
