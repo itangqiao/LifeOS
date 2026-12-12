@@ -3,7 +3,8 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {Table2,GitFork,Users,Plus,Settings2,Search} from 'lucide-react';
 import {parseFamily,queryPair,memoizeCalculator,type Family,type Person,type Sex,type Link,type ParentType} from '@/plugins/family-graph/src/model';
 import {projectPedigree} from '@/plugins/family-graph/src/pedigree';
-import {projectGraph} from '@/plugins/family-graph/src/projection';
+import {groupPedigreeRows,pedigreeSides as sides,type PedigreeRow} from '../model/pedigree-groups';
+import FamilyConnections from './family-connections';
 import {compareRelationDialect,SOURCES,type Region} from '@/plugins/family-graph/src/dialect';
 import relationship from '@/plugins/family-graph/vendor/relationship.min.mjs';
 import styles from './family-product-workspace.module.css';
@@ -20,14 +21,12 @@ type Patch=Array<Record<string,unknown>>;
 type Counts={peopleBefore:number;peopleAfter:number;linksBefore:number;linksAfter:number;titlesBefore:number;titlesAfter:number};
 type Plan={kind:'edit';version:string;patch:Patch;digest:string;counts:Counts}|{kind:'restore';version:string|null;installationRevision:string;digest:string;backup:string;passphrase:string;counts:{people:number;links:number;titles:number}};
 type Draft={mode:'relative'|'edit'|'person'|'link'|'unlink'|'title'|'untitle'|'remove'|'family-name'|'generation-word';anchor:string;name:string;sex:Sex;year:string;note:string;direction:'parent'|'child'|'spouse'|'sibling';parentType:ParentType;target:string;title:string;generation:string;parents:string[];rank:'older'|'younger'|null};
-type Row=ReturnType<typeof projectPedigree>[number];
-const sides=[['pat','父系'],['core','本家'],['mat','母系'],['inlaw','姻亲'],['unknown','待归类']] as const;
 const regions:Record<Region,string>={luzhou:'四川泸州',hejiang:'四川合江','hejiang-history':'合江历史',yongchuan:'重庆永川'};
 const regionTabs:readonly {id:RegionView;name:string}[]=[{id:'standard',name:'标准称谓'},{id:'luzhou',name:'四川泸州'},{id:'yongchuan',name:'重庆永川'},{id:'hejiang',name:'四川合江'},{id:'hejiang-history',name:'合江历史'},{id:'compare',name:'地区对照'}];
 const sideInfo=['爸爸那边','自家人','妈妈那边','配偶与亲家那边','关系待核实'];
 const names:Record<string,string>={'4':'高祖辈','3':'曾祖辈','2':'祖辈','1':'父辈','0':'同辈','-1':'子辈','-2':'孙辈','-3':'曾孙辈','-4':'玄孙辈'};
 const genName=(g:number|null)=>g===null?'辈分待确认':names[String(g)]??((g>0?'上':'下')+Math.abs(g)+'代');
-const label=(r:Row)=>r.titles.join(' / ')||'称谓待确认';
+const label=(r:PedigreeRow)=>r.titles.join(' / ')||'称谓待确认';
 const digestOk=(s:unknown):s is string=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 class RequestFailure extends Error{constructor(readonly code:number){super('家谱请求失败');}}
 async function request(body?:unknown){
@@ -57,33 +56,6 @@ function patchFor(d:Draft,family:Family,personId?:string):Patch{
  if(d.mode==='untitle')return [{op:'remove-title',from:d.anchor,to:d.target}];
  return [{op:'remove-person',id:d.anchor}];
 }
-function matrixGroups(rows:Row[],family:Family){
- const gens=[...new Set(rows.map(r=>r.generation))].sort((a,b)=>a===b?0:a===null?1:b===null?-1:b-a);
- return gens.map(g=>({g,cells:sides.map(([side])=>{
-  const members=rows.filter(r=>r.generation===g&&r.side===side).sort((a,b)=>(a.birthYear??99999)-(b.birthYear??99999)||a.id.localeCompare(b.id));
-  const used=new Set<string>(),groups:Row[][]=[];
-  for(const row of members){if(used.has(row.id))continue;used.add(row.id);
-   const partners=family.links.filter(l=>l.kind==='spouse'&&(l.from===row.id||l.to===row.id));
-   const other=partners.length===1?(partners[0].from===row.id?partners[0].to:partners[0].from):null;
-   const partner=members.find(p=>p.id===other&&!used.has(p.id));
-   if(partner&&family.links.filter(l=>l.kind==='spouse'&&(l.from===partner.id||l.to===partner.id)).length===1){used.add(partner.id);groups.push([row,partner]);}else groups.push([row]);
-  }
-  return groups;
- })}));
-}
-function Connections({family,focus,selected,rows,query,onSelect}:{family:Family;focus:string;selected:string;rows:Row[];query:string;onSelect:(id:string)=>void}){
- const [zoom,setZoom]=useState(1);
- const graph=useMemo(()=>projectGraph(family,{focus,selected:selected||undefined,query}),[family,focus,selected,query]);
- const groups=matrixGroups(rows.filter(r=>graph.nodes.some(n=>n.id===r.id)),family);
- const pts=new Map<string,{x:number;y:number}>();let y=60;
- for(const group of groups){let max=1;group.cells.forEach((cell,i)=>{let k=0;for(const rs of cell)for(const row of rs){pts.set(row.id,{x:100+i*180,y:y+k*60});k++;}max=Math.max(max,k);});y+=max*60+25;}
- const height=Math.max(140,y);
- return <section aria-label="关系连线"><div className={styles.controls}><button className="btn" onClick={()=>setZoom(z=>Math.min(1.8,z+.2))}>放大</button><button className="btn" onClick={()=>setZoom(z=>Math.max(.6,z-.2))}>缩小</button><button className="btn" onClick={()=>setZoom(1)}>重置缩放</button><span className="muted">{graph.nodes.length} 人 · {graph.edges.length} 条已记录关系</span></div><div className={styles.scroll}><svg role="group" aria-label="家族关系连线图" viewBox={'0 0 920 '+height} width={920*zoom} height={height*zoom}>
- {graph.edges.map(e=>{const a=pts.get(e.from),b=pts.get(e.to);return a&&b?<line key={e.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={e.highlighted?'var(--primary)':'var(--muted)'} strokeWidth={e.highlighted?3:1.5} strokeDasharray={e.kind==='spouse'?'5 3':undefined}/>:null;})}
- {graph.nodes.map(n=>{const p=pts.get(n.id);return p?<g key={n.id} role="button" tabIndex={0} aria-label={n.name} onClick={()=>onSelect(n.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(n.id);}}}><rect x={p.x-70} y={p.y-20} width={140} height={40} rx={6} fill={n.selected||n.role==='focus'?'var(--accent-soft)':'var(--surface-raised)'} stroke={n.selected||n.role==='focus'?'var(--primary)':'var(--line)'}/><title>{n.name}{n.note?' · '+n.note:''}</title><text x={p.x} y={p.y+4} textAnchor="middle" fill="var(--ink)" fontSize={12}>{n.name.length>10?n.name.slice(0,10)+'…':n.name}</text></g>:null;})}
- </svg></div><p className="muted">虚线：配偶；实线：已记录亲子。高亮为一条已记录关系路径。</p></section>;
-}
-
 export default function FamilyProductWorkspace(){
  const [data,setData]=useState<Snapshot|null>(null),[busy,setBusy]=useState(true),[notice,setNotice]=useState(''),[error,setError]=useState('');
  const [focus,setFocus]=useState(''),[selected,setSelected]=useState(''),[left,setLeft]=useState<Region>('luzhou'),[right,setRight]=useState<Region>('yongchuan'),[scope,setScope]=useState<Scope>('all'),[query,setQuery]=useState(''),[view,setView]=useState<'pedigree'|'graph'|'three'|'members'>('pedigree');
@@ -123,7 +95,7 @@ export default function FamilyProductWorkspace(){
  const generationKey=(g:number)=>String(g-rootGeneration);
  const pair=useMemo(()=>family&&pairOpen&&selected&&center&&selected!==center&&left!==right&&family.people.some(p=>p.id===selected)?queryPair(family,center,selected,memoizeCalculator(relationship)):null,[family,pairOpen,center,selected,left,right]);
  const visible=rows.filter(r=>!query.trim()||[r.name,r.id,...r.titles,r.confirmed??'',family?.people.find(p=>p.id===r.id)?.note??''].some(x=>x.normalize('NFKC').toLowerCase().includes(query.normalize('NFKC').trim().toLowerCase())));
- const groups=family?matrixGroups(visible.filter(r=>r.side!=='unknown'&&r.generation!==null),family):[];
+ const groups=family?groupPedigreeRows(visible.filter(r=>r.side!=='unknown'&&r.generation!==null),family):[];
  const unknown=visible.filter(r=>r.side==='unknown'||r.generation===null);
  const generationCount=new Set(rows.filter(r=>r.generation!==null).map(r=>r.generation)).size;
  const sideCounts=sides.map(([side])=>visible.filter(r=>r.side===side&&r.id!==center).length);
@@ -164,7 +136,7 @@ export default function FamilyProductWorkspace(){
  }
  const secretValid=new TextEncoder().encode(secret).length>=16&&new TextEncoder().encode(secret).length<=1024;
  const personMode=draft&&['edit','person','relative'].includes(draft.mode),relationMode=draft&&['relative','link'].includes(draft.mode),targetMode=draft&&['link','unlink','title','untitle'].includes(draft.mode);
- const renderCard=(r:Row)=>{
+ const renderCard=(r:PedigreeRow)=>{
   const isCenter=r.id===center;const local=regionView!=='standard'&&regionView!=='compare'?r.comparison.left:[];
   const term=isCenter?(r.id===family?.focus?'我':'本人'):local.length?local.map(e=>e.term).join(' / '):label(r);
   const note=family?.people.find(p=>p.id===r.id)?.note;
@@ -182,7 +154,7 @@ export default function FamilyProductWorkspace(){
  {regionView==='compare'&&<div className={styles.controls}><label>地区 A<select aria-label="地区 A" value={left} onChange={e=>{setLeft(e.target.value as Region);setPairOpen(false);}}>{Object.entries(regions).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label><label>地区 B<select aria-label="地区 B" value={right} onChange={e=>{setRight(e.target.value as Region);setPairOpen(false);}}>{Object.entries(regions).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label><label>资料范围<select aria-label="资料范围" value={scope} onChange={e=>setScope(e.target.value as Scope)}><option value="all">全部资料</option><option value="modern">地方候选</option><option value="historical">历史记载</option></select></label></div>}
  <div className={styles.searchbar}><label><Search size={15}/><input aria-label="搜索成员" placeholder="搜索成员或称谓" value={query} maxLength={120} onChange={e=>setQuery(e.target.value)}/></label><button className="btn" onClick={()=>openDraft('person',center)}>新增独立成员</button></div>
  {regionView==='compare'&&left===right?<p role="alert">请选择两个不同地区。</p>:<><p className={styles.chartMeta}>{family.links.length} 条已记录关系 · {visible.length} 人匹配{regionView!=='standard'&&' · 地方候选与历史称谓需家庭确认'}</p>
- {view==='pedigree'?<><div className={styles.scroll} tabIndex={0} aria-label="家族辈分表"><table className={styles.matrix}><thead><tr><th scope="col" className={styles.corner}>辈分</th>{sides.slice(0,4).map(([k,t],i)=><th scope="col" key={k} data-side={k}><strong>{t}</strong><span>{sideInfo[i]}</span><small>{sideCounts[i]} 人</small></th>)}</tr></thead><tbody>{groups.map(({g,cells})=><tr key={String(g)} data-zero={g===0}><th scope="row" className={styles.generation}><span className={styles.genNum}>{g!==null&&g>0?'+'+g:g??'?'}</span><strong>{genName(g)}</strong>{g!==null&&<button type="button" className={styles.zibei} aria-label={'设置'+genName(g)+'字辈'} onClick={()=>openDraft('generation-word',center,undefined,Number(generationKey(g)))}>{family.generationWords?.[generationKey(g)]?family.generationWords[generationKey(g)]+'字辈':'＋字辈'}</button>}</th>{cells.slice(0,4).map((cell,i)=><td key={sides[i][0]} data-side={sides[i][0]} data-empty={cell.length===0}><div className={styles.cell}><span className={styles.cellTag}>{sides[i][1]} · {sideInfo[i]}</span>{cell.map(group=><div key={group[0].id} className={group.length===2?styles.couple:styles.single}>{renderCard(group[0])}{group.length===2&&<><span className={styles.tie} aria-hidden="true"/>{renderCard(group[1])}</>}</div>)}</div></td>)}</tr>)}</tbody></table>{!visible.length&&<p className={styles.chartMeta}>暂无匹配成员</p>}</div>{unknown.length>0&&<section className={styles.unclassified} aria-label="待归类成员"><h2>待归类 · {unknown.length} 人</h2><p>关系或辈分证据不足，保留成员供核实。</p><div className={styles.members}>{unknown.map(renderCard)}</div></section>}</>:view==='three'?<FamilyThreeGraph family={family} focus={center} selected={selected} rows={rows} visible={visible} term={r=>{const local=regionView!=='standard'&&regionView!=='compare'?r.comparison.left:[];return local.length?local.map(e=>e.term).join(' / '):label(r);}} onSelect={id=>inspect(id)} onFallback={()=>setView('graph')}/>:view==='graph'?<Connections family={family} focus={center} selected={selected} rows={rows} query={query} onSelect={id=>inspect(id)}/>:<div className={styles.members}>{visible.map(renderCard)}{!visible.length&&<p>暂无匹配成员</p>}</div>}
+ {view==='pedigree'?<><div className={styles.scroll} tabIndex={0} aria-label="家族辈分表"><table className={styles.matrix}><thead><tr><th scope="col" className={styles.corner}>辈分</th>{sides.slice(0,4).map(([k,t],i)=><th scope="col" key={k} data-side={k}><strong>{t}</strong><span>{sideInfo[i]}</span><small>{sideCounts[i]} 人</small></th>)}</tr></thead><tbody>{groups.map(({g,cells})=><tr key={String(g)} data-zero={g===0}><th scope="row" className={styles.generation}><span className={styles.genNum}>{g!==null&&g>0?'+'+g:g??'?'}</span><strong>{genName(g)}</strong>{g!==null&&<button type="button" className={styles.zibei} aria-label={'设置'+genName(g)+'字辈'} onClick={()=>openDraft('generation-word',center,undefined,Number(generationKey(g)))}>{family.generationWords?.[generationKey(g)]?family.generationWords[generationKey(g)]+'字辈':'＋字辈'}</button>}</th>{cells.slice(0,4).map((cell,i)=><td key={sides[i][0]} data-side={sides[i][0]} data-empty={cell.length===0}><div className={styles.cell}><span className={styles.cellTag}>{sides[i][1]} · {sideInfo[i]}</span>{cell.map(group=><div key={group[0].id} className={group.length===2?styles.couple:styles.single}>{renderCard(group[0])}{group.length===2&&<><span className={styles.tie} aria-hidden="true"/>{renderCard(group[1])}</>}</div>)}</div></td>)}</tr>)}</tbody></table>{!visible.length&&<p className={styles.chartMeta}>暂无匹配成员</p>}</div>{unknown.length>0&&<section className={styles.unclassified} aria-label="待归类成员"><h2>待归类 · {unknown.length} 人</h2><p>关系或辈分证据不足，保留成员供核实。</p><div className={styles.members}>{unknown.map(renderCard)}</div></section>}</>:view==='three'?<FamilyThreeGraph family={family} focus={center} selected={selected} rows={rows} visible={visible} term={r=>{const local=regionView!=='standard'&&regionView!=='compare'?r.comparison.left:[];return local.length?local.map(e=>e.term).join(' / '):label(r);}} onSelect={id=>inspect(id)} onFallback={()=>setView('graph')}/>:view==='graph'?<FamilyConnections family={family} focus={center} selected={selected} rows={rows} query={query} onSelect={id=>inspect(id)}/>:<div className={styles.members}>{visible.map(renderCard)}{!visible.length&&<p>暂无匹配成员</p>}</div>}
  {chosen&&<section ref={detailRef} tabIndex={drawerOpen?-1:undefined} className={styles.detail+(drawerOpen?' '+styles.memberDrawer:'')} aria-label="成员详情">{drawerOpen&&<button type="button" className={styles.drawerClose} aria-label="关闭成员详情" onClick={closeDrawer}><X size={20}/></button>}<p className={styles.eyebrow}>{row?genName(row.generation)+' · '+(sides.find(([s])=>s===row.side)?.[1]??'待归类'):'成员'}</p><h2>{row?label(row):'称谓待确认'}</h2><p><strong>{chosen.name}</strong>{chosen.birthYear?' · '+chosen.birthYear+' 年生':''}</p>{chosen.note&&<p className={styles.personNote}>备注：{chosen.note}</p>}<p className="muted">{row?.path.join(' / ')||'本人或暂无明确路径'}</p><div className={styles.controls}><button className="btn" onClick={()=>{setFocus(chosen.id);setDrawerOpen(false);setPairOpen(false);clear();}}>切换为此人视角</button><button className="btn" disabled={selected===center} onClick={()=>setPairOpen(v=>!v)}>查看双向称谓</button><button className="btn" onClick={()=>openDraft('edit')}>修改资料</button>{drawerOpen&&<button className="btn primary" onClick={()=>openDraft('relative',chosen.id)}>给 TA 添加亲属</button>}<button className="btn" disabled={family.people.length<2} onClick={()=>openDraft('link')}>关联已有成员</button><button className="btn" disabled={family.people.length<2} onClick={()=>openDraft('title',center,selected!==center?selected:undefined)}>设置家族称谓</button><button className="btn" disabled={chosen.id===family.focus||family.links.some(l=>l.from===chosen.id||l.to===chosen.id)||family.titles?.some(t=>t.from===chosen.id||t.to===chosen.id)} onClick={()=>openDraft('remove')}>删除独立成员</button></div>
  {family.links.filter(l=>l.from===chosen.id||l.to===chosen.id).map(l=><div key={l.from+':'+l.to} className={styles.record}><span>{family.people.find(p=>p.id===l.from)?.name} → {family.people.find(p=>p.id===l.to)?.name} · {l.kind==='spouse'?'配偶':l.parentType==='biological'?'生亲':l.parentType==='adoptive'?'养亲':l.parentType==='step'?'继亲':'亲子待确认'}</span><button className="btn" onClick={()=>openDraft('unlink',l.from,l.to)}>移除关系</button></div>)}
  {(family.titles??[]).filter(t=>t.from===chosen.id||t.to===chosen.id).map(t=><div key={t.from+':'+t.to} className={styles.record}><span>{family.people.find(p=>p.id===t.from)?.name} 称 {family.people.find(p=>p.id===t.to)?.name}：{t.title}</span><button className="btn" onClick={()=>openDraft('untitle',t.from,t.to)}>移除家族称谓</button></div>)}
