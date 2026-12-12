@@ -5,10 +5,11 @@ import type {NetworkReport,Result} from '@/plugins/network-diagnostics/src/diagn
 import type {Hop,TraceEvidence} from '@/plugins/network-diagnostics/src/route-trace';
 import type {ProductStage,StageEvent} from '@/plugins/network-diagnostics/src/product-probe';
 import styles from './network-visuals.module.css';
+import NetworkRegionEvidence from './network-region-evidence';
 
 type Detail={title:string;value:unknown;hop?:Hop};
-type View='overview'|'quality'|'route';
-const views:Record<View,string>={overview:'连接总览',quality:'代理与多目标',route:'路由追踪'};
+type View='overview'|'quality'|'route'|'region';
+const views:Record<View,string>={overview:'连接总览',quality:'代理与多目标',route:'路由追踪',region:'地区与 ASN'};
 type Tone='ok'|'failed'|'unknown';
 const metric=(n:number|null|undefined,unit=' ms')=>typeof n==='number'&&Number.isFinite(n)?n+unit:'未确认';
 function tone(r:Result<unknown>|undefined):Tone{return r?.status==='ok'?'ok':r?.status==='failed'?'failed':'unknown';}
@@ -49,7 +50,7 @@ function SampleMatrix({series,open}:{series:NonNullable<NetworkReport['series']>
  if(!series.length)return <p className="muted">暂无多目标采样。代理质量检测完成后显示实际样本。</p>;
  return <><p className={styles.matrixHint}>窄屏可横向滚动查看全部路径</p><div className={styles.scroll} role="region" aria-label="多目标检测矩阵滚动区域" tabIndex={0}><table className={styles.sampleMatrix}><thead><tr><th>目标</th>{paths.map(p=><th key={p}>{p}</th>)}</tr></thead><tbody>{targets.map(t=><tr key={t}><th>{t}</th>{paths.map(p=>{const row=series.find(s=>s.target===t&&s.path===p);return <td key={p}>{row?<button type="button" aria-label={t+' '+p+' 采样详情'} onClick={()=>open({title:t+' / '+p,value:row.summary})}><strong>{metric(row.summary.medianMs)}</strong><span>{row.summary.successful} 成功 · {row.summary.failed} 失败 · {row.summary.unavailable} 未确认</span></button>:<span className="muted">无记录</span>}</td>;})}</tr>)}</tbody></table></div><p className="muted">HTTPS 中位耗时与采样计数；缺失格表示无记录，未确认单独计数。</p></>;
 }
-const fieldLabels:Record<string,string>={family:'地址族',gateway:'默认路由',interface:'接口',name:'名称',address:'地址',cidr:'CIDR',internal:'回环',status:'状态',reason:'原因',elapsedMs:'耗时 (ms)',value:'结果',tls:'TLS',label:'路径',mode:'模式',result:'结果',httpStatus:'HTTP 状态码',connectMs:'连接 (ms)',tlsMs:'TLS (ms)',totalMs:'累计 (ms)',observed:'出口观测',ip:'IP',colo:'节点',attempted:'采样次数',successful:'成功',failed:'失败',unavailable:'未确认',successRate:'成功率 (%)',minMs:'最小 (ms)',medianMs:'中位 (ms)',maxMs:'最大 (ms)',spreadMs:'极差 (ms)'};
+const fieldLabels:Record<string,string>={country:'国家或地区',city:'城市',network:'网络',asn:'ASN',asns:'ASN 列表',networks:'网络归属',source:'来源',hop:'跳数',index:'跳数',rtts:'返回 RTT 样本 (ms)',stats:'统计',sent:'发送',received:'回应',loss:'丢包率 (%)',min:'最小 (ms)',avg:'平均 (ms)',max:'最大 (ms)',failureSource:'失败来源',lookup:'查询证据',prefix:'地址前缀',hops:'逐跳证据',family:'地址族',gateway:'默认路由',interface:'接口',name:'名称',address:'地址',cidr:'CIDR',internal:'回环',status:'状态',reason:'原因',elapsedMs:'耗时 (ms)',value:'结果',tls:'TLS',label:'路径',mode:'模式',result:'结果',httpStatus:'HTTP 状态码',connectMs:'连接 (ms)',tlsMs:'TLS (ms)',totalMs:'累计 (ms)',observed:'出口观测',ip:'IP',colo:'节点',attempted:'采样次数',successful:'成功',failed:'失败',unavailable:'未确认',successRate:'成功率 (%)',minMs:'最小 (ms)',medianMs:'中位 (ms)',maxMs:'最大 (ms)',spreadMs:'极差 (ms)'};
 function FieldValue({value}:{value:unknown}){
  if(value===null||value===undefined)return <>未确认</>;
  if(Array.isArray(value))return value.length?<ol className={styles.detailList}>{value.map((v,i)=><li key={i}><FieldValue value={v}/></li>)}</ol>:<>无记录</>;
@@ -85,6 +86,7 @@ export default function NetworkVisuals({report}:{report:NetworkReport}){
  {view==='quality'&&<section className={styles.section}><header><h3>直连与代理 HTTPS 耗时</h3><span className="muted">累计 HTTPS · 非 ICMP RTT</span></header>{quality.length?<BarRows rows={quality.map(q=>({label:q.label,value:q.result.status==='ok'?q.result.value.totalMs:null,status:tone(q.result)}))}/>:<p className="muted">暂无 HTTPS 观测。</p>}
  <h4>多目标检测矩阵</h4><SampleMatrix series={report.series??[]} open={open}/></section>}
  {view==='route'&&(report.traces?.length?report.traces.map(t=><Route key={t.tool+'-'+t.family} trace={t} open={open}/>):<section className={styles.section}><h3>暂无逐跳观测</h3><p className="muted">选择路由与地区探针并确认执行后查看实际结果。</p></section>)}
+ {view==='region'&&<NetworkRegionEvidence report={report} open={open}/>}
  <dialog ref={dialog} className={styles.drawer} aria-label="网络节点详情" onClose={()=>setDetail(null)}><header><h3>{detail?.title}</h3><button type="button" className="btn" autoFocus onClick={()=>dialog.current?.close()}>关闭</button></header><p className="muted">采集证据 · 私有</p>{detail&&<><DetailFields detail={detail}/><details className={styles.evidence}><summary>原始证据 JSON</summary><pre>{JSON.stringify(detail.value,null,2)}</pre></details></>}</dialog>
  </div>;
 }
