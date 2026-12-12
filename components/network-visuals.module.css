@@ -118,3 +118,32 @@
 .routeCanvas .graph text{font-size:12px}
 .sampleMatrix th:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
 @media(max-width:820px){.matrixHint{display:block}.commandMeta h2{font-size:16px}}
+
+.evidenceSummary{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--muted);font-size:13px}
+.probeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
+.probeCard{border:1px solid var(--line);border-radius:7px;padding:12px;min-width:0;display:grid;gap:10px;align-content:start}
+.probeCard header strong{overflow-wrap:anywhere}
+.probeMetrics{display:grid;gap:6px;margin:0}
+.probeMetrics>div{display:flex;justify-content:space-between;align-items:start;gap:8px}
+.probeMetrics dt{color:var(--muted)}
+.probeMetrics dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.remotePath{display:grid;gap:8px;min-width:0;padding-top:10px;border-top:1px solid var(--line)}
+.remoteTable{width:100%;min-width:530px;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+.remoteTable th,.remoteTable td{padding:8px;border-bottom:1px solid var(--line)}
+.remoteTable th{color:var(--muted);font-weight:500}
+.remoteTable td button{background:none;border:0;color:var(--primary);text-align:left;text-decoration:underline}
+.remoteBar{display:flex;align-items:center;gap:8px}
+.remoteBar .track{flex:1;min-width:35px}
+.remoteBar>span:last-child{min-width:80px;text-align:right}
+.asnPath{display:flex;gap:8px;min-width:max-content;padding:4px}
+.asnPath button{flex:0 0 160px;width:160px;padding:10px;background:var(--surface-raised);border:1px solid var(--line);border-radius:7px;display:grid;gap:5px;text-align:left;overflow-wrap:anywhere}
+.asnPath button[data-source=unconfirmed]{border-style:dashed}
+.asnPath button:hover{border-color:var(--primary)}
+.asnPath button small{color:var(--muted)}
+.asnPath button strong{color:var(--primary);font-variant-numeric:tabular-nums}
+@media(max-width:820px){.probeGrid{grid-template-columns:1fr}}
+
+.probeMetrics dt{min-width:0;overflow-wrap:anywhere}
+.probeMetrics dd{flex-shrink:0;white-space:nowrap}
+.regionScrollHint{display:none;color:var(--muted);font-size:12px}
+@media(max-width:820px){.regionScrollHint{display:block}}
