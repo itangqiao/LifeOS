@@ -97,7 +97,8 @@ try{
  await resultTabs.getByRole('button',{name:'代理与多目标'}).click();
  await region.getByRole('heading',{name:'多目标检测矩阵'}).waitFor();
  const sample=region.getByRole('button',{name:'example.invalid IPv4 直连 采样详情'});
- await region.getByText('无记录',{exact:true}).waitFor();await region.getByText('0 成功 · 1 失败 · 1 未确认',{exact:true}).waitFor();
+ await region.getByText('无记录',{exact:true}).waitFor();
+ assert.equal(await region.getByRole('region',{name:'多目标检测矩阵滚动区域'}).getAttribute('tabindex'),'0');await region.getByText('0 成功 · 1 失败 · 1 未确认',{exact:true}).waitFor();
  await sample.click();await drawer.getByRole('heading',{name:'example.invalid / IPv4 直连'}).waitFor();
  await drawer.getByText('中位 (ms)',{exact:true}).waitFor();await drawer.getByRole('button',{name:'关闭'}).click();
  await resultTabs.getByRole('button',{name:'路由追踪'}).click();
@@ -119,9 +120,30 @@ try{
      const chart=region.getByRole('img',{name:'逐跳平均 RTT 折线图，缺失值断开'});
      await chart.waitFor();
      await page.waitForFunction(()=>{const svg=document.querySelector('svg[aria-label="逐跳平均 RTT 折线图，缺失值断开"]');return svg&&Math.abs(svg.getBoundingClientRect().width-Number(svg.getAttribute('viewBox').split(' ')[2]))<2;});
+     const aligned=await page.evaluate(()=>{
+      const region=document.querySelector('[aria-label="逐跳图表滚动区域"]');
+      if(!region)return false;
+      const center=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2;};
+      return [...region.querySelectorAll('[data-hop]')].every(node=>{
+       const ttl=node.getAttribute('data-hop'),axis=region.querySelector('[data-axis-hop="'+ttl+'"]'),loss=region.querySelector('[data-loss-hop="'+ttl+'"]'),dot=region.querySelector('[data-rtt-hop="'+ttl+'"]');
+       return axis&&loss&&Math.abs(center(node)-center(axis))<2&&Math.abs(center(node)-center(loss))<2&&(!dot||Math.abs(center(node)-center(dot))<2);
+      });
+     });
+     assert.ok(aligned,'route node/axis/loss pixel alignment '+width+' '+theme);
+     const scroll=region.getByRole('region',{name:'逐跳图表滚动区域'});
+     assert.equal(await scroll.getAttribute('tabindex'),'0');
+     if(width<=390){
+      await region.getByText('横向滚动查看全部 4 跳 · 路径与图表同步',{exact:true}).waitFor();
+      await scroll.evaluate(e=>{e.scrollLeft=e.scrollWidth;});
+      assert.ok(await scroll.evaluate(e=>e.scrollLeft>0),'narrow route must scroll');
+      await scroll.evaluate(e=>{e.scrollLeft=0;});
+     }
+     assert.equal(await scroll.locator('[data-missing=true]').count(),1);
+     assert.equal(await scroll.locator('[data-zero=true]').count(),2);
     }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'visual fixture overflow '+width+' '+theme+' '+view);
     await page.evaluate(()=>window.scrollTo(0,0));
+    if(width>=1280){const tabs=await resultTabs.boundingBox();assert.ok(tabs&&tabs.y+tabs.height<480,'result tabs below desktop first-screen budget '+width+' '+theme);}
     if(visualDir)await page.screenshot({path:join(visualDir,'network-fixture-'+width+'-'+theme+'-'+view+'.png'),fullPage:true,animations:'disabled'});
    }
   }
