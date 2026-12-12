@@ -1,8 +1,8 @@
 import { mkdir, readFile, rename, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { catalog } from './catalog.ts';
-import { createEngine, initialState, type State, type Request } from './engine.ts';
+import { catalog } from '../catalog.ts';
+import { createEngine, initialState, type State, type Request } from '../engine.ts';
 const dir=process.env.LIFEOS_DATA_DIR??join(process.cwd(),'.lifeos');
 const file=join(dir,'modules.json');
 const engine=createEngine(catalog);

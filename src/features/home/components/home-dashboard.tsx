@@ -1,9 +1,10 @@
 'use client';
 import {useEffect,useState,useRef,type FormEvent,type ReactNode} from 'react';
 import {CalendarDays,CloudSun,ListTodo,Hourglass,ChartNoAxesCombined,StickyNote,Bookmark,Plus,Trash2} from 'lucide-react';
-import {beijingDate,timeProgress,daysUntil,safeBookmark,readDashboard,emptyDashboard,type DashboardData,type WeatherView,cities} from '@/src/modules/home-dashboard';
+import {beijingDate,timeProgress,daysUntil,safeBookmark,type WeatherView,cities} from '../model/dashboard';
+import {requestHomeWeather} from '../api/weather';
+import {useHomeDashboardStorage} from '../hooks/use-home-dashboard-storage';
 
-const storageKey='lifeos.home.dashboard.v1';
 function Widget({name,icon,children}:{name:string;icon:ReactNode;children:ReactNode}){return <section className="panel life-widget" aria-label={name}><h2>{icon}{name}</h2>{children}</section>;}
 function Calendar({now}:{now:Date|null}){
  if(!now)return <p className="muted">读取本地时间…</p>;
@@ -14,30 +15,22 @@ function Weather({city,save,ready,revision}:{city:string;save:(city:string)=>voi
  const [result,setResult]=useState<WeatherView|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);const controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>controller.current?.abort(),[city,revision]);
  async function query(){if(busy||!city)return;const c=new AbortController();controller.current=c;setBusy(true);setError('');setResult(null);const timer=setTimeout(()=>c.abort(),12000);
- try{const r=await fetch('/api/home-weather',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({city}),signal:c.signal});if(!r.ok)throw Error();const v=await r.json() as WeatherView;if(!c.signal.aborted)setResult(v);}
+ try{const v=await requestHomeWeather(city,c.signal);if(!c.signal.aborted)setResult(v);}
  catch{if(controller.current===c)setError('天气暂不可读取，请稍后重试。');}finally{clearTimeout(timer);if(controller.current===c)setBusy(false);}}
  return <><div className="life-form"><label>城市 <select aria-label="天气城市" disabled={!ready||busy} value={city} onChange={e=>{setResult(null);setError('');save(e.target.value);}}><option value="">请选择</option>{Object.entries(cities).map(([id,c])=><option value={id} key={id}>{c.name}</option>)}</select></label><button className="btn" disabled={!ready||!city||busy} onClick={()=>void query()}>{busy?'查询中…':'查询天气'}</button></div>
  {error&&<p role="alert" className="alert error">{error}</p>}{result&&result.city===city?<><div className="life-clock">{result.temperature}°C</div><p>天气代码 {result.code} · 湿度 {result.humidity}%</p><div className="life-weather-days">{result.days.map(d=><div key={d.day}><small>{d.day.slice(5)}</small><strong>{d.low}° / {d.high}°</strong><span>降水 {d.rain}%</span></div>)}</div><p className="muted life-caption">模型观测 {result.time} · 城市当地时间</p></>:<p className="muted">选择城市后主动查询。仅发送城市中心坐标。</p>}
  <small className="muted">天气来源：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small></>;
 }
 export default function HomeDashboard({revision}:{revision:number}){
- const [now,setNow]=useState<Date|null>(null),[data,setData]=useState<DashboardData>(emptyDashboard),[ready,setReady]=useState(false),[error,setError]=useState(''),[task,setTask]=useState(''),[goal,setGoal]=useState(''),[date,setDate]=useState(''),[name,setName]=useState(''),[url,setUrl]=useState('');
- const current=useRef(data);
+ const [now,setNow]=useState<Date|null>(null),[task,setTask]=useState(''),[goal,setGoal]=useState(''),[date,setDate]=useState(''),[name,setName]=useState(''),[url,setUrl]=useState('');
+ const {data,ready,error,setError,current,readLocal,save}=useHomeDashboardStorage();
  useEffect(()=>{const tick=()=>setNow(new Date());tick();const t=setInterval(tick,1000);return()=>clearInterval(t);},[]);
  const [noteDraft,setNoteDraft]=useState<string|null>(null);
- function readLocal(){
-  try{
-   const raw=localStorage.getItem(storageKey);
-   const next=raw===null?emptyDashboard:readDashboard(JSON.parse(raw));
-   current.current=next;setData(next);setError('');setReady(true);
-  }catch{setError('本地仪表盘数据无法读取，已暂停写入，原始记录保留。');}
- }
- useEffect(readLocal,[]);
+ const taskLimitReached=data.tasks.length>=100;
  function saveNote(note:string){
   setNoteDraft(save({...current.current,note})?null:note);
  }
- function save(next:DashboardData){if(!ready)return false;try{localStorage.setItem(storageKey,JSON.stringify(next));current.current=next;setData(next);setError('');return true;}catch{setError('本地保存失败，原有记录保留。');return false;}}
- function addTask(e:FormEvent){e.preventDefault();if(task.trim()&&data.tasks.length<100&&save({...current.current,tasks:[...current.current.tasks,{id:crypto.randomUUID(),text:task.trim(),day:beijingDate(new Date()).toISOString().slice(0,10),done:false}]}))setTask('');}
+ function addTask(e:FormEvent){e.preventDefault();if(task.trim()&&!taskLimitReached&&save({...current.current,tasks:[...current.current.tasks,{id:crypto.randomUUID(),text:task.trim(),day:beijingDate(new Date()).toISOString().slice(0,10),done:false}]}))setTask('');}
  function addGoal(e:FormEvent){e.preventDefault();if(goal.trim()&&daysUntil(date,new Date())!==null&&data.goals.length<50&&save({...current.current,goals:[...current.current.goals,{id:crypto.randomUUID(),text:goal.trim(),date}]})){setGoal('');setDate('');}}
  function addLink(e:FormEvent){e.preventDefault();const link=safeBookmark(url);if(!link){setError('收藏地址须为有效 HTTP 或 HTTPS URL。');return;}if(name.trim()&&data.links.length<50&&save({...current.current,links:[...current.current.links,{id:crypto.randomUUID(),name:name.trim(),url:link}]})){setName('');setUrl('');}}
  if(!ready)return <section className="life-dashboard" aria-label="生活仪表盘">
@@ -49,6 +42,8 @@ export default function HomeDashboard({revision}:{revision:number}){
  const tasks=data.tasks.filter(t=>t.day===today||(!t.done&&t.day<today))
   .sort((a,b)=>Number(a.done)-Number(b.done));
  const done=tasks.filter(t=>t.done).length;
+ const canClearCompletedHistory=data.tasks.some(t=>t.done&&t.day<today);
+ const clearCompletedHistory=canClearCompletedHistory?<button type="button" className="btn" disabled={!ready} onClick={()=>save({...current.current,tasks:current.current.tasks.filter(t=>!t.done||t.day>=today)})}>清理已完成历史事项</button>:null;
  const progress=now?timeProgress(now):[];
  return <section className="life-dashboard" aria-label="生活仪表盘">
  {error&&<p role="alert" className="alert error">{error}</p>}<p className="muted life-caption">个人记录保存在当前浏览器 · 天气查询需联网</p>
@@ -57,9 +52,10 @@ export default function HomeDashboard({revision}:{revision:number}){
   <p className="muted" role="status">
    {today&&<time dateTime={today}>{today.slice(5).replace('-','/')} · </time>}
    待办 {tasks.length-done} · 已完成 {done} / {tasks.length}
-  </p><form className="life-form" onSubmit={addTask}><input aria-label="新增待办" placeholder="添加一项计划" maxLength={120} value={task} onChange={e=>setTask(e.target.value)} disabled={!ready}/><button className="btn" disabled={!ready||!task.trim()||data.tasks.length>=100}><Plus size={15}/>添加</button></form>
+  </p><form className="life-form" onSubmit={addTask}><input aria-label="新增待办" aria-describedby={taskLimitReached?'life-task-limit':undefined} placeholder="添加一项计划" maxLength={120} value={task} onChange={e=>setTask(e.target.value)} disabled={!ready}/><button className="btn" disabled={!ready||!task.trim()||taskLimitReached}><Plus size={15}/>添加</button></form>
+ {taskLimitReached&&<div className="alert info"><p id="life-task-limit">计划记录已达 100 条上限（含历史记录）。{canClearCompletedHistory?'清理已完成历史事项后可继续添加。':'删除不再需要的现有事项后可继续添加。'}</p>{clearCompletedHistory}</div>}
  {!tasks.length&&<p className="empty">暂无待办事项</p>}<div className="life-items" style={{maxHeight:'min(18rem, 40dvh)',overflowY:'auto'}}>{tasks.map(t=><div key={t.id}><label><input type="checkbox" checked={t.done} disabled={!ready} onChange={e=>save({...current.current,tasks:current.current.tasks.map(x=>x.id===t.id?{...x,done:e.target.checked}:x)})}/><span className={t.done?'life-done':''}>{t.text}{t.day<today&&<small>延续自 {t.day}</small>}</span></label><button className="icon-btn" aria-label={'删除待办 '+t.text} onClick={()=>save({...current.current,tasks:current.current.tasks.filter(x=>x.id!==t.id)})} disabled={!ready}><Trash2 size={16}/></button></div>)}</div>
- {data.tasks.some(t=>t.done&&t.day<today)&&<button className="btn" disabled={!ready} onClick={()=>save({...current.current,tasks:current.current.tasks.filter(t=>!t.done||t.day>=today)})}>清理已完成历史事项</button>}</Widget>
+ {!taskLimitReached&&clearCompletedHistory}</Widget>
  <Widget name="时间与日历" icon={<CalendarDays size={19}/>}><Calendar now={now}/></Widget>
  <Widget name="天气" icon={<CloudSun size={19}/>}><Weather city={data.city} save={city=>{save({...current.current,city});}} ready={ready} revision={revision}/></Widget>
  <Widget name="时间进度" icon={<ChartNoAxesCombined size={19}/>}><div className="life-progress">{progress.map(p=><div key={p.label}><div><span>{p.label}</span><strong>{p.percent.toFixed(1)}%</strong></div><progress max={100} value={p.percent} aria-label={p.label}/></div>)}</div></Widget>
