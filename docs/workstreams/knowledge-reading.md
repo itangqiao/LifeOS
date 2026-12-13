@@ -76,3 +76,6 @@ P0 运行 Foundation 测试与 1440×900 浅色 Chromium 虚构数据脚本，�
 - 知识精读界面加入字幕文件导入 Tab、文件预览、确认保存、资料列表来源标记与持久化阅读；现有得到大脑桥接/人工确认流程保留。浏览器 smoke 加入字幕选择、导入、刷新后读取。
 - 首轮 CI 49052469064 真实失败定位：tests/browser/knowledge-reading.mjs 原有错误来源回归断言等待 /请核对来源/；API 的统一 InvalidImport 文案漏掉该短语。修复 API 提示，并在 file.text() 前增加 8 MiB 文件大小保护及超限测试。新提交待 CI。
 - 验收状态：解析与档案测试由 CI core 执行；浏览器新增流程须由下一轮 application Chromium 实际跑通。暂未创建 PR、未合并；P0.2 whisper.cpp 受限宿主执行器与 Mac 实机合法样本验收仍待完成。
+### P0.1 第二轮 Chromium 定位修复
+
+- Foundation CI 49052956699 core/scope/OCI 成功；application 实际执行字幕文件选择、解析、确认保存，随后因标题文本同时存在于左侧列表与右侧详情而触发 Playwright strict-mode 歧义。将两处断言改为精确 heading role，下一轮确认保存后展示及 reload 持久化。

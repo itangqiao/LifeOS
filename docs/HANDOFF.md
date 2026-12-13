@@ -314,3 +314,6 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 - 实际 CI 49052469064：core/scope/OCI success，application 在 Local application smoke test 失败。已读取真实 job 日志，根因是既有得到大脑导入失败用例仍断言旧提示 /请核对来源/，而 API 新错误文案没有该短语；与字幕导入功能本身无关。当前修复将 API 错误提示改为统一、具体且保留该短语；同时在读取文件前检查 File.size <= 8 MiB，避免先将超大文件读入内存，并增加 8 MiB 上限单测。
 - 本轮新增的浏览器字幕流程此前未执行到（旧断言先超时）；修复后须重新以真实 CI Chromium 完成：字幕文件选择、时间戳预览、确认保存、页面刷新后持久化验证。CI 通过前不把 P0.1 标记完成。
 - 当前仍未完成 P0.2 whisper.cpp 固定宿主执行器、真实 Mac 合法媒体识别/耗时/内存测试。禁止 B 站未公开接口抓取、远端视频自动下载、读取 Cookie、调用 GPT 或提前合并。无 PR；保留独立分支。
+### P0.1 第二轮 CI 结果
+
+- 提交 b167ac8 的 Foundation CI 49052956699：core/scope/OCI success；application 的字幕文件上传、解析、保存已执行成功，随后在页面标题断言失败。真实日志显示 `getByText('本地字幕示例')` 同时匹配资料列表按钮和详情 h2，Playwright strict mode 报歧义。修复为精确 heading role 选择器，确保下一轮继续验证刷新后的档案持久化。

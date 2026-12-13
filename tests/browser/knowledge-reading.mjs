@@ -60,12 +60,12 @@ export async function readingSmoke(page,install,openRowMenu){
   await dialog.getByText(/已解析：sample.srt · 2 段/).waitFor();
   await dialog.getByRole('button',{name:'确认导入'}).click();
   await dialog.waitFor({state:'hidden'});
-  await page.getByText('本地字幕示例').waitFor();
+  await page.getByRole('heading',{name:'本地字幕示例',exact:true}).waitFor();
   const transcript=page.locator('[aria-label="知识精读"] .text');
   await transcript.waitFor();
   assert.match((await transcript.textContent())??'','你好，世界。');
   await page.reload();
-  await page.getByText('本地字幕示例').waitFor();
+  await page.getByRole('heading',{name:'本地字幕示例',exact:true}).waitFor();
   await page.locator('[aria-label="知识精读"] .text').waitFor();
   assert.match((await page.locator('[aria-label="知识精读"] .text').textContent())??'','这是本地字幕导入测试。');
   await page.goto(base+'/plugins');
