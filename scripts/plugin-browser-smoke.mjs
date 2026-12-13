@@ -137,7 +137,7 @@ try{
  const row=page.getByRole('row').filter({hasText:'ci.web'});
  await row.getByText('已停用',{exact:true}).waitFor();
  const primaryTabs=page.getByRole('group',{name:'插件管理分类'});assert.deepEqual(await primaryTabs.getByRole('button').allTextContents(),['已安装','插件目录','可用更新']);
- await row.getByRole('button',{name:'Web smoke',exact:true}).click();
+ await row.getByRole('button',{name:'详情',exact:true}).click();
  const installedDetail=page.getByRole('dialog',{name:'插件生命周期抽屉'});await installedDetail.getByRole('region',{name:'生命周期详情'}).waitFor();await installedDetail.getByRole('button',{name:'关闭详情'}).click();
  await page.getByRole('button',{name:'可用更新',exact:true}).click();await page.getByRole('region',{name:'可用更新'}).waitFor();
  await page.getByRole('button',{name:'插件目录',exact:true}).click();
