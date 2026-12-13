@@ -6,7 +6,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 import {archive,Conflict,ArchiveCapacityExceeded,validateReadingNote,type ReadingNote} from '../archive.ts';
 import {parseVideoSource} from '../source.ts';
-import {isSupportedMediaFileName,transcribeLocalMedia,READING_DURATION_LIMIT_ERROR,type LocalTranscriptionResult,type TranscriptionProgress} from './transcriber.ts';
+import {isSupportedMediaFileName,transcribeLocalMedia,READING_DURATION_LIMIT_ERROR,WHISPER_TIMESTAMP_ERROR,type LocalTranscriptionResult,type TranscriptionProgress} from './transcriber.ts';
 import {RequestError} from '../../../src/supervisor/web-policy.ts';
 
 export const MAX_READING_MEDIA_BYTES=512*1024*1024;
@@ -230,7 +230,7 @@ function safeTaskError(error:unknown){
  const message=error instanceof Error?error.message:'';
  if(message.includes('cancelled'))return '任务已取消。';
  if(message.includes('timed out'))return '本机转写超时，请缩短素材或选择更轻量的模型。';
- if(message.includes('尚未配置')||message===READING_DURATION_LIMIT_ERROR)return message;
+ if(message.includes('尚未配置')||message===READING_DURATION_LIMIT_ERROR||message===WHISPER_TIMESTAMP_ERROR)return message;
  if(message.includes('FFmpeg')||message.includes('音轨'))return '音轨提取失败，请确认媒体文件包含音轨且格式受支持。';
  if(message.includes('模型'))return 'Whisper 模型加载失败，请检查模型文件路径和完整性。';
  if(message.includes('transcription directory')||message.includes('permission'))return '本机任务目录权限异常。';

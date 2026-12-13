@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import {constants} from 'node:fs';
 import {chmod,lstat,realpath,open,readFile} from 'node:fs/promises';
 import {basename,extname,isAbsolute,join,resolve,sep} from 'node:path';
-import {parseSubtitleFile,type TranscriptSegment} from '../subtitles.ts';
+import {formatTranscriptSegments,parseSubtitleFile,type TranscriptSegment} from '../subtitles.ts';
 
 const MAX_MEDIA_BYTES=512*1024*1024;
 const MAX_WAV_BYTES=400*1024*1024;
@@ -10,6 +10,11 @@ const MAX_SRT_BYTES=8*1024*1024;
 const MAX_MODEL_BYTES=5*1024*1024*1024;
 const MAX_DURATION_SECONDS=3*60*60;
 const PCM_BYTES_PER_SECOND=16000*2;
+// Whisper's timestamp tokens are 20ms apart. Allow at most two ticks at
+// the EOF boundary (the verified short sample was 36.1875ms over), then
+// normalize to complete PCM milliseconds rather than storing an overrun.
+const WHISPER_EOF_TOLERANCE_MS=40;
+export const WHISPER_TIMESTAMP_ERROR='Whisper 字幕时间戳超出音频时长，未保存转写结果。';
 export const READING_DURATION_LIMIT_ERROR='音频超过 3 小时上限，请先分段后重新提交。';
 const SUPPORTED_MEDIA=new Set(['.mp4','.mov','.m4v','.mkv','.webm','.avi','.mp3','.m4a','.wav','.flac','.ogg','.opus','.aac']);
 const PROGRESS=/progress\s*=\s*(\d{1,3})%/i;
@@ -188,8 +193,8 @@ export async function assertPcmWav(path:string,workDir:string){
   }
   if(!format||dataBytes<0)throw invalid();
   if(dataBytes>MAX_DURATION_SECONDS*PCM_BYTES_PER_SECOND)throw Error(READING_DURATION_LIMIT_ERROR);
+  return {path:resolved,durationMs:dataBytes*1000/PCM_BYTES_PER_SECOND};
  }finally{await fd.close();}
- return resolved;
 }
 async function assertSrtOutput(path:string,workDir:string){
  const root=await realpath(workDir),resolved=await realpath(path);
@@ -222,12 +227,20 @@ export async function transcribeLocalMedia(inputPath:string,fileName:string,work
  const engineVersion=parseWhisperVersion(versionResult.stdout+'\n'+versionResult.stderr);
  onProgress?.({phase:'transcribing',percent:0});
  let last=0;
- const result=await runBoundedProcess(config.whisperPath,buildWhisperArgs(config.modelPath,audio,outputBase),{
+ const result=await runBoundedProcess(config.whisperPath,buildWhisperArgs(config.modelPath,audio.path,outputBase),{
   cwd:root,timeoutMs:6*60*60*1000,maxStderrBytes:64*1024,signal,
   onProgress:percent=>{if(percent>=last){last=percent;onProgress?.({phase:'transcribing',percent});}}
  });
  if(result.code!==0)throw Error('whisper.cpp 转写失败，请检查模型文件和本机资源。');
  const srt=await assertSrtOutput(srtPath,root);
  const parsed=parseSubtitleFile('transcript.srt',srt);
- return {segments:parsed.segments,original:parsed.original,engine:'whisper.cpp',engineVersion,model:config.modelName};
+ const audioEndMs=Math.floor(audio.durationMs);
+ let normalized=false;
+ const segments=parsed.segments.map(segment=>{
+  if(segment.endMs<=audioEndMs)return segment;
+  if(segment.startMs>=audioEndMs||segment.endMs-audio.durationMs>WHISPER_EOF_TOLERANCE_MS)throw Error(WHISPER_TIMESTAMP_ERROR);
+  normalized=true;
+  return {...segment,endMs:audioEndMs};
+ });
+ return {segments,original:normalized?formatTranscriptSegments(segments):parsed.original,engine:'whisper.cpp',engineVersion,model:config.modelName};
 }

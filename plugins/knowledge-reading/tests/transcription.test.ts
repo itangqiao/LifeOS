@@ -144,10 +144,11 @@ test('receipt capacity rotates oldest safe terminal receipts without deleting hi
 test('full archive retains verified result, restart recovery and save-only retry preserve history',async t=>{
  const {store,root}=await setup(t);
  const ffmpeg=join(root,'ffmpeg-save.cjs'),whisper=join(root,'whisper-save.cjs'),model=join(root,'model.bin'),calls=join(root,'engine-calls');
- const wav=Buffer.alloc(46);
- wav.write('RIFF',0);wav.writeUInt32LE(38,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
+ // 20 ms of valid PCM, so the synthetic 1 ms cue fits within the source.
+ const sampleBytes=640,wav=Buffer.alloc(44+sampleBytes);
+ wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
  wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(16000,24);
- wav.writeUInt32LE(32000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(2,40);
+ wav.writeUInt32LE(32000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(sampleBytes,40);
  await writeFile(ffmpeg,'#!'+process.execPath+'\nrequire("node:fs").writeFileSync(process.argv.at(-1),Buffer.from('+JSON.stringify(wav.toString('base64'))+',"base64"));\n',{mode:0o700});
  const transcript='1\n00:00:00,000 --> 00:00:00,001\n已验证中文逐字稿\n\n';
  await writeFile(whisper,'#!'+process.execPath+'\nconst fs=require("node:fs");if(process.argv.includes("--version")){console.log("whisper.cpp version: 1.9.2");process.exit();}fs.appendFileSync('+JSON.stringify(calls)+',"1");fs.writeFileSync(process.argv[process.argv.indexOf("-of")+1]+".srt",'+JSON.stringify(transcript)+');\n',{mode:0o700});

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,open,realpath} from 'node:fs/promises';
+import {mkdtemp,rm,open,realpath,truncate,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
- buildFfmpegArgs,buildWhisperArgs,isSupportedMediaFileName,parseWhisperProgress,parseWhisperVersion,runBoundedProcess,assertPcmWav,READING_DURATION_LIMIT_ERROR
+ buildFfmpegArgs,buildWhisperArgs,isSupportedMediaFileName,parseWhisperProgress,parseWhisperVersion,runBoundedProcess,assertPcmWav,transcribeLocalMedia,READING_DURATION_LIMIT_ERROR
 } from '../server/transcriber.ts';
 
 test('whisper CLI plan converts local media without network protocols or caller flags',()=>{
@@ -69,11 +69,46 @@ test('PCM duration boundary rejects overflow, accepts exact limit and checks RIF
   try{await fd.writeFile(h);await fd.truncate(h.length+bytes);}finally{await fd.close();}
  }
  for(const seconds of [10799,10800]){
-  await writeWav(seconds*32000);assert.equal(await assertPcmWav(path,cwd),await realpath(path));
+  await writeWav(seconds*32000);assert.deepEqual(await assertPcmWav(path,cwd),{path:await realpath(path),durationMs:seconds*1000});
  }
  for(const bytes of [10800*32000+2,10801*32000]){
   await writeWav(bytes);await assert.rejects(assertPcmWav(path,cwd),error=>error instanceof Error&&error.message===READING_DURATION_LIMIT_ERROR);
  }
  await writeWav(32000,64000);await assert.rejects(assertPcmWav(path,cwd),/complete/);
  await writeWav(0);await assert.rejects(assertPcmWav(path,cwd),/complete/);
+});
+
+
+test('local Whisper bounds generated captions against decoded PCM before returning archive data',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'lifeos-whisper-timeline-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const ffmpeg=join(root,'ffmpeg'),whisper=join(root,'whisper'),model=join(root,'ggml-test.bin');
+ // Trusted local test executables simulate the engine contract: FFmpeg writes
+ // the PCM WAV, Whisper writes SRT and reports a version. No global binaries.
+ const script='#!/bin/sh\n';
+ await writeFile(ffmpeg,script+'for arg in "$@"; do output="$arg"; done\n/bin/cp input.wav "$output"\n',{mode:0o700});
+ await writeFile(whisper,script+'if [ "$1" = --version ]; then echo "whisper.cpp version: 1.9.2"; else /bin/cp generated.srt transcript.srt; fi\n',{mode:0o700});
+ await writeFile(model,'x',{mode:0o600});await truncate(model,8*1024*1024);
+ for(const [key,value] of Object.entries({LIFEOS_FFMPEG_BIN:ffmpeg,LIFEOS_WHISPER_CLI:whisper,LIFEOS_WHISPER_MODEL:model})){
+  const previous=process.env[key];process.env[key]=value;
+  t.after(()=>{if(previous===undefined)delete process.env[key];else process.env[key]=previous;});
+ }
+ async function transcribe(durationMs:number,start:string,end:string){
+  const dir=await mkdtemp(join(root,'task-')),input=join(dir,'input.wav');
+  const bytes=durationMs*32,header=Buffer.alloc(44);
+  header.write('RIFF');header.writeUInt32LE(36+bytes,4);header.write('WAVEfmt ',8);
+  header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22);
+  header.writeUInt32LE(16000,24);header.writeUInt32LE(32000,28);header.writeUInt16LE(2,32);header.writeUInt16LE(16,34);
+  header.write('data',36);header.writeUInt32LE(bytes,40);
+  await writeFile(input,header,{mode:0o600});await truncate(input,44+bytes);
+  await writeFile(join(dir,'generated.srt'),'1\n'+start+' --> '+end+'\n真实测试字幕\n',{mode:0o600});
+  return transcribeLocalMedia(input,'input.wav',dir);
+ }
+ await assert.rejects(transcribe(255276,'00:04:09,480','00:04:38,400'),/字幕时间戳超出/);
+ await assert.rejects(transcribe(12763,'00:00:12,770','00:00:12,790'),/字幕时间戳超出/);
+ await assert.rejects(transcribe(12763,'00:00:12,710','00:00:12,804'),/字幕时间戳超出/);
+ const rounded=await transcribe(12763,'00:00:00,000','00:00:12,800');
+ assert.equal(rounded.segments[0].endMs,12763);
+ assert.match(rounded.original,/00:00:12\.763/);
+ const valid=await transcribe(12763,'00:00:00,100','00:00:12,750');
+ assert.deepEqual(valid.segments,[{startMs:100,endMs:12750,text:'真实测试字幕'}]);
 });
