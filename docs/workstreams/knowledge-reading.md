@@ -45,3 +45,26 @@ P0 运行 Foundation 测试与 1440×900 浅色 Chromium 虚构数据脚本，�
 ## 2026-12-13 · P0 第二阶段候选
 
 基线 734d746，Foundation #799 的 core/scope/application/OCI 成功，两项 live probe 跳过。main 5860808，开放 #169 无同域开发。复用真实单篇笔记证据，不重复登录或生成。官方开放平台文档 https://doc.biji.com/docs/AGhfwzioqiHbv4kbObjcuStnnBg 明示会员前提；未取得免费网页自动提交授权，保留手动生成。扩展 0.2.0 用户主动触发，申请可撤销的 127.0.0.1 HTTP 权限（浏览器权限涵盖端口，代码限定用户指定端口/固定页面），在打开的导入弹窗传递预览；不读取 cookie、不调用 API、不自动保存、无新依赖。来源地址仍需用户实际核对，重复采集拒绝覆盖，保存失败尝试刷新而保留草稿。补充 Chromium 桥接脚本候选，含错误源、覆盖、确认前零写入、关闭弹窗拒绝；新 CI、扩展实际加载及 Mac 联用尚未完成。当前环境 GitHub DNS 无法 checkout，使用 GitHub connector 提交原分支；无个人数据。下一步核验必要 CI，再用已有真实笔记联用、重启及隔离清理，完成后独立 PR，不合并。
+
+
+## 2026-12-13 · 免费采集引擎 P0 技术与合规审计
+
+### 已验证
+- 分支集成：main `d421f8bf` 已合入 `feat/knowledge-reading-p0`，提交 `82b70b5f`；compare main...feature 为 ahead 7 / behind 0。无冲突，原插件文件和测试保留。
+- Foundation CI `49051025310`：scope/core/OCI/application 全部 success；application 中 typecheck、build、本地应用 smoke、Chromium 截图步骤成功。intelligence-live-probe 与 delivery-live-probe 跳过。该证据不代表真实 Mac、B 站授权或 Whisper 性能验收。
+- B 站开放平台公开文档列出账号授权、用户管理、视频管理、授权数据开放等类别，未发现公开字幕/逐字稿读取 API。现行服务条款对未经授权的自动化内容提取、下载和抓取设有限制。社区文档中的播放器/字幕接口属于未在公开开放平台文档中确认的接口，不能当作官方授权依据。
+- `whisper.cpp` 官方仓库许可证为 MIT，最新稳定发布为 v1.9.6；官方 CLI 支持 macOS Apple Silicon（Metal/Core ML）、Linux/Docker，音频输入包括 FLAC/MP3/OGG/WAV，输出支持 SRT/VTT/JSON 与进度输出。Homebrew 当前稳定公式为 1.9.6，提供 Apple Silicon 与 Linux ARM64/x86_64 包。模型需单独获取，不随公式安装。
+- yt-dlp 仓库为 Unlicense，但其 B 站下载用途仍受平台条款约束；不把开源许可等同于内容获取授权。FFmpeg 仅考虑处理用户本地提供的媒体文件，不打包、不用来抓取 B 站远端流。
+
+### P0 实施边界
+1. 字幕：支持用户提供且有权使用的 SRT、WebVTT、B站 BCC JSON 文件；解析成统一 segments（startMs/endMs/text），保留原始文本与来源元数据。直接远程抓取字幕接口暂不进入产品。
+2. 语音：用户选择本地音频/视频文件后，使用固定版本 whisper.cpp 本地识别；模型路径由操作者配置，默认不联网下载、不上传第三方、不调用 GPT。视频音轨提取仅处理本地文件。
+3. 安全：不接受插件包自带任意命令；宿主固定调用受信 whisper-cli/可选 ffmpeg，shell=false、固定参数、路径/文件类型/大小/时长限制、私有临时目录、任务取消/超时、失败清理与重启恢复状态。先完成安全审查再做一键 UI。
+4. 数据：现有得到大脑记录与原文/笔记分栏保持兼容；本地字幕与 Whisper 记录允许没有 AI summary，避免伪造笔记。按 BV+分P 去重，保留时间戳、转写来源、模型版本与创建时间。
+5. 验收：纯解析单测；恶意字幕/损坏媒体/超限文件/路径穿越/重复/来源不匹配负例；固定进程参数与取消测试；1440×900 浅色桌面 Chromium；Mac 实际合法媒体转写准确率、耗时、内存和温度测试。Docker 仅在 Mac P0 通过后适配。
+
+### 尚未完成
+- 尚未修改字幕解析、档案模型、UI 或本机转写执行器。
+- 尚未获得官方 B 站字幕读取授权；不实现未公开 API 抓取。
+- 当前执行环境无法访问用户 Mac，whisper-cli 未安装；无实际中文 ASR 样本测试。
+- 下一步先做 P0.1 字幕文件导入与向后兼容档案，再实施 P0.2 固定宿主转写器。禁止自动下载 B 站内容、读取/导出登录 Cookie、绕过风控、自动重试未知提交或调用 GPT 加工。
