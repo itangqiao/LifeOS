@@ -1,0 +1,20 @@
+.reader {padding:20px; min-width:0; width:100%; color:var(--ink)}
+.reader header {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.reader h2 {font-size:18px; margin:0;overflow-wrap:anywhere}
+.reader small,.reader p {color:var(--muted);font-size:13px;font-weight:400;margin:0}
+.reader a {color:var(--accent-text);font-size:14px}
+.empty {display:grid;justify-items:center;align-content:center;min-height:360px;gap:14px}
+.grid {display:grid;grid-template-columns: minmax(230px,26%) minmax(0,1fr);border-top:1px solid var(--line);margin-top:16px;height:calc(100vh - 230px);min-height:340px}
+.grid nav {overflow:auto;border-right:1px solid var(--line);padding:12px 12px 12px 0}
+.grid nav button {width:100%;padding:14px;text-align:left;background:transparent;color:inherit;line-height:1.6;border:0;border-radius:6px;overflow-wrap:anywhere;cursor:pointer}
+.grid nav button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent-text)}
+.grid small {display:block;margin-top:6px}
+.grid article {padding:20px 8px 0 24px;display:flex;flex-direction:column;gap:16px;min-height:0}
+.text {white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;line-height:1.9;font-size:16px;padding-right:20px}
+.reader dialog {background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:10px;margin:auto;width:700px;max-height:90vh;padding:24px}
+.reader dialog::backdrop {background:#14203666}
+.reader form,.reader label {display:grid;gap:10px;font-size:14px}
+.reader label {gap:5px}
+.reader input,.reader textarea {width:100%;padding:9px;border:1px solid var(--line);border-radius:5px;color:inherit;background:var(--surface);font:inherit}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.reader [role=status] {color:var(--accent-text)}

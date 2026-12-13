@@ -1,0 +1,10 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<title>知识精读</title>
+<style>body{width:310px;font:14px/1.6 system-ui;padding:12px;color:#25334b}button{background:#1560cd;color:white;border:0;padding:8px 14px;border-radius:6px;cursor:pointer}button:disabled{opacity:.5}input{width:90px}p{margin:10px 0}</style>
+<h3>知识精读</h3>
+<p>先在 LifeOS 打开添加链接，填入视频地址。再打开已有笔记，查看「笔记内容」后切换至「链接原文」。</p>
+<label>本机 LifeOS 端口 <input id="port" type="number" min="1" max="65535" value="3000"></label>
+<p>仅向明确选定的本机 LifeOS 页面发送当前笔记，需核对来源并确认保存。</p>
+<button id="capture">提取并发送至 LifeOS</button>
+<p role="status" aria-live="polite"></p>
+<script src="capture.js"></script></html>
