@@ -22,3 +22,5 @@ test('format is stable for persisted subtitle records',()=>{
   const segments=validateTranscriptSegments([{startMs:0,endMs:1,text:'ok'}]);
   assert.equal(formatTranscriptSegments(segments),'[00:00:00.000 - 00:00:00.001] ok\n');
 });
+
+test('rejects subtitle payloads above the 8 MiB import limit',()=>{assert.throws(()=>parseSubtitleFile('large.srt','x'.repeat(8*1024*1024+1)),/8 MiB/);});

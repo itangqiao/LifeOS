@@ -68,3 +68,11 @@ P0 运行 Foundation 测试与 1440×900 浅色 Chromium 虚构数据脚本，�
 - 尚未获得官方 B 站字幕读取授权；不实现未公开 API 抓取。
 - 当前执行环境无法访问用户 Mac，whisper-cli 未安装；无实际中文 ASR 样本测试。
 - 下一步先做 P0.1 字幕文件导入与向后兼容档案，再实施 P0.2 固定宿主转写器。禁止自动下载 B 站内容、读取/导出登录 Cookie、绕过风控、自动重试未知提交或调用 GPT 加工。
+
+## 2026-12-13 · P0.1 字幕导入实施进度
+
+- 实现文件 plugins/knowledge-reading/subtitles.ts：SRT/WebVTT cue 解析，B站 BCC JSON body 解析，统一毫秒时间戳与字幕段校验；限制 8 MiB 文件、50,000 段、24 小时跨度和 1.8M 正文字符。纯解析测试覆盖格式、实体/标签清理、时间戳、损坏输入与容量限制。
+- archive.ts 增加 sourceKind=subtitle-file 记录，保留 segments、原文件名和格式化原文；沿用现有私有目录、文件权限、原子替换、安装锁和 BV+分P 去重。旧 Biji 档案读取时映射为 sourceKind=biji，保留原文与 summary。
+- 知识精读界面加入字幕文件导入 Tab、文件预览、确认保存、资料列表来源标记与持久化阅读；现有得到大脑桥接/人工确认流程保留。浏览器 smoke 加入字幕选择、导入、刷新后读取。
+- 首轮 CI 49052469064 真实失败定位：tests/browser/knowledge-reading.mjs 原有错误来源回归断言等待 /请核对来源/；API 的统一 InvalidImport 文案漏掉该短语。修复 API 提示，并在 file.text() 前增加 8 MiB 文件大小保护及超限测试。新提交待 CI。
+- 验收状态：解析与档案测试由 CI core 执行；浏览器新增流程须由下一轮 application Chromium 实际跑通。暂未创建 PR、未合并；P0.2 whisper.cpp 受限宿主执行器与 Mac 实机合法样本验收仍待完成。

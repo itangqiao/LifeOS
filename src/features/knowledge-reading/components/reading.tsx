@@ -33,7 +33,7 @@ export default function Reading(){
   async function prepare(){try{const url=source();await navigator.clipboard.writeText(url);notify('链接已复制。在得到大脑选择「添加链接」，已有笔记请直接打开。');}catch(e){notify(e instanceof Error&&e.message.includes('收录')?e.message:'请检查 B 站完整视频地址和剪贴板权限。');}}
   async function loadSubtitle(event:React.ChangeEvent<HTMLInputElement>){
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
-    try{const parsed=parseSubtitleFile(file.name,await file.text());setSegments(parsed.segments);setSubtitleFileName(file.name);
+    try{if(file.size>8*1024*1024)throw new Error('字幕文件超过 8 MiB');const parsed=parseSubtitleFile(file.name,await file.text());setSegments(parsed.segments);setSubtitleFileName(file.name);
       setDraft(prev=>({...prev,title:prev.title||file.name.replace(/\.[^.]+$/,''),original:parsed.original,summary:'',noteUrl:'',observedUrl:''}));
       notify(`已解析 ${parsed.segments.length} 段字幕，请填写视频地址并确认。`);
     }catch(e){notify(e instanceof Error?e.message:'字幕解析失败，请检查文件格式。');}
