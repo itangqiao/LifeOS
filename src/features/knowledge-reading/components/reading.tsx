@@ -49,8 +49,8 @@ function CollectionStage({name,state,detail,elapsed,progress}:{name:string;state
 function elapsed(task:TranscriptionTask){const start=Date.parse(task.createdAt),end=Date.parse(task.updatedAt);
  return Number.isFinite(start)&&Number.isFinite(end)&&end>=start?((end-start)/1000).toFixed(1)+' 秒（最近收据）':undefined;
 }
-const phaseLabels:Record<string,string>={uploading:'上传到本机',queued:'等待启动',extracting:'正在提取音轨',transcribing:'Whisper 正在转写',saving:'正在保存逐字稿',complete:'已完成',recovered:'已恢复'};
-const stateLabels:Record<TaskState,string>={uploading:'上传中',queued:'排队中',running:'运行中',completed:'已完成',failed:'失败',cancelled:'已取消',interrupted:'已恢复',unconfirmed:'等待确认'};
+const phaseLabels:Record<string,string>={uploading:'上传到本机',queued:'等待启动',extracting:'正在提取音轨',transcribing:'Whisper 正在转写',saving:'正在保存逐字稿',complete:'已完成',recovered:'中断已清理'};
+const stateLabels:Record<TaskState,string>={uploading:'上传中',queued:'排队中',running:'运行中',completed:'已完成',failed:'失败',cancelled:'已取消',interrupted:'中断已清理',unconfirmed:'等待确认'};
 export default function Reading(){
  const modal=useRef<HTMLDialogElement>(null);
  const [shelf,setShelf]=useState<Shelf>(),[error,setError]=useState(''),[busy,setBusy]=useState(false),[transcriptionBusy,setTranscriptionBusy]=useState(false);
@@ -172,7 +172,7 @@ export default function Reading(){
    const res=await fetch('/api/knowledge-reading/transcribe/'+task.id,{method:'POST',
     headers:{'X-LifeOS-Reading':'1','Content-Type':'application/json'},body:JSON.stringify({confirmedStopped:true})});
    const data=await res.json();if(!res.ok)throw Error(data.error||'恢复失败');
-   setTask(data.task);notify('中断任务已恢复，残留媒体文件已清理。');
+   setTask(data.task);notify('中断任务已清理，可重新提交。');
   }catch(e){notify(e instanceof Error?e.message:'任务恢复失败。');}
  }
  function field(key:keyof typeof empty,label:string,placeholder='',long=false){
@@ -229,7 +229,7 @@ export default function Reading(){
      </label>
      {mediaFile&&<p>已选择：{mediaFile.name} · {(mediaFile.size/1024/1024).toFixed(1)} MiB</p>}
      {field('title','资料标题','视频标题')}
-     <p>只处理你有权使用的本地文件。媒体仅传入本机 LifeOS，使用本机 FFmpeg 与 whisper.cpp；不下载 B 站视频、不上传第三方、不调用 GPT。单文件上限 512 MiB，最长处理前三小时。</p>
+     <p>只处理你有权使用的本地文件。媒体仅传入本机 LifeOS，使用本机 FFmpeg 与 whisper.cpp；不下载 B 站视频、不上传第三方、不调用 GPT。单文件上限 512 MiB，音频超过 3 小时将拒绝转写，请先分段。</p>
      <button type="button" className="btn primary" disabled={busy||transcriptionBusy||taskActive||!checked||!mediaFile} onClick={()=>void startTranscription()}>
       {transcriptionBusy?'正在上传到本机…':'开始本机转写'}
      </button>

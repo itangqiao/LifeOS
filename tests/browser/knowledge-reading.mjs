@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
-import {writeFileSync} from 'node:fs';
+import {writeFileSync,mkdirSync,rmdirSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 
 // Fault only the exact knowledge-reading endpoints, with no access to user data.
@@ -87,6 +87,23 @@ export async function readingSmoke(page,install,openRowMenu){
   await row.getByText('已启用',{exact:true}).waitFor();
   await readingRetrySmoke(page,base);
   await page.goto(base+'/apps/knowledge.reading');
+  // Real outer-lock contention on the isolated test store. Remove only the
+  // directory created by this test, never an application-owned lock.
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent?.includes('添加链接')&&!b.disabled));
+  const outerLock=join(process.env.LIFEOS_PLUGIN_HOME,'.catalog-write.lock');
+  mkdirSync(outerLock,{mode:0o700});
+  try{
+   const statuses=await page.evaluate(async()=>{
+    const headers={'X-LifeOS-Reading':'1'};
+    const a=await fetch('/api/knowledge-reading',{headers});
+    const b=await fetch('/api/knowledge-reading/transcribe',{headers});
+    const c=await fetch('/api/knowledge-reading/transcribe/00000000-0000-4000-8000-000000000000',{headers});
+    return [a.status,b.status,c.status];
+   });
+   assert.deepEqual(statuses,[409,409,409]);
+   assert.ok(existsSync(outerLock),'readers must not clear an active or stale outer lock');
+  }finally{rmdirSync(outerLock);}
+  await page.reload();
   const url='https://www.bilibili.com/video/BV1234567890';
   const add=page.getByRole('button',{name:'添加链接',exact:true});
   const openAdd=async()=>{await page.waitForFunction(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent?.includes('添加链接'));return Boolean(b&&!b.disabled);});await add.click();};

@@ -50,7 +50,7 @@ LIFEOS_WHISPER_CLI=/absolute/path/to/whisper-cli
 LIFEOS_WHISPER_MODEL=/absolute/path/to/ggml-small.bin
 ```
 
-重启 LifeOS 后，在「知识精读 → 添加链接 → 本机转写」选择本地媒体文件。支持 MP4/MOV/M4V/MKV/WebM/AVI 与 MP3/M4A/WAV/FLAC/OGG/OPUS/AAC；单文件最多 512 MiB，最多处理前三小时。LifeOS 只处理用户主动选择的本机文件。
+重启 LifeOS 后，在「知识精读 → 添加链接 → 本机转写」选择本地媒体文件。支持 MP4/MOV/M4V/MKV/WebM/AVI 与 MP3/M4A/WAV/FLAC/OGG/OPUS/AAC；单文件最多 512 MiB，音频超过 3 小时将明确拒绝，请先分段；不会将截断结果保存为完整逐字稿。LifeOS 只处理用户主动选择的本机文件。
 
 任务失败时查看界面给出的配置或媒体错误。服务重启后任务显示「等待确认」；先在 macOS 活动监视器确认 ffmpeg 和 whisper-cli 已退出，再执行恢复清理。模型与媒体文件由用户自行管理，LifeOS 不自动下载模型或 B 站视频，不调用 GPT。
 
