@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseVideoSource, verifyImportedNote } from '../plugins/knowledge-reading/source.ts';
+import { parseVideoSource, verifyImportedNote } from '../source.ts';
 
 const url = 'https://www.bilibili.com/video/BV1Ab4y1Z7xQ';
 const source = parseVideoSource(url);

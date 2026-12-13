@@ -4,14 +4,14 @@ import {mkdtemp,readFile,rm,stat,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {withCatalogWriteLock} from '../src/supervisor/catalog-write-lock.ts';
-import {packDirectory} from '../packages/plugin-sdk/src/package.ts';
-import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
+import {withCatalogWriteLock} from '../../../src/supervisor/catalog-write-lock.ts';
+import {packDirectory} from '../../../packages/plugin-sdk/src/package.ts';
+import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 import {
  ReadingTaskBusy,reserveReadingTranscription,writeBoundedReadingUpload,queueReadingTranscription,
  getReadingTranscription,listReadingTranscriptions,recoverReadingTranscription,failReadingTranscriptionUpload,
  launchReadingTranscription,cancelReadingTranscription
-} from '../src/supervisor/knowledge-reading-transcription.ts';
+} from '../server/transcription.ts';
 
 const sourceUrl='https://www.bilibili.com/video/BV1234567890';
 async function setup(t:import('node:test').TestContext){

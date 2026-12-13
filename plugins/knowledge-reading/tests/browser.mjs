@@ -62,7 +62,7 @@ export async function readingRetrySmoke(page,base){
     await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
     await dialog.getByRole('button',{name:'检查链接'}).click();
     await dialog.getByLabel('资料标题').fill('测试标题');
-    await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.srt');
+    await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.srt');
     await dialog.getByText(/已解析：sample[.]srt · 2 段/).waitFor();
     await dialog.getByRole('button',{name:'确认导入'}).click();
     await dialog.getByText('测试写入未确认',{exact:true}).waitFor();
@@ -106,7 +106,7 @@ export async function readingSmoke(page,install,openRowMenu){
   await page.reload();
   const url='https://www.bilibili.com/video/BV1234567890';
   const add=page.getByRole('button',{name:'添加链接',exact:true});
-  const openAdd=async()=>{await page.waitForFunction(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent?.includes('添加链接'));return Boolean(b&&!b.disabled);});await add.click();};
+  const openAdd=async()=>{try{await page.waitForFunction(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent?.includes('添加链接'));return Boolean(b&&!b.disabled);});}catch(error){console.error('Knowledge reading readiness:',await page.getByRole('main').innerText().catch(()=>'<unavailable>'));throw error;}await add.click();};
   await openAdd();
   const dialog=page.getByRole('dialog',{name:'导入视频笔记'});
   // Seed an isolated pre-upgrade archive, never write through the retired API.
@@ -142,7 +142,7 @@ export async function readingSmoke(page,install,openRowMenu){
   await official.getByText(/未执行远端探测/).waitFor();
   if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading-pipeline.png')});
   await dialog.getByLabel('资料标题').fill('本地字幕示例');
-  await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.srt');
+  await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.srt');
   await dialog.getByText(/已解析：sample.srt · 2 段/).waitFor();
   await dialog.getByRole('button',{name:'确认导入'}).click();
   await dialog.waitFor({state:'hidden'});
@@ -159,20 +159,21 @@ export async function readingSmoke(page,install,openRowMenu){
   await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567892');
   await dialog.getByRole('button',{name:'检查链接'}).click();
   await dialog.getByLabel('资料标题').fill('本机转写测试');
-  await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.wav');
+  await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.wav');
   await dialog.getByRole('button',{name:'开始本机转写'}).click();
   await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor({timeout:20000});
   assert.equal(await dialog.getByTestId('collection-stage').filter({hasText:'本机 Whisper'}).getAttribute('data-state'),'error');
   if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading-pipeline-failure.png')});
   await page.reload();
+  // Let the real page finish its initial sequential reads before probing the same fail-fast lock.
+  await openAdd();
+  await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
+  await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor();
   await page.waitForFunction(async()=>{
     const response=await fetch('/api/knowledge-reading/transcribe',{headers:{'X-LifeOS-Reading':'1'}});
     if(!response.ok)return false;
     const data=await response.json();return data.task?.state==='failed';
   },null,{timeout:15000});
-  await openAdd();
-  await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
-  await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor();
   await page.goto(base+'/plugins');
   await openRowMenu(row);
   await row.getByRole('button',{name:'停用',exact:true}).click();

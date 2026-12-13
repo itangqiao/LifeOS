@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,open} from 'node:fs/promises';
+import {mkdtemp,rm,open,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
  buildFfmpegArgs,buildWhisperArgs,isSupportedMediaFileName,parseWhisperProgress,parseWhisperVersion,runBoundedProcess,assertPcmWav,READING_DURATION_LIMIT_ERROR
-} from '../src/supervisor/knowledge-reading-transcriber.ts';
+} from '../server/transcriber.ts';
 
 test('whisper CLI plan converts local media without network protocols or caller flags',()=>{
  const args=buildFfmpegArgs('/private/task/input.mp4','/private/task/audio.wav');
@@ -69,7 +69,7 @@ test('PCM duration boundary rejects overflow, accepts exact limit and checks RIF
   try{await fd.writeFile(h);await fd.truncate(h.length+bytes);}finally{await fd.close();}
  }
  for(const seconds of [10799,10800]){
-  await writeWav(seconds*32000);assert.equal(await assertPcmWav(path,cwd),path);
+  await writeWav(seconds*32000);assert.equal(await assertPcmWav(path,cwd),await realpath(path));
  }
  for(const bytes of [10800*32000+2,10801*32000]){
   await writeWav(bytes);await assert.rejects(assertPcmWav(path,cwd),error=>error instanceof Error&&error.message===READING_DURATION_LIMIT_ERROR);

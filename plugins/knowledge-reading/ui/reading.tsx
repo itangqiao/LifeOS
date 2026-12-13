@@ -1,9 +1,9 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {BookOpen,Plus,ExternalLink} from 'lucide-react';
-import {parseVideoSource} from '@/plugins/knowledge-reading/source';
-import {parseSubtitleFile,type TranscriptSegment} from '@/plugins/knowledge-reading/subtitles';
-import type {ReadingNote} from '@/plugins/knowledge-reading/archive';
+import {parseVideoSource} from '../source';
+import {parseSubtitleFile,type TranscriptSegment} from '../subtitles';
+import type {ReadingNote} from '../archive';
 import styles from './reading.module.css';
 
 type Shelf={revision:string;rows:ReadingNote[]};

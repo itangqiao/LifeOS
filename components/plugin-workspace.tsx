@@ -1,5 +1,5 @@
 'use client';
-import Reading from '@/src/features/knowledge-reading/components/reading';
+import Reading from '@/plugins/knowledge-reading/ui';
 import Link from 'next/link';
 import {ProductSidebar} from './product-shell';
 import {useState} from 'react';

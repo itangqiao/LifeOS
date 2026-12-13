@@ -3,11 +3,11 @@ import {chmod,mkdir,lstat,open,readFile,readdir,rename,writeFile,rm} from 'node:
 import {randomUUID} from 'node:crypto';
 import {basename,extname,join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {FilesystemSupervisor} from './filesystem.ts';
-import {archive,Conflict,type ReadingNote} from '../../plugins/knowledge-reading/archive.ts';
-import {parseVideoSource} from '../../plugins/knowledge-reading/source.ts';
-import {isSupportedMediaFileName,transcribeLocalMedia,READING_DURATION_LIMIT_ERROR,type TranscriptionProgress} from './knowledge-reading-transcriber.ts';
-import {RequestError} from './web-policy.ts';
+import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
+import {archive,Conflict,type ReadingNote} from '../archive.ts';
+import {parseVideoSource} from '../source.ts';
+import {isSupportedMediaFileName,transcribeLocalMedia,READING_DURATION_LIMIT_ERROR,type TranscriptionProgress} from './transcriber.ts';
+import {RequestError} from '../../../src/supervisor/web-policy.ts';
 
 export const MAX_READING_MEDIA_BYTES=512*1024*1024;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
