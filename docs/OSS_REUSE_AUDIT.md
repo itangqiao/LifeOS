@@ -103,4 +103,4 @@ W0 6453ce8 已通过：Foundation 48766994729（455/455、类型/构建/applicat
 
 审查状态分为 候选 / 源码符合 / 隔离实测 / 集成验收 / 正式交付；逐级标记。未完成的门禁必须显式记录，先维持 Draft。该规则为工程审查约束；本轮不新增 CI 分类器，不把文档门禁描述成自动强制检查。
 
-首个试点：[知识精读 V3 复用审查](workstreams/knowledge-reading-v3-reuse.md)。
+首个试点：[知识精读 V3 复用审查](../plugins/knowledge-reading/docs/v3-reuse.md)。
