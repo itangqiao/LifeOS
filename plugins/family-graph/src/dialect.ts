@@ -175,7 +175,24 @@ export const DIALECT: readonly DialectEntry[] = [
   {"path":"老婆","term":"女人","region":"hejiang","usage":"reference","note":"最后一项为有子女时的称呼"},
   {"path":"老婆","term":"婆娘","region":"hejiang","usage":"reference","note":"最后一项为有子女时的称呼"},
   {"path":"老婆","term":"毛儿的妈","region":"hejiang","usage":"reference","note":"最后一项为有子女时的称呼"},
-  {"path":"妈妈的爸爸","term":"家家","region":"hejiang","usage":"general","note":"同一词亦可称外祖母"}
+  {"path":"妈妈的爸爸","term":"家家","region":"hejiang","usage":"general","note":"同一词亦可称外祖母"},
+  {"region":"luzhou","path":"爸爸","term":"爸爸","usage":"general"},
+  {"region":"luzhou","path":"妈妈","term":"妈妈","usage":"general"},
+  {"region":"luzhou","path":"爸爸的爸爸","term":"爷爷","usage":"general"},
+  {"region":"luzhou","path":"爸爸的妈妈","term":"奶奶","usage":"general"},
+  {"region":"luzhou","path":"妈妈的妈妈","term":"外婆","usage":"general"},
+  {"region":"luzhou","path":"女儿的老公","term":"女婿","usage":"general"},
+  {"region":"luzhou","path":"儿子的女儿","term":"孙女","usage":"general"},
+  {"region":"luzhou","path":"哥哥","term":"哥哥","usage":"general"},
+  {"region":"luzhou","path":"姐姐","term":"姐姐","usage":"general"},
+  {"region":"luzhou","path":"弟弟","term":"弟弟","usage":"general"},
+  {"region":"luzhou","path":"妹妹","term":"妹妹","usage":"general"},
+  {"region":"hejiang","path":"妈妈的爸爸","term":"外公","usage":"general"},
+  {"region":"hejiang","path":"妈妈的妈妈","term":"外婆","usage":"general"},
+  {"region":"hejiang","path":"爸爸的爸爸","term":"爷爷","usage":"general"},
+  {"region":"hejiang","path":"爸爸的妈妈","term":"奶奶","usage":"general"},
+  {"region":"hejiang","path":"爸爸的哥哥","term":"大爸","usage":"general","note":"按实际排行；大爸为例"},
+  {"region":"hejiang","path":"爸爸的哥哥","term":"大伯","usage":"general","note":"按实际排行；大伯为例"}
 ];
 export function dialectCandidates(relation: Relation, region?:Region): DialectEntry[] {
   // A truncated/ambiguous graph may have multiple roles. Keep the seed dictionary

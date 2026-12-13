@@ -5,9 +5,9 @@ import type { Relation } from '../plugins/family-graph/src/model.ts';
 const r=(path:string[],status:Relation['status']='resolved'):Relation=>({person:{id:'x',name:'示例',sex:'male',localTitle:'自定义'},path,titles:['标准称谓'],status});
 test('dialect candidates preserve region, source and reference usage',()=>{
   const father=dialectCandidates(r(['爸爸']));
-  assert.equal(father.length,6);
+  assert.equal(father.length,7);
   assert.ok(father.every(x=>SOURCES[x.region].url.startsWith('https://')));
-  assert.deepEqual(dialectCandidates(r(['妈妈的爸爸']),'hejiang').map(x=>x.term),['家公','家家']);
+  assert.deepEqual(dialectCandidates(r(['妈妈的爸爸']),'hejiang').map(x=>x.term),['家公','家家','外公']);
   assert.deepEqual(dialectCandidates(r(['妈妈的爸爸']),'luzhou').map(x=>x.term),['外公']);
 });
 test('dialect matching does not overwrite family terms or resolve ambiguous routes',()=>{
@@ -20,7 +20,7 @@ test('dialect matching does not overwrite family terms or resolve ambiguous rout
 });
 test('seed entries have unique region-path-term keys',()=>{
   assert.equal(new Set(DIALECT.map(x=>[x.region,x.path,x.term].join('|'))).size,DIALECT.length);
-  assert.equal(DIALECT.length,163);
+  assert.equal(DIALECT.length,180);
 });
 
 test('historical entries remain reference-only; modern regional in-laws are matched exactly',()=>{
@@ -56,7 +56,7 @@ test('Yongchuan historical survey entries stay region-scoped and do not become m
 test('regional comparison aligns paths and retains both sides when searching a single term',()=>{
  const rows=compareDialect('老汉儿','luzhou','yongchuan');
  assert.equal(rows.length,1);assert.equal(rows[0].path,'爸爸');
- assert.deepEqual(rows[0].left.map(e=>e.term),['老汉儿']);
+ assert.deepEqual(rows[0].left.map(e=>e.term),['老汉儿','爸爸']);
  assert.deepEqual(rows[0].right.map(e=>e.term),['爹']);
  assert.equal(rows[0].right[0].usage,'historical');
  assert.equal(rows[0].right[0].source.url,SOURCES.yongchuan.url);
@@ -87,5 +87,5 @@ test('Luzhou expanded paths preserve documented variants and unresolved routes',
  assert.ok(dialectCandidates(r(['妈妈的哥哥的儿子']),'luzhou').some(e=>e.term==='老表'));
  assert.ok(dialectCandidates(r(['老婆的妈妈']),'luzhou').some(e=>e.term==='丈母娘'&&e.usage==='reference'));
  assert.deepEqual(dialectCandidates(r(['爸爸的弟弟'],'uncertain'),'luzhou'),[]);
- assert.equal(searchDialect('','modern','luzhou').length,83);
+ assert.equal(searchDialect('','modern','luzhou').length,94);
 });

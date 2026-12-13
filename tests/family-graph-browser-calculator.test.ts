@@ -40,3 +40,15 @@ test('family name, generation words and member notes survive validated archive r
 });
 
 test('member notes participate in graph search and remain available as accessible node detail',()=>{const noted=parseFamily({...family,people:family.people.map(p=>p.id==='dad'?{...p,note:'泸州教师'}:p)});const graph=projectGraph(noted,{query:'教师'});assert.deepEqual(graph.nodes.map(n=>n.id).sort(),['dad','ego']);assert.equal(graph.nodes.find(n=>n.id==='dad')?.note,'泸州教师');});
+
+import {kinshipPresets} from '../plugins/family-graph/src/kinship-calculator.ts';
+test('multi-level presets include requested cousin paths, compute with the existing engine, and do not write family data',()=>{
+ const paths=kinshipPresets.map(p=>p.chain.join('的'));assert.equal(new Set(paths).size,paths.length);assert.ok(paths.length>=200);
+ for(const path of ['妈妈的姐姐的儿子','妈妈的姐姐的女儿','爸爸的弟弟的兄弟的儿子','爸爸的弟弟的儿子','妈妈的哥哥的儿子的老婆'])assert.ok(paths.includes(path),path);
+ assert.ok(calculateKinship(['妈妈','姐姐','儿子'],1).forward.some(x=>x.includes('表')));
+ assert.ok(calculateKinship(['妈妈','姐姐','女儿'],0).forward.some(x=>x.includes('表')));
+ assert.ok(calculateKinship(['爸爸','弟弟','儿子'],1).forward.some(x=>x.includes('堂')));
+ const generic=calculateKinship(['爸爸','弟弟','兄弟','儿子'],1);
+ for(const variant of ['哥哥','弟弟'] as const){const explicit=calculateKinship(['爸爸','弟弟',variant,'儿子'],1);assert.ok(explicit.forward.every(x=>generic.forward.includes(x)));assert.ok(explicit.reverse.every(x=>generic.reverse.includes(x)));}
+ assert.ok(generic.forward.length>0);assert.equal(calculateKinship(Array(7).fill('兄弟'),1).forward.length,0);assert.equal(family.people.length,3);
+});
