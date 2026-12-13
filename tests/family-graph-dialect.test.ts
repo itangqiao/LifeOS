@@ -5,9 +5,9 @@ import type { Relation } from '../plugins/family-graph/src/model.ts';
 const r=(path:string[],status:Relation['status']='resolved'):Relation=>({person:{id:'x',name:'示例',sex:'male',localTitle:'自定义'},path,titles:['标准称谓'],status});
 test('dialect candidates preserve region, source and reference usage',()=>{
   const father=dialectCandidates(r(['爸爸']));
-  assert.equal(father.length,3);
+  assert.equal(father.length,6);
   assert.ok(father.every(x=>SOURCES[x.region].url.startsWith('https://')));
-  assert.deepEqual(dialectCandidates(r(['妈妈的爸爸']),'hejiang').map(x=>x.term),['家公']);
+  assert.deepEqual(dialectCandidates(r(['妈妈的爸爸']),'hejiang').map(x=>x.term),['家公','家家']);
   assert.deepEqual(dialectCandidates(r(['妈妈的爸爸']),'luzhou').map(x=>x.term),['外公']);
 });
 test('dialect matching does not overwrite family terms or resolve ambiguous routes',()=>{
@@ -20,7 +20,7 @@ test('dialect matching does not overwrite family terms or resolve ambiguous rout
 });
 test('seed entries have unique region-path-term keys',()=>{
   assert.equal(new Set(DIALECT.map(x=>[x.region,x.path,x.term].join('|'))).size,DIALECT.length);
-  assert.equal(DIALECT.length,48);
+  assert.equal(DIALECT.length,163);
 });
 
 test('historical entries remain reference-only; modern regional in-laws are matched exactly',()=>{
@@ -34,7 +34,7 @@ test('dictionary search separates historical sources and preserves reference usa
  assert.equal(modern.length,2);assert.ok(modern.every(x=>x.usage==='reference'&&x.source.url.startsWith('https://')));
  assert.equal(searchDialect('天天').length,0);
  assert.equal(searchDialect('天天','historical').length,1);
- assert.equal(searchDialect('家家','all').length,2);
+ assert.equal(searchDialect('家家','all').length,3);
  assert.equal(searchDialect('','modern','hejiang-history').length,0);
  assert.throws(()=>searchDialect('x'.repeat(121)));
 });
@@ -80,4 +80,12 @@ test('pair comparison uses only the exact resolved path, keeps historical eviden
  assert.deepEqual(compareRelationDialect(r(['爸爸'],'uncertain'),'luzhou','yongchuan'),{status:'uncertain',left:[],right:[]});
  assert.deepEqual(compareRelationDialect(r(['爸爸的爸爸的妈妈']),'luzhou','yongchuan').left,[]);
  assert.throws(()=>compareRelationDialect(rel,'luzhou','luzhou'));
+});
+
+test('Luzhou expanded paths preserve documented variants and unresolved routes',()=>{
+ assert.ok(dialectCandidates(r(['爸爸的弟弟']),'luzhou').some(e=>e.term==='排行＋嗒'));
+ assert.ok(dialectCandidates(r(['妈妈的哥哥的儿子']),'luzhou').some(e=>e.term==='老表'));
+ assert.ok(dialectCandidates(r(['老婆的妈妈']),'luzhou').some(e=>e.term==='丈母娘'&&e.usage==='reference'));
+ assert.deepEqual(dialectCandidates(r(['爸爸的弟弟'],'uncertain'),'luzhou'),[]);
+ assert.equal(searchDialect('','modern','luzhou').length,83);
 });

@@ -5,7 +5,7 @@ import {parseFamily,queryPair,memoizeCalculator,type Family,type Person,type Sex
 import {projectPedigree} from '@/plugins/family-graph/src/pedigree';
 import {groupPedigreeRows,pedigreeSides as sides,type PedigreeRow} from '../model/pedigree-groups';
 import FamilyConnections from './family-connections';
-import {compareRelationDialect,SOURCES,type Region} from '@/plugins/family-graph/src/dialect';
+import {compareRelationDialect,searchDialect,SOURCES,type Region} from '@/plugins/family-graph/src/dialect';
 import relationship from '@/plugins/family-graph/vendor/relationship.min.mjs';
 import styles from './family-product-workspace.module.css';
 import FamilyKinshipCalculator from './family-kinship-calculator';
@@ -59,7 +59,7 @@ function patchFor(d:Draft,family:Family,personId?:string):Patch{
 export default function FamilyProductWorkspace(){
  const [data,setData]=useState<Snapshot|null>(null),[busy,setBusy]=useState(true),[notice,setNotice]=useState(''),[error,setError]=useState('');
  const [focus,setFocus]=useState(''),[selected,setSelected]=useState(''),[left,setLeft]=useState<Region>('luzhou'),[right,setRight]=useState<Region>('yongchuan'),[scope,setScope]=useState<Scope>('all'),[query,setQuery]=useState(''),[view,setView]=useState<'pedigree'|'graph'|'three'|'members'>('pedigree');
- const [regionView,setRegionView]=useState<RegionView>('standard'),[settingsOpen,setSettingsOpen]=useState(false),[drawerOpen,setDrawerOpen]=useState(false);
+ const [regionView,setRegionView]=useState<RegionView>('luzhou'),[settingsOpen,setSettingsOpen]=useState(false),[drawerOpen,setDrawerOpen]=useState(false);
  const detailRef=useRef<HTMLElement|null>(null),lastCard=useRef<HTMLElement|null>(null);
  const editorRef=useRef<HTMLElement|null>(null),backupRef=useRef<HTMLElement|null>(null);
  const dialogRef=useRef<HTMLDialogElement|null>(null);
@@ -170,6 +170,7 @@ export default function FamilyProductWorkspace(){
  {(settingsOpen||!family)&&<section ref={backupRef} className={styles.detail} aria-label="加密备份与恢复"><h2>加密备份与恢复</h2><p className="muted">口令至少 16 UTF-8 字节；恢复将替换当前档案，建议先备份。口令和文件仅用于本次本机操作。</p><div className={styles.controls}><label>备份口令<input type="password" autoComplete="new-password" aria-label="备份口令" value={secret} onChange={e=>{setPlan(null);setSecret(e.target.value);}}/></label><button className="btn" disabled={!data.version||!secretValid} onClick={()=>void exportBackup()}>下载加密备份</button><label>恢复文件<input type="file" aria-label="恢复文件" accept=".json,application/json,application/octet-stream" onChange={e=>{const file=e.target.files?.[0]??null;e.target.value='';void selectBackup(file);}}/></label><button className="btn" disabled={!backup||!secretValid} onClick={()=>void restorePreview()}>预检恢复</button>{backup&&<span className="muted">已选择加密文件</span>}</div></section>}
  {plan?.kind==='restore'&&<section className={styles.confirm} aria-label="确认家谱操作"><h2>确认恢复并替换档案</h2><p>恢复 {plan.counts.people} 位成员、{plan.counts.links} 条关系、{plan.counts.titles} 条称谓。此操作将替换现有档案。</p><div className={styles.controls}><button className="btn primary" onClick={()=>void commit()}>确认覆盖恢复</button><button className="btn" onClick={()=>{setPlan(null);setSecret('');setBackup('');}}>取消确认</button></div></section>}
  </fieldset></>}
+ <details className={styles.detail} aria-label="泸州默认称谓词库"><summary>泸州默认称谓词库 · {searchDialect('','modern','luzhou').length+searchDialect('','modern','hejiang').length} 条地方资料</summary><p className="muted">泸州与合江资料全部预置，按关系路径查看。排行与长幼需实际确认；此词库只读，不会创建成员或覆盖家族称谓。</p><div className={styles.scroll} tabIndex={0} aria-label="地方称谓词库"><table><thead><tr><th>关系路径</th><th>地方称谓</th><th>地区与用法</th><th>说明</th></tr></thead><tbody>{(['luzhou','hejiang'] as const).flatMap(region=>searchDialect('','modern',region)).map(e=><tr key={e.region+'|'+e.path+'|'+e.term}><td>{e.path}</td><td>{e.term}</td><td><a href={e.source.url} target="_blank" rel="noopener noreferrer">{e.source.region}</a> · {e.usage==='reference'?'资料候选':'地方候选'}</td><td>{e.note??'依家庭习惯确认'}</td></tr>)}</tbody></table></div></details>
  <FamilyKinshipCalculator key={family?.focus??'empty'} initialSex={family?.people.find(p=>p.id===family.focus)?.sex} region={regionView==='compare'?left:regionView==='standard'?undefined:regionView} compare={regionView==='compare'&&left!==right?right:undefined}/>
  </section>;
 }

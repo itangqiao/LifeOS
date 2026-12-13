@@ -29,6 +29,9 @@ try{
  await manager.install(pkg);installed=true;await enable();
  const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light',acceptDownloads:true}),other=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
  let w=await open(page);await w.getByRole('button',{name:'新建我的家谱'}).waitFor();await capture(page,'family-native-empty-1440-light');
+ assert.equal(await w.getByRole('button',{name:'四川泸州',exact:true}).getAttribute('aria-pressed'),'true');
+ const dictionary=w.locator('details[aria-label="泸州默认称谓词库"]');await dictionary.locator('summary').click();await dictionary.getByRole('table').waitFor();assert.equal(await dictionary.locator('tbody tr').count(),142);await dictionary.locator('summary').click();
+ await w.getByRole('button',{name:'标准称谓',exact:true}).click();
  const calculator=w.getByRole('region',{name:'称谓计算器'});await calculator.getByRole('button',{name:'男',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.getByText('爷爷',{exact:true}).waitFor();await calculator.getByText('孙子',{exact:true}).waitFor();await calculator.getByRole('button',{name:'退一步',exact:true}).click();await calculator.getByText('爸爸',{exact:true}).last().waitFor();await calculator.getByRole('button',{name:'清空计算',exact:true}).click();
  assert.equal((await snap(page)).family,null);
  await w.getByRole('button',{name:'新建我的家谱'}).click();await w.locator('[data-person="ego"]').filter({hasText:'小明'}).waitFor();assert.equal((await snap(page)).family.people[0].name,'小明');
