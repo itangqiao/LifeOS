@@ -1,0 +1,244 @@
+import {constants} from 'node:fs';
+import {chmod,mkdir,lstat,open,readFile,readdir,rename,writeFile,rm} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {basename,extname,join} from 'node:path';
+import {FilesystemSupervisor} from './filesystem.ts';
+import {archive,Conflict,type ReadingNote} from '../../plugins/knowledge-reading/archive.ts';
+import {parseVideoSource} from '../../plugins/knowledge-reading/source.ts';
+import {isSupportedMediaFileName,transcribeLocalMedia,type TranscriptionProgress} from './knowledge-reading-transcriber.ts';
+import {RequestError} from './web-policy.ts';
+
+export const MAX_READING_MEDIA_BYTES=512*1024*1024;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+type StoredState='uploading'|'queued'|'running'|'completed'|'failed'|'cancelled'|'interrupted';
+export type ReadingTranscriptionState=StoredState|'unconfirmed';
+export type ReadingTranscriptionTask={
+ schema:1;id:string;revision:string;key:string;sourceUrl:string;title:string;fileName:string;inputName:string;
+ state:StoredState;phase:'uploading'|'queued'|'extracting'|'transcribing'|'saving'|'complete'|'recovered';
+ progress:number|null;createdAt:string;updatedAt:string;segments?:number;engineVersion?:string;model?:string;error?:string;
+};
+type TaskReservation={task:ReadingTranscriptionTask;inputPath:string;workDir:string};
+type ActiveJob={controller:AbortController;promise:Promise<void>};
+type Registry={jobs:Map<string,ActiveJob>};
+const globalRegistry=globalThis as typeof globalThis & {__lifeosReadingTranscription?:Registry};
+const registry=globalRegistry.__lifeosReadingTranscription??=( {jobs:new Map<string,ActiveJob>()} );
+
+export class ReadingTaskBusy extends Error {}
+export class ReadingTaskMissing extends Error {}
+export class ReadingTaskUnconfirmed extends Error {}
+
+function uid(stat:{uid:number}){return typeof process.getuid==='function'&&stat.uid===process.getuid();}
+async function privateDirectory(path:string){
+ await mkdir(path,{recursive:true,mode:0o700});
+ const stat=await lstat(path);
+ if(!stat.isDirectory()||stat.isSymbolicLink()||!uid(stat)||(stat.mode&0o077)!==0)throw Error('unsafe transcription directory');
+}
+function paths(notesDir:string){
+ const root=join(notesDir,'transcriptions');
+ return {root,tasks:join(root,'tasks'),work:join(root,'work'),lock:join(root,'active.lock')};
+}
+async function ensurePaths(notesDir:string){
+ const p=paths(notesDir);
+ await privateDirectory(p.root);await privateDirectory(p.tasks);await privateDirectory(p.work);
+ return p;
+}
+async function writeTask(notesDir:string,task:ReadingTranscriptionTask){
+ const p=await ensurePaths(notesDir),target=join(p.tasks,task.id+'.json'),temp=join(p.tasks,randomUUID()+'.tmp');
+ const bytes=Buffer.from(JSON.stringify(task));
+ if(bytes.length>64*1024)throw Error('transcription receipt too large');
+ try{await writeFile(temp,bytes,{mode:0o600,flag:'wx',flush:true});await rename(temp,target);}
+ finally{await rm(temp,{force:true});}
+}
+async function readTask(notesDir:string,id:string):Promise<ReadingTranscriptionTask>{
+ if(!uuid.test(id))throw new ReadingTaskMissing();
+ const p=await ensurePaths(notesDir),target=join(p.tasks,id+'.json');
+ let stat;
+ try{stat=await lstat(target);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')throw new ReadingTaskMissing();throw e;}
+ if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||!uid(stat)||(stat.mode&0o077)!==0||stat.size>64*1024)throw Error('unsafe transcription receipt');
+ const value=JSON.parse(await readFile(target,'utf8')) as ReadingTranscriptionTask;
+ if(value.schema!==1||value.id!==id||!uuid.test(value.id)||typeof value.revision!=='string'||
+    typeof value.key!=='string'||typeof value.sourceUrl!=='string'||typeof value.title!=='string'||
+    typeof value.fileName!=='string'||typeof value.inputName!=='string'||
+    !['uploading','queued','running','completed','failed','cancelled','interrupted'].includes(value.state)||
+    !['uploading','queued','extracting','transcribing','saving','complete','recovered'].includes(value.phase)||
+    !(value.progress===null||(Number.isInteger(value.progress)&&value.progress>=0&&value.progress<=100)))
+  throw Error('invalid transcription receipt');
+ return value;
+}
+async function writeLock(notesDir:string,id:string){
+ const p=await ensurePaths(notesDir);
+ await mkdir(p.lock,{mode:0o700});
+ try{await writeFile(join(p.lock,'owner.json'),JSON.stringify({id}),{mode:0o600,flag:'wx',flush:true});}
+ catch(e){await rm(p.lock,{recursive:true,force:true});throw e;}
+}
+async function releaseLock(notesDir:string,id:string){
+ const p=await ensurePaths(notesDir);
+ try{
+  const owner=JSON.parse(await readFile(join(p.lock,'owner.json'),'utf8')) as {id?:string};
+  if(owner.id===id)await rm(p.lock,{recursive:true,force:true});
+ }catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+}
+async function removeWorkDir(notesDir:string,id:string){
+ const p=await ensurePaths(notesDir),target=join(p.work,id);
+ try{
+  const stat=await lstat(target);
+  if(!stat.isDirectory()||stat.isSymbolicLink()||!uid(stat)||(stat.mode&0o077)!==0)throw Error('unsafe transcription work directory');
+  await rm(target,{recursive:true,force:true});
+ }catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+}
+async function updateTask(store:FilesystemSupervisor,id:string,revision:string,patch:Partial<ReadingTranscriptionTask>){
+ return store.withReadingNotes(async(dir,currentRevision)=>{
+  if(currentRevision!==revision)throw Error('reading installation changed');
+  const current=await readTask(dir,id),next={...current,...patch,updatedAt:new Date().toISOString()};
+  await writeTask(dir,next);return next;
+ });
+}
+function safeTaskError(error:unknown){
+ const message=error instanceof Error?error.message:'';
+ if(message.includes('cancelled'))return '任务已取消。';
+ if(message.includes('timed out'))return '本机转写超时，请缩短素材或选择更轻量的模型。';
+ if(message.includes('尚未配置'))return message;
+ if(message.includes('FFmpeg')||message.includes('音轨'))return '音轨提取失败，请确认媒体文件包含音轨且格式受支持。';
+ if(message.includes('模型'))return 'Whisper 模型加载失败，请检查模型文件路径和完整性。';
+ if(message.includes('transcription directory')||message.includes('permission'))return '本机任务目录权限异常。';
+ return '本机转写失败，请检查 FFmpeg、whisper.cpp、模型和素材文件。';
+}
+
+export async function reserveReadingTranscription(store:FilesystemSupervisor,metadata:{sourceUrl:string;title:string;fileName:string}):Promise<TaskReservation>{
+ const source=parseVideoSource(metadata.sourceUrl);
+ const title=metadata.title.trim();
+ if(!title||title.length>240||!isSupportedMediaFileName(metadata.fileName))throw new Error('invalid transcription metadata');
+ return store.withReadingNotes(async(dir,revision)=>{
+  const shelf=await archive(dir,revision);
+  if(shelf.rows.some((row:ReadingNote)=>row.key===source.key))throw new Conflict();
+  const p=await ensurePaths(dir);
+  const existing=await readdir(p.tasks);
+  if(existing.filter(name=>name.endsWith('.json')).length>=100)throw Error('transcription task history capacity exceeded');
+  try{await writeLock(dir,randomUUID());}catch(e){
+   if((e as NodeJS.ErrnoException).code==='EEXIST')throw new ReadingTaskBusy('已有转写任务或待恢复任务。');
+   throw e;
+  }
+  const lockOwner=JSON.parse(await readFile(join(p.lock,'owner.json'),'utf8')) as {id:string};
+  const id=lockOwner.id,workDir=join(p.work,id),inputName='input'+extname(metadata.fileName).toLowerCase(),inputPath=join(workDir,inputName);
+  try{
+   await privateDirectory(workDir);
+   const now=new Date().toISOString();
+   const task:ReadingTranscriptionTask={schema:1,id,revision,key:source.key,sourceUrl:source.url,title,fileName:metadata.fileName,
+    inputName,state:'uploading',phase:'uploading',progress:0,createdAt:now,updatedAt:now};
+   await writeTask(dir,task);
+   return {task,inputPath,workDir};
+  }catch(e){await rm(workDir,{recursive:true,force:true});await releaseLock(dir,id);throw e;}
+ });
+}
+
+export async function writeBoundedReadingUpload(request:Request,target:string):Promise<number>{
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/octet-stream')
+  throw new RequestError(415,'媒体上传内容类型不支持');
+ const declared=request.headers.get('content-length');
+ if(declared!==null&&(!/^[0-9]+$/.test(declared)||Number(declared)>MAX_READING_MEDIA_BYTES))
+  throw new RequestError(413,'媒体文件超过 512 MiB');
+ if(!request.body)throw new RequestError(400,'媒体文件为空');
+ const reader=request.body.getReader();
+ const file=await open(target,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
+ let total=0,success=false;
+ try{
+  for(;;){
+   const {done,value}=await reader.read();if(done)break;
+   total+=value.byteLength;
+   if(total>MAX_READING_MEDIA_BYTES){await reader.cancel();throw new RequestError(413,'媒体文件超过 512 MiB');}
+   const chunk=Buffer.from(value);let offset=0;
+   while(offset<chunk.length){
+    const {bytesWritten}=await file.write(chunk,offset,chunk.length-offset,null);
+    if(bytesWritten<=0)throw Error('media upload write failed');
+    offset+=bytesWritten;
+   }
+  }
+  if(total===0)throw new RequestError(400,'媒体文件为空');
+  if(declared!==null&&Number(declared)!==total)throw new RequestError(400,'媒体文件长度校验失败');
+  await file.sync();success=true;return total;
+ }catch(e){await rm(target,{force:true});throw e;}
+ finally{try{await file.close();}finally{reader.releaseLock();if(!success)await rm(target,{force:true});}}
+}
+
+export async function queueReadingTranscription(store:FilesystemSupervisor,id:string,revision:string){
+ return updateTask(store,id,revision,{state:'queued',phase:'queued',progress:0});
+}
+export async function failReadingTranscriptionUpload(store:FilesystemSupervisor,id:string,workDir:string){
+ try{
+  await store.withReadingNotes(async(dir,revision)=>{
+   const task=await readTask(dir,id);
+   await writeTask(dir,{...task,state:'failed',phase:'complete',error:'媒体上传中断。',updatedAt:new Date().toISOString()});
+   await rm(workDir,{recursive:true,force:true});await releaseLock(dir,id);
+  });
+ }catch{/* installation changed: keep the lock and receipt for explicit recovery */}
+}
+async function runTask(store:FilesystemSupervisor,task:ReadingTranscriptionTask,workDir:string,controller:AbortController){
+ try{
+  await updateTask(store,task.id,task.revision,{state:'running',phase:'extracting',progress:null});
+  const inputPath=join(workDir,task.inputName);
+  let progressQueue=Promise.resolve(),progressError:unknown;
+  const onProgress=(progress:TranscriptionProgress)=>{
+   progressQueue=progressQueue.then(async()=>{
+    if(progressError)return;
+    await updateTask(store,task.id,task.revision,{state:'running',phase:progress.phase,progress:progress.percent});
+   }).catch(error=>{progressError=error;controller.abort();});
+  };
+  const result=await transcribeLocalMedia(inputPath,task.fileName,workDir,onProgress,controller.signal);
+  await progressQueue;
+  if(progressError)throw progressError;
+  await store.withReadingNotes(async(dir,revision)=>{
+   if(revision!==task.revision||controller.signal.aborted)throw Error('reading installation changed or task cancelled');
+   const current=await readTask(dir,task.id);
+   await writeTask(dir,{...current,state:'running',phase:'saving',progress:100,updatedAt:new Date().toISOString()});
+   await archive(dir,revision,{sourceKind:'whisper',sourceUrl:task.sourceUrl,title:task.title,fileName:task.fileName,
+    segments:result.segments,transcription:{engine:result.engine,engineVersion:result.engineVersion,model:result.model},
+    confirmed:true,revision});
+   const completed=await readTask(dir,task.id);
+   await writeTask(dir,{...completed,state:'completed',phase:'complete',progress:100,segments:result.segments.length,
+    engineVersion:result.engineVersion,model:result.model,updatedAt:new Date().toISOString()});
+   await removeWorkDir(dir,task.id);await releaseLock(dir,task.id);
+  });
+ }catch(error){
+  try{
+   await store.withReadingNotes(async(dir,revision)=>{
+    const current=await readTask(dir,task.id);
+    const cancelled=controller.signal.aborted||(error instanceof Error&&error.message.includes('cancelled'));
+    await writeTask(dir,{...current,state:cancelled?'cancelled':'failed',phase:'complete',
+     error:cancelled?'任务已取消。':safeTaskError(error),updatedAt:new Date().toISOString()});
+    await removeWorkDir(dir,task.id);await releaseLock(dir,task.id);
+   });
+  }catch{/* plugin disabled, removed or changed: keep the durable receipt and lock for recovery */}
+ }
+}
+export function launchReadingTranscription(store:FilesystemSupervisor,task:ReadingTranscriptionTask,workDir:string){
+ if(registry.jobs.has(task.id))throw new ReadingTaskBusy('转写任务已经运行。');
+ const controller=new AbortController();
+ const promise=runTask(store,task,workDir,controller).finally(()=>registry.jobs.delete(task.id));
+ registry.jobs.set(task.id,{controller,promise});
+}
+export async function getReadingTranscription(store:FilesystemSupervisor,id:string){
+ return store.withReadingNotes(async(dir)=>{
+  const task=await readTask(dir,id);
+  const active=registry.jobs.has(id);
+  return !active&&['uploading','queued','running'].includes(task.state)?{...task,state:'unconfirmed' as const}:task;
+ });
+}
+export async function cancelReadingTranscription(id:string){
+ const job=registry.jobs.get(id);
+ if(!job)return false;
+ job.controller.abort();return true;
+}
+export async function recoverReadingTranscription(store:FilesystemSupervisor,id:string,confirmedStopped:boolean){
+ if(!confirmedStopped)throw new Error('必须确认本机转写进程已经停止。');
+ if(registry.jobs.has(id))throw new ReadingTaskBusy('转写进程仍在运行，请先取消并等待退出。');
+ return store.withReadingNotes(async(dir)=>{
+  const task=await readTask(dir,id);
+  if(!['uploading','queued','running'].includes(task.state))throw new Error('当前任务无需恢复。');
+  const p=await ensurePaths(dir),owner=JSON.parse(await readFile(join(p.lock,'owner.json'),'utf8')) as {id?:string};
+  if(owner.id!==id)throw Error('transcription lock owner mismatch');
+  await removeWorkDir(dir,id);
+  const recovered={...task,state:'interrupted' as const,phase:'recovered' as const,progress:null,
+   error:'已由用户确认进程停止，残留临时文件已清理。',updatedAt:new Date().toISOString()};
+  await writeTask(dir,recovered);await releaseLock(dir,id);return recovered;
+ });
+}

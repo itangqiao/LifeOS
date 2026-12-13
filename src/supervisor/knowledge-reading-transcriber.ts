@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process';
 import {constants} from 'node:fs';
-import {lstat,realpath,open,readFile} from 'node:fs/promises';
+import {chmod,lstat,realpath,open,readFile} from 'node:fs/promises';
 import {basename,extname,isAbsolute,join,resolve,sep} from 'node:path';
 import {parseSubtitleFile,type TranscriptSegment} from '../../plugins/knowledge-reading/subtitles.ts';
 
@@ -148,8 +148,11 @@ async function assertPcmWav(path:string,workDir:string){
  const root=await realpath(workDir),resolved=await realpath(path);
  if(!resolved.startsWith(root+sep))throw Error('audio output escaped the private task directory');
  const stat=await lstat(resolved);
- if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||!owned(stat)||(stat.mode&0o077)!==0||
+ if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||!owned(stat)||
     stat.size<44||stat.size>MAX_WAV_BYTES)throw Error('invalid or oversized converted audio');
+ await chmod(resolved,0o600);
+ const secureStat=await lstat(resolved);
+ if((secureStat.mode&0o077)!==0)throw Error('converted audio permissions are unsafe');
  const fd=await open(resolved,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
  try{
   const header=Buffer.alloc(44),{bytesRead}=await fd.read(header,0,44,0);
@@ -164,8 +167,11 @@ async function assertSrtOutput(path:string,workDir:string){
  const root=await realpath(workDir),resolved=await realpath(path);
  if(!resolved.startsWith(root+sep))throw Error('transcript output escaped the private task directory');
  const stat=await lstat(resolved);
- if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||!owned(stat)||(stat.mode&0o077)!==0||
-    stat.size<1||stat.size>MAX_SRT_BYTES)throw Error('invalid or oversized transcript output');
+ if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||!owned(stat)||stat.size<1||stat.size>MAX_SRT_BYTES)
+  throw Error('invalid or oversized transcript output');
+ await chmod(resolved,0o600);
+ const secureStat=await lstat(resolved);
+ if((secureStat.mode&0o077)!==0)throw Error('transcript permissions are unsafe');
  return await readFile(resolved,'utf8');
 }
 export async function transcribeLocalMedia(inputPath:string,fileName:string,workDir:string,
