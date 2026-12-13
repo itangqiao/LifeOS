@@ -11,7 +11,7 @@ import styles from './plugin-lifecycle.module.css';
 const approvals={matched:'审批匹配',revoked:'已撤销',missing:'缺少审批',changed:'审批已变化'};
 const eligibility={eligible:'具备激活资格',blocked:'激活受阻',unknown:'资格待确认'};
 async function get<T>(url:string):Promise<T>{const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('读取失败');return r.json();}
-export default function UnifiedCatalog({snapshot=null,health=null,onManage,detailId,onCloseDetail}:{snapshot?:ActivationSnapshot|null;health?:ServiceHealth|null;onManage?:(id:string,source:string)=>void;detailId?:string;onCloseDetail?:()=>void}){
+export default function UnifiedCatalog({snapshot=null,health=null,onManage,detailId,onCloseDetail,onDeveloperPreview}:{snapshot?:ActivationSnapshot|null;health?:ServiceHealth|null;onManage?:(id:string,source:string)=>void;detailId?:string;onCloseDetail?:()=>void;onDeveloperPreview?:()=>void}){
  const [data,setData]=useState<CatalogSnapshot|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[source,setSource]=useState('all'),[selected,setSelected]=useState<string|null>(detailId??null);
  const [builtin,setBuiltin]=useState<BuiltinObservation|null>(null),[webdeck,setWebdeck]=useState<WebdeckServiceStatus|null>(null),[status,setStatus]=useState('all'),[observedToken,setObservedToken]=useState<string|null>(null);
  const dialog=useRef<HTMLDialogElement>(null),seq=useRef(0);
@@ -55,7 +55,7 @@ export default function UnifiedCatalog({snapshot=null,health=null,onManage,detai
  <p>外部依赖阻塞：{ids(impact.uninstallBlockers)}</p>
  {!!impact.mixedRemovalBlockers.length&&<div className="alert info">需先独立卸载动态子插件：{ids(impact.mixedRemovalBlockers)}</div>}
  <p className="muted">依赖影响是观测快照，实际操作须重新校验。</p></section>}
- <div className={styles.actions}>{chosen.id==='webdeck.bookmarks'&&<Link className="btn" href="/?page=settings&amp;section=services">服务管理</Link>}{chosen.id==='ai.intelligence'&&<Link className="btn" href="/?page=audit&amp;section=tasks">业务任务</Link>}{chosen.source==='managed'&&<Link className="btn" href="/?page=settings&amp;section=approvals">权限审批</Link>}{onManage&&<button className="btn primary" onClick={()=>{close();onManage(chosen.id,chosen.source);}}>前往实际管理</button>}<button className="btn" disabled={loading} onClick={()=>void load()}>重新检查</button></div></>}
+ <div className={styles.actions}>{onDeveloperPreview&&!stale&&<button className="btn" onClick={()=>{close();onDeveloperPreview();}}>开发者预览</button>}{chosen.id==='webdeck.bookmarks'&&<Link className="btn" href="/?page=settings&amp;section=services">服务管理</Link>}{chosen.id==='ai.intelligence'&&<Link className="btn" href="/?page=audit&amp;section=tasks">业务任务</Link>}{chosen.source==='managed'&&<Link className="btn" href="/?page=settings&amp;section=approvals">权限审批</Link>}{onManage&&<button className="btn primary" onClick={()=>{close();onManage(chosen.id,chosen.source);}}>前往实际管理</button>}<button className="btn" disabled={loading} onClick={()=>void load()}>重新检查</button></div></>}
  </dialog>
  {!detailId&&<p className="muted">最多 200 项目录观测；安装、启停、升级与卸载复用原有管理入口和权限校验。</p>}
  </section>;

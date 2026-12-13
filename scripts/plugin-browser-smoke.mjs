@@ -19,7 +19,6 @@ try{
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
  async function openAdvanced(label){const routes={'服务管理':'settings&section=services','交付协调':'settings&section=delivery','动态工具':'settings&section=managed','权限审批':'settings&section=approvals','运行记录':'audit&section=runs','卸载事务':'audit&section=removal','业务任务':'audit&section=tasks'};if(new URL(page.url()).pathname==='/plugins'){const disclosure=page.locator('details.manager-help');if(await disclosure.getAttribute('open')===null)await disclosure.locator('summary').click();await disclosure.getByRole('link',{name:label,exact:true}).click();await page.waitForURL('**/?page='+routes[label]);}else await page.goto('http://127.0.0.1:3000/?page='+routes[label]);}
- async function openRowMenu(row){const details=row.locator('details');if(await details.getAttribute('open')===null)await details.locator('summary').click();}
 
  await page.goto('http://127.0.0.1:3000/plugins');
  await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
@@ -200,7 +199,7 @@ try{
      assert.equal(await installed.getByRole('button',{name:'开发者预览',exact:true}).count(),0);
      await visual.screenshot({path:join(dir,'installed-'+width+'-'+theme+'.png'),fullPage:true,animations:'disabled'});
      if(width===1440){
-      await installed.getByRole('button',{name:'Web smoke',exact:true}).click();
+      await installed.getByRole('row').filter({hasText:'ci.web'}).getByRole('button',{name:'详情',exact:true}).click();
       const detail=visual.getByRole('dialog',{name:'插件生命周期抽屉'});await detail.getByRole('region',{name:'生命周期详情'}).waitFor();
       await visual.screenshot({path:join(dir,'detail-'+width+'-'+theme+'.png'),animations:'disabled'});await detail.getByRole('button',{name:'关闭详情'}).click();
      }
@@ -225,8 +224,8 @@ try{
  const appFrame=workspace.locator('iframe[title="Web smoke 应用页面"]');
  await appFrame.waitFor();assert.equal(await appFrame.getAttribute('sandbox'),'');
  await workspace.frameLocator('iframe[title="Web smoke 应用页面"]').getByRole('heading',{name:'LifeOS 插件示例'}).waitFor();
- await row.getByRole('link',{name:'打开应用',exact:true}).waitFor();
- await openRowMenu(row);await row.getByRole('button',{name:'开发者预览',exact:true}).click();
+ assert.equal(await row.getByRole('link',{name:'打开应用',exact:true}).count(),0);
+ await row.getByRole('button',{name:'详情',exact:true}).click();await page.getByRole('dialog',{name:'插件生命周期抽屉'}).getByRole('button',{name:'开发者预览',exact:true}).click();
  const source=page.locator('.plugin-source');await source.waitFor();
  assert.match(await source.innerText(),/<script>document.body.setAttribute/);
  assert.equal(await page.locator('body').getAttribute('data-executed'),null);
@@ -249,12 +248,12 @@ try{
  assert.equal(await image.evaluate(el=>el.naturalWidth),0);
  assert.equal(received,0,'CSP-blocked resource must never reach the destination server');
  assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,200);
- await openRowMenu(row);await row.getByRole('button',{name:'停用',exact:true}).click();
+ await row.getByRole('button',{name:'停用',exact:true}).click();
  await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor({state:'detached'});
  await appFrame.waitFor({state:'detached',timeout:12000});await workspace.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();await workspace.close();
  console.log('Actual enabled app navigation, workspace and cross-tab disable passed');assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,404);
- await openRowMenu(row);await row.getByRole('button',{name:'卸载',exact:true}).click();
+ await row.getByRole('button',{name:'卸载',exact:true}).click();
  await page.getByRole('button',{name:'下一步',exact:true}).click();
  assert.equal(await page.getByRole('radio',{name:'保留业务数据（默认）'}).isChecked(),true);
  await page.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();
@@ -263,7 +262,7 @@ try{
  await install();
  await row.getByText('已停用',{exact:true}).waitFor();
  assert.equal(await readFile(note,'utf8'),'retained through reinstall');
- await openRowMenu(row);await row.getByRole('button',{name:'卸载',exact:true}).click();
+ await row.getByRole('button',{name:'卸载',exact:true}).click();
  await page.getByRole('button',{name:'下一步',exact:true}).click();
  await page.getByRole('radio',{name:'彻底删除受影响插件的专属业务文件'}).check();
  const purge=page.getByRole('button',{name:'确认卸载并删除数据',exact:true});
@@ -280,7 +279,7 @@ try{
   const intel=page.getByRole('row').filter({hasText:'ai.intelligence'});
   await intel.getByRole('button',{name:'启用',exact:true}).click();
   await intel.getByText('已启用',{exact:true}).waitFor();
-  await openRowMenu(intel);await intel.getByRole('button',{name:'开发者预览',exact:true}).click();
+  await intel.getByRole('button',{name:'详情',exact:true}).click();await page.getByRole('dialog',{name:'插件生命周期抽屉'}).getByRole('button',{name:'开发者预览',exact:true}).click();
   await page.getByRole('button',{name:'独立页面',exact:true}).click();
   const intelligence=page.frameLocator('iframe[title="插件独立页面"]');
   await intelligence.getByRole('heading',{name:'AI 产品情报',exact:true}).waitFor();
@@ -294,7 +293,7 @@ try{
   assert.equal(refreshed.status,200);assert.match(await refreshed.text(),/Refreshed fixture stable/);
   await page.reload();
   await intel.getByText('已启用',{exact:true}).waitFor();
-  await openRowMenu(intel);await intel.getByRole('button',{name:'开发者预览',exact:true}).click();
+  await intel.getByRole('button',{name:'详情',exact:true}).click();await page.getByRole('dialog',{name:'插件生命周期抽屉'}).getByRole('button',{name:'开发者预览',exact:true}).click();
   await page.getByRole('button',{name:'独立页面',exact:true}).click();
   await intelligence.getByText('Refreshed fixture stable',{exact:true}).first().waitFor();
   await intelligence.getByText('Refreshed fixture ChatGPT update',{exact:true}).waitFor();
@@ -400,9 +399,9 @@ try{
   console.log('Actual browser task execution, durable cancellation and unchanged business page passed (deterministic upstream HTTP fixture)');
   await page.goto('http://127.0.0.1:3000/plugins');
  await page.getByRole('radio',{name:'浅色主题'}).check();await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
-  await openRowMenu(intel);await intel.getByRole('button',{name:'停用',exact:true}).click();
+  await intel.getByRole('button',{name:'停用',exact:true}).click();
   await intel.getByText('已停用',{exact:true}).waitFor();
-  await openRowMenu(intel);await intel.getByRole('button',{name:'卸载',exact:true}).click();
+  await intel.getByRole('button',{name:'卸载',exact:true}).click();
   await page.getByRole('button',{name:'下一步',exact:true}).click();
   await page.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();
   await page.getByText('暂无已安装插件，请查看内置插件安装引导或选择安装包。').waitFor();
@@ -412,6 +411,6 @@ try{
 
  if(process.env.LIFEOS_DATA_DIR && process.env.LIFEOS_PLUGIN_HOME===join(process.env.LIFEOS_DATA_DIR,'plugin-store')){
   const {readingSmoke}=await import('../plugins/knowledge-reading/tests/browser.mjs');
-  await readingSmoke(page,install,openRowMenu);
+  await readingSmoke(page);
  }
 }finally{try{if(browser)await browser.close();}finally{probe.closeAllConnections();await new Promise(resolve=>probe.close(resolve));}}

@@ -21,7 +21,7 @@ try{
  console.log('Native launcher: HTTPS ready');
  const manager=await ctx.newPage(),services=await ctx.newPage();await services.goto(origin+'/?page=settings&section=services');await services.getByRole('radio',{name:'浅色主题'}).check();await services.getByText('页面服务就绪',{exact:true}).waitFor();await manager.goto(origin+'/plugins');
  await manager.getByRole('button',{name:'插件目录',exact:true}).click();await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();
- const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});async function openRowMenu(){const details=row.locator('details');if(await details.getAttribute('open')===null)await details.locator('summary').click();}await row.getByText('已停用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
+ const row=manager.getByRole('row').filter({hasText:'webdeck.bookmarks'});await row.getByText('已停用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
  await row.getByRole('button',{name:'启用',exact:true}).click();await row.getByText('已启用',{exact:true}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,503);
  await services.reload();await services.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await services.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
  console.log('Native launcher: service running');
@@ -45,9 +45,9 @@ try{
  await services.reload();await services.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await services.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});
  assert.equal(await (await fetch('https://127.0.0.1:3443/')).text(),'unrelated listener');
  await page.reload();await region.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
- await openRowMenu();await row.getByRole('button',{name:'停用',exact:true}).click();await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
+ await row.getByRole('button',{name:'停用',exact:true}).click();await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();assert.equal((await fetch(origin+'/api/webdeck/workspace')).status,403);
  await services.getByText('服务已停止',{exact:true}).waitFor({timeout:15000});
- await openRowMenu();await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
+ await row.getByRole('button',{name:'卸载',exact:true}).click();await manager.getByRole('button',{name:'下一步',exact:true}).click();await manager.getByRole('button',{name:'确认卸载并保留数据',exact:true}).click();await row.waitFor({state:'detached'});
  await manager.getByRole('button',{name:'插件目录',exact:true}).click();await manager.locator('input[type=file]').setInputFiles(fixture);await manager.getByRole('button',{name:'检查安装包',exact:true}).click();await manager.getByRole('button',{name:'确认安装文件',exact:true}).click();await row.getByText('已停用',{exact:true}).waitFor();await row.getByRole('button',{name:'启用',exact:true}).click();await row.getByText('已启用',{exact:true}).waitFor();
  await services.reload();await services.getByRole('button',{name:'启动网页收藏服务',exact:true}).click();await services.getByText('服务运行中',{exact:true}).waitFor({timeout:30000});await page.reload();await region.getByRole('button',{name:'原生宿主验收',exact:true}).waitFor();
  console.log('Actual native production launcher: one HTTPS host, no independent listener, old account/data, authenticated React UI, stop/restart, disable automatic stop and keep-data reinstall passed');

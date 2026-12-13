@@ -104,7 +104,7 @@ export async function readingRetrySmoke(page,base){
   }
 }
 
-export async function readingSmoke(page,_install,openRowMenu){
+export async function readingSmoke(page){
   const base='http://127.0.0.1:3000';
   await page.goto(base+'/plugins');
   const plan=await (await fetch(base+'/api/plugins?builtin=knowledge-reading')).json();
@@ -248,11 +248,9 @@ export async function readingSmoke(page,_install,openRowMenu){
     const data=await response.json();return data.task?.state==='failed';
   },null,{timeout:15000});
   await page.goto(base+'/plugins');
-  await openRowMenu(row);
   await row.getByRole('button',{name:'停用',exact:true}).click();
   await row.getByText('已停用',{exact:true}).waitFor();
   assert.equal(await page.evaluate(async()=> (await fetch('/api/knowledge-reading',{headers:{'X-LifeOS-Reading':'1'}})).status),403);
-  await openRowMenu(row);
   await row.getByRole('button',{name:'卸载',exact:true}).click();
   await page.getByRole('button',{name:'下一步',exact:true}).click();
   await page.getByRole('radio',{name:'彻底删除受影响插件的专属业务文件'}).check();
