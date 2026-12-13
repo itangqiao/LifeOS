@@ -16,7 +16,8 @@ export async function readingSmoke(page,install,openRowMenu){
   await page.goto(base+'/apps/knowledge.reading');
   const url='https://www.bilibili.com/video/BV1234567890';
   const add=page.getByRole('button',{name:'添加链接',exact:true});
-  await add.click();
+  const openAdd=async()=>{await page.waitForFunction(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent?.includes('添加链接'));return Boolean(b&&!b.disabled);});await add.click();};
+  await openAdd();
   const dialog=page.getByRole('dialog',{name:'导入视频笔记'});
   await dialog.getByLabel('B 站视频').fill(url);
   await dialog.getByLabel('笔记关联的视频地址').fill(url+'/?p=1');
@@ -47,12 +48,12 @@ export async function readingSmoke(page,install,openRowMenu){
   await page.getByText(note.summary,{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading.png')});
-  await add.click();
+  await openAdd();
   await dialog.getByLabel('B 站视频').fill(url+'/?p=1');
   await dialog.getByRole('button',{name:'复制规范链接'}).click();
   await dialog.getByText(/已收录/).waitFor();
   await dialog.getByRole('button',{name:'取消'}).click();
-  await add.click();
+  await openAdd();
   await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
   await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
   await dialog.getByLabel('资料标题').fill('本地字幕示例');
@@ -68,6 +69,22 @@ export async function readingSmoke(page,install,openRowMenu){
   await page.getByRole('heading',{name:'本地字幕示例',exact:true}).waitFor();
   await page.getByTestId('reading-transcript').waitFor();
   assert.ok(((await page.getByTestId('reading-transcript').textContent())??'').includes('这是本地字幕导入测试。'));
+  await openAdd();
+  await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
+  await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567892');
+  await dialog.getByLabel('资料标题').fill('本机转写测试');
+  await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.wav');
+  await dialog.getByRole('button',{name:'开始本机转写'}).click();
+  await dialog.getByText(/本机转写尚未配置/).waitFor({timeout:20000});
+  await page.reload();
+  await page.waitForFunction(async()=>{
+    const response=await fetch('/api/knowledge-reading/transcribe',{headers:{'X-LifeOS-Reading':'1'}});
+    if(!response.ok)return false;
+    const data=await response.json();return data.task?.state==='failed';
+  },null,{timeout:15000});
+  await openAdd();
+  await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
+  await dialog.getByText(/本机转写尚未配置/).waitFor();
   await page.goto(base+'/plugins');
   await openRowMenu(row);
   await row.getByRole('button',{name:'停用',exact:true}).click();
