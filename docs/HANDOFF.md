@@ -1,5 +1,9 @@
 # LifeOS — 当前开发交接
 
+## 2026-12-13 · 插件物理隔离 P0
+
+基于 #170 固定 head c02f5dcd02bf18b5dce8ac637e0a97a8539d4c02 的独立叠加候选。试点迁移、Workspace 包、边界检查及剩余门禁见 [专项](workstreams/plugin-physical-isolation.md)。保留在途 #170 原分支和数据契约；CI/真实运行产物卸载/Mac 待验证，禁止提前合并。
+
 ## 2026-12-13 · 知识精读 P0 分支候选
 
 基于主线 5860808 和 feat/knowledge-reading-p0 原切片。734d746 的 Foundation #799 core/scope/application/OCI 成功。第二阶段扩展 0.2.0 已开发用户主动发送到本机导入预览，保留手动生成、来源核对、明确确认，未扩大服务端 API 权限。新提交的 Chromium/CI、扩展真实加载及 Mac 既有笔记联合验收待完成；不重复生成、不提早开 PR。真实网页已单次生成并读取原文和笔记。宿主、私有存储、可选采集助手、桌面 UI 及回归脚本已实现。专项 11/11、类型检查通过，本地全套 517/527，10 项回环监听 EPERM。默认构建未取得结果，Chromium 本地启动受限。P0 继续核验分支 CI、实际助手到本机入库及重启。真实联用通过前不提 PR。P1/P2 暂停。详见 [专项](workstreams/knowledge-reading.md)。

@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
  buildFfmpegArgs,buildWhisperArgs,isSupportedMediaFileName,parseWhisperProgress,parseWhisperVersion,runBoundedProcess
-} from '../src/supervisor/knowledge-reading-transcriber.ts';
+} from '../server/transcriber.ts';
 
 test('whisper CLI plan converts local media without network protocols or caller flags',()=>{
  const args=buildFfmpegArgs('/private/task/input.mp4','/private/task/audio.wav');

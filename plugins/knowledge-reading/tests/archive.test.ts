@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,symlink,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {packDirectory} from '../packages/plugin-sdk/src/package.ts';
-import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
-import {archive,Conflict,InvalidImport} from '../plugins/knowledge-reading/archive.ts';
+import {packDirectory} from '../../../packages/plugin-sdk/src/package.ts';
+import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
+import {archive,Conflict,InvalidImport} from '../archive.ts';
 
 const id='knowledge.reading';
 const sourceUrl='https://www.bilibili.com/video/BV1234567890';

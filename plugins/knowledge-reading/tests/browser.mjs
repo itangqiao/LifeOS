@@ -57,7 +57,7 @@ export async function readingSmoke(page,install,openRowMenu){
   await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
   await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
   await dialog.getByLabel('资料标题').fill('本地字幕示例');
-  await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.srt');
+  await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.srt');
   await dialog.getByText(/已解析：sample.srt · 2 段/).waitFor();
   await dialog.getByRole('button',{name:'确认导入'}).click();
   await dialog.waitFor({state:'hidden'});
@@ -73,7 +73,7 @@ export async function readingSmoke(page,install,openRowMenu){
   await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
   await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567892');
   await dialog.getByLabel('资料标题').fill('本机转写测试');
-  await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.wav');
+  await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.wav');
   await dialog.getByRole('button',{name:'开始本机转写'}).click();
   await dialog.getByText(/本机转写尚未配置/).waitFor({timeout:20000});
   await page.reload();

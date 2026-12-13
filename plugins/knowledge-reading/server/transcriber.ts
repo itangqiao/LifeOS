@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import {constants} from 'node:fs';
 import {chmod,lstat,realpath,open,readFile} from 'node:fs/promises';
 import {basename,extname,isAbsolute,join,resolve,sep} from 'node:path';
-import {parseSubtitleFile,type TranscriptSegment} from '../../plugins/knowledge-reading/subtitles.ts';
+import {parseSubtitleFile,type TranscriptSegment} from '../subtitles.ts';
 
 const MAX_MEDIA_BYTES=512*1024*1024;
 const MAX_WAV_BYTES=400*1024*1024;

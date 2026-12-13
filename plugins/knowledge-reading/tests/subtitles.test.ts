@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {formatTranscriptSegments,parseSubtitleFile,validateTranscriptSegments} from '../plugins/knowledge-reading/subtitles.ts';
+import {formatTranscriptSegments,parseSubtitleFile,validateTranscriptSegments} from '../subtitles.ts';
 test('parses SRT cues and normalizes timestamp precision',()=>{
   const parsed=parseSubtitleFile('sample.srt','1\n00:00:01,2 --> 00:00:02,450\nHello &amp; world\n\n2\n00:00:02,500 --> 00:00:03,000\nSecond line\n');
   assert.equal(parsed.format,'srt');assert.equal(parsed.segments.length,2);

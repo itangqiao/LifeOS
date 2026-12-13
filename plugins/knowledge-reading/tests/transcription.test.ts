@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {packDirectory} from '../packages/plugin-sdk/src/package.ts';
-import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
+import {packDirectory} from '../../../packages/plugin-sdk/src/package.ts';
+import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 import {
  ReadingTaskBusy,reserveReadingTranscription,writeBoundedReadingUpload,queueReadingTranscription,
  getReadingTranscription,listReadingTranscriptions,recoverReadingTranscription,failReadingTranscriptionUpload
-} from '../src/supervisor/knowledge-reading-transcription.ts';
+} from '../server/transcription.ts';
 
 const sourceUrl='https://www.bilibili.com/video/BV1234567890';
 async function setup(t:import('node:test').TestContext){
