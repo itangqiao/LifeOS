@@ -12,6 +12,10 @@ import { planCatalogActivation } from './catalog-activation.ts';
 import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
 import { acquireStaticStoreLock } from './static-store-lock.ts';
 
+import {assertReadingRuntimeIdle,builtinPipe,openReadingRuntime,type ReadingRuntimeSnapshot} from './builtin-pipe.mjs';
+import {readingPackage,stageBuiltinReading,ReadingRuntimeUnavailable} from './builtin-registration.ts';
+export {ReadingRuntimeUnavailable};
+
 type Receipt={manifest:PluginManifest; installation:string; desiredEnabled:boolean; stateVersion:string};
 export type PluginStatus={manifest:PluginManifest; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
 export type ActivationSnapshot={plugins:PluginManifest[]; statuses:PluginStatus[]; token:string};
@@ -97,6 +101,11 @@ export class FilesystemSupervisor{
   // Do not wait for finalization here: it also needs the catalog lock.
   private async assertReadingLifecycleIdle(root:string,id:string){
     if(id!=='knowledge.reading')return;
+    const runtime=join(root,'installed',key(id),'runtime');
+    if(await exists(runtime)){
+      await directory(runtime);
+      try{await assertReadingRuntimeIdle(runtime);}catch{throw new ReadingLifecycleConflict();}
+    }
     const base=join(root,'business',key(id));
     const notes=join(base,'notes'),transcriptions=join(notes,'transcriptions');
     for(const path of [base,notes,transcriptions]){
@@ -106,7 +115,7 @@ export class FilesystemSupervisor{
     if(await exists(join(transcriptions,'active.lock')))throw new ReadingLifecycleConflict();
   }
   // Fixed host operation under the same locks as activation and removal.
-  withReadingNotes<T>(fn:(directory:string,revision:string)=>Promise<T>){
+  withReadingNotes<T>(fn:(directory:string,revision:string,openRuntime:(expectedRevision:string,recovery?:boolean)=>Promise<ReadingRuntimeSnapshot>)=>Promise<T>){
     return this.mutate(async(root,all)=>{
       const row=all.find(r=>r.source==='static'&&r.manifest.id==='knowledge.reading');
       const m=row?.manifest, resource=m?.resources[0];
@@ -121,7 +130,17 @@ export class FilesystemSupervisor{
         const stat=await lstat(path);
         if((stat.mode&0o077)||(process.getuid&&stat.uid!==process.getuid()))throw Error('unsafe reading directory');
       }
-      return fn(notes,row.revision);
+      let locked=true;
+      try{
+        return await fn(notes,row.revision,async (expectedRevision,recovery=false)=>{
+          if(!locked||expectedRevision!==row.revision)throw new ReadingRuntimeUnavailable();
+          try{
+            const runtime=join(root,'installed',key(m.id),'runtime');
+            if(recovery!==true)await assertReadingRuntimeIdle(runtime);
+            return await openReadingRuntime(runtime,row.revision);
+          }catch{throw new ReadingRuntimeUnavailable();}
+        });
+      }finally{locked=false;}
     });
   }
   /** Fixed first-party family archive, compatible with the already installed
@@ -294,7 +313,20 @@ export class FilesystemSupervisor{
       return snapshot(records.map(x=>x===r?next:x));
     });
   }
+  async readingBuiltinDetails(snapshot?:ActivationSnapshot){
+    const {sha256}=await readingPackage(),s=snapshot??await this.status();
+    return {id:builtinPipe.id,availableVersion:builtinPipe.version,
+      installedVersion:s.plugins.find(m=>m.id===builtinPipe.id)?.version??null,token:s.token,sha256};
+  }
+  async installBuiltinReading(token:string,sha256:string){
+    const p=await readingPackage();
+    if(typeof token!=='string'||p.sha256!==sha256)throw Error('stale activation state; refresh plugin list');
+    return this.#install(p.bytes,token,true);
+  }
   async install(bytes:Buffer,expectedToken?:string){
+    return this.#install(bytes,expectedToken,false);
+  }
+  async #install(bytes:Buffer,expectedToken:string|undefined,builtinReading:boolean){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     if(m.id.startsWith('managed.'))throw Error('unsupported runtime, capability or resource: managed namespace reserved');
     return this.mutate(async (root,all)=>{
@@ -322,7 +354,9 @@ export class FilesystemSupervisor{
           await writeFile(target,Buffer.from(f.content,'base64'),{flag:'wx',mode:0o600});
         }
         for(const r of m.resources.filter(r=>r.retention==='runtime'))await mkdir(join(staged,'runtime',r.kind,r.key),{recursive:true,mode:0o700});
-        await writeJson(join(staged,'receipt.json'),{manifest:m,installation:randomUUID(),desiredEnabled:false,stateVersion:randomUUID()});
+        const installation=randomUUID();
+        if(builtinReading)await stageBuiltinReading(stage,staged,installation);
+        await writeJson(join(staged,'receipt.json'),{manifest:m,installation,desiredEnabled:false,stateVersion:randomUUID()});
         if(createData){
           await mkdir(stagedData,{mode:0o700});
           await writeJson(join(stagedData,'owner.json'),{signature:signature(m)});

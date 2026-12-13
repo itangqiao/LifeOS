@@ -33,7 +33,7 @@ async function setup(t:import('node:test').TestContext){
 test('reading survives restart and keep/reinstall, rejects stale sessions, requires exact purge confirmation',async t=>{
   const {store,pkg,enable,access,root,revision}=await setup(t);
   await seedLegacy(store);
-  assert.equal((await new FilesystemSupervisor(root).withReadingNotes(archive)).rows[0].original,note.original);
+  assert.equal((await new FilesystemSupervisor(root).withReadingNotes((dir,rev)=>archive(dir,rev))).rows[0].original,note.original);
   await enable(false);
   await assert.rejects(access(),/inactive/);
   await enable();
@@ -111,11 +111,11 @@ test('whisper model basenames survive archive reload; unsafe path names cannot m
     assert.equal(saved.rows[0].transcription?.model,model);
   }
   const reopened=new FilesystemSupervisor(root);
-  const before=(await reopened.withReadingNotes(archive)).rows;
+  const before=(await reopened.withReadingNotes((dir,rev)=>archive(dir,rev))).rows;
   assert.deepEqual(before.map(row=>row.transcription?.model),[...models].reverse());
   assert.ok(before.every(row=>row.original==='[00:00:00.000 - 00:00:02.500] 本地语音转写\n'));
   for(const model of ['../model.bin','/tmp/model.bin','dir\\model.bin','model\u0000.bin','model\n.bin','model\u007f.bin','.','..','','   ','a'.repeat(181)]){
     await assert.rejects(access(entry(model,20)),InvalidImport);
   }
-  assert.deepEqual((await reopened.withReadingNotes(archive)).rows,before);
+  assert.deepEqual((await reopened.withReadingNotes((dir,rev)=>archive(dir,rev))).rows,before);
 });

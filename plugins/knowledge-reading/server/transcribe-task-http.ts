@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server';
-import {FilesystemSupervisor} from '@/src/supervisor/filesystem';
+import {FilesystemSupervisor,ReadingRuntimeUnavailable} from '@/src/supervisor/filesystem';
 import {checkLocalRequest,readBoundedBody,RequestError} from '@/src/supervisor/web-policy';
 import {
  ReadingTaskBusy,ReadingTaskMissing,ReadingTaskUnconfirmed,getReadingTranscription,
@@ -14,6 +14,7 @@ function guard(req:NextRequest,write:boolean){
   throw new RequestError(403,'请从本机知识精读页面访问');
 }
 function errorResponse(error:unknown){
+ if(error instanceof ReadingRuntimeUnavailable)return json({error:'无法验证转写程序，请在插件管理中使用内置安装，保留原有资料。'},409);
  if(error instanceof RequestError)return json({error:error.message},error.status);
  if(error instanceof ReadingTaskMissing)return json({error:'转写任务不存在。'},404);
  if(error instanceof ReadingTaskBusy||error instanceof ReadingTaskUnconfirmed)return json({error:error.message},409);

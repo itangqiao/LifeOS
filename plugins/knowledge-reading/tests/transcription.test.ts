@@ -7,7 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {archive,ArchiveCapacityExceeded} from '../archive.ts';
 import {setTimeout as delay} from 'node:timers/promises';
 import {withCatalogWriteLock} from '../../../src/supervisor/catalog-write-lock.ts';
-import {packDirectory} from '../../../packages/plugin-sdk/src/package.ts';
+import {installReadingForTest} from './install-builtin.ts';
 import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 import {
  ReadingTaskBusy,reserveReadingTranscription,writeBoundedReadingUpload,queueReadingTranscription,
@@ -19,8 +19,7 @@ const sourceUrl='https://www.bilibili.com/video/BV1234567890';
 async function setup(t:import('node:test').TestContext){
  const root=await mkdtemp(join(tmpdir(),'reading-transcription-'));t.after(()=>rm(root,{recursive:true,force:true}));
  const store=new FilesystemSupervisor(root,undefined,undefined,500);
- const pkg=Buffer.from(JSON.stringify(await packDirectory('plugins/knowledge-reading/host-package')));
- await store.install(pkg);await store.setEnabled('knowledge.reading',true,(await store.status()).token);
+ await installReadingForTest(store);
  return {store,root};
 }
 function uploadRequest(bytes:Buffer,declared=bytes.length){
@@ -167,7 +166,7 @@ test('full archive retains verified result, restart recovery and save-only retry
  const full=Buffer.from(JSON.stringify(rows));assert.equal(full.length,target);
  await writeFile(archiveFile,full,{mode:0o600});
  const metadata={sourceUrl,title:'容量边界',fileName:'sample.wav'};
- const {revision}=await store.withReadingNotes(archive);
+ const {revision}=await store.withReadingNotes((dir,rev)=>archive(dir,rev));
  await assert.rejects(store.withReadingNotes((d,rev)=>archive(d,rev,{sourceKind:'subtitle-file',sourceUrl,title:'超容量',fileName:'sample.srt',segments:[{startMs:0,endMs:1,text:'测试'}],confirmed:true,revision})),ArchiveCapacityExceeded);
  assert.deepEqual(await readFile(archiveFile),full);
  const reserved=await reserveReadingTranscription(store,metadata);
@@ -203,7 +202,7 @@ test('full archive retains verified result, restart recovery and save-only retry
  await rm(whisper);
  const saved=await retryReadingSave(reopened,queued.id);
  assert.equal(saved.state,'completed');
- const shelf=await reopened.withReadingNotes(archive);
+ const shelf=await reopened.withReadingNotes((dir,rev)=>archive(dir,rev));
  assert.equal(shelf.rows.length,2);assert.deepEqual(shelf.rows[1],kept[0]);
  assert.match(shelf.rows[0].original,/已验证中文逐字稿/);
  assert.equal(await readFile(calls,'utf8'),'1');
@@ -233,7 +232,7 @@ test('restart reconciles an exact committed checkpoint and preserves conflicting
  await rm(join(dir,'notes-v1.json'));
  await reopened.withReadingNotes((d,rev)=>archive(d,rev,{...note,confirmed:true,revision:rev}));
  assert.equal((await getReadingTranscription(reopened,task.id)).state,'completed');
- assert.equal((await reopened.withReadingNotes(archive)).rows.length,1);
+ assert.equal((await reopened.withReadingNotes((dir,rev)=>archive(dir,rev))).rows.length,1);
  await assert.rejects(stat(reserved.workDir),{code:'ENOENT'});
  await assert.rejects(stat(join(dir,'transcriptions','active.lock')),{code:'ENOENT'});
 });

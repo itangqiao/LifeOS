@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {archive} from '../archive.ts';
 import {setTimeout as delay} from 'node:timers/promises';
 import {CatalogRemovalCoordinator} from '../../../src/supervisor/catalog-removal-coordinator.ts';
-import {packDirectory} from '../../../packages/plugin-sdk/src/package.ts';
+import {installReadingForTest} from './install-builtin.ts';
 import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 import {
  ReadingTaskBusy,reserveReadingTranscription,writeBoundedReadingUpload,queueReadingTranscription,
@@ -17,8 +17,7 @@ const sourceUrl='https://www.bilibili.com/video/BV1234567890';
 async function setup(t:import('node:test').TestContext){
  const root=await mkdtemp(join(tmpdir(),'reading-transcription-'));t.after(()=>rm(root,{recursive:true,force:true}));
  const store=new FilesystemSupervisor(root,undefined,undefined,500);
- const pkg=Buffer.from(JSON.stringify(await packDirectory('plugins/knowledge-reading/host-package')));
- await store.install(pkg);await store.setEnabled('knowledge.reading',true,(await store.status()).token);
+ await installReadingForTest(store);
  return {store,root};
 }
 function uploadRequest(bytes:Buffer,declared=bytes.length){
@@ -85,8 +84,7 @@ const fs=require('node:fs');if(process.argv.includes('--version')){console.log('
  await writeFile(join(dir,'notes-v1.json'),JSON.stringify([entry]),{mode:0o600,flag:'wx'});
  await store.setEnabled('knowledge.reading',false,(await store.status()).token);
  await store.uninstall('knowledge.reading',{token:(await store.plan('knowledge.reading')).token,data:'keep'});
- const pkg=Buffer.from(JSON.stringify(await packDirectory('plugins/knowledge-reading/host-package')));
- await store.install(pkg);await store.setEnabled('knowledge.reading',true,(await store.status()).token);
+ await installReadingForTest(store);
  assert.deepEqual((await store.withReadingNotes((dir,revision)=>archive(dir,revision))).rows,[{...entry,sourceKind:'biji'}]);
  assert.equal((await getReadingTranscription(store,queued.id)).state,'cancelled');
 });
@@ -95,8 +93,7 @@ test('coordinated removal refuses preexisting durable lock before journaling',as
  const base=await mkdtemp(join(tmpdir(),'reading-coordinated-'));t.after(()=>rm(base,{recursive:true,force:true}));
  const roots={static:join(base,'static'),managed:join(base,'managed'),runtime:join(base,'runtime'),approval:join(base,'approval')};
  const store=new FilesystemSupervisor(roots.static,roots.managed,roots.runtime,500);
- const pkg=Buffer.from(JSON.stringify(await packDirectory('plugins/knowledge-reading/host-package')));
- await store.install(pkg);await store.setEnabled('knowledge.reading',true,(await store.status()).token);
+ await installReadingForTest(store);
  const dir=await store.withReadingNotes(async dir=>dir);
  await store.setEnabled('knowledge.reading',false,(await store.status()).token);
  const lock=join(dir,'transcriptions','active.lock');await mkdir(lock,{recursive:true,mode:0o700});

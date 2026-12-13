@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {writeFileSync,mkdirSync,rmdirSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -96,12 +95,19 @@ export async function readingRetrySmoke(page,base){
   }
 }
 
-export async function readingSmoke(page,install,openRowMenu){
+export async function readingSmoke(page,_install,openRowMenu){
   const base='http://127.0.0.1:3000';
-  const pkg=join(process.env.LIFEOS_DATA_DIR,'reading.lifeos-plugin');
-  execFileSync(process.execPath,['--experimental-strip-types','scripts/plugin-package.ts','pack','plugins/knowledge-reading/host-package',pkg]);
   await page.goto(base+'/plugins');
-  await install(pkg);
+  const plan=await (await fetch(base+'/api/plugins?builtin=knowledge-reading')).json();
+  assert.equal(plan.id,'knowledge.reading');
+  await page.getByRole('button',{name:'插件目录',exact:true}).click();
+  const [response]=await Promise.all([
+    page.waitForResponse(r=>r.url()===base+'/api/plugins?action=builtin-install'&&r.request().method()==='POST'),
+    page.getByRole('button',{name:'一键安装知识精读',exact:true}).click(),
+  ]);
+  assert.deepEqual(response.request().postDataJSON(),{id:plan.id,token:plan.token,sha256:plan.sha256});
+  assert.equal(response.status(),201);
+  await page.locator('#installed-plugins').waitFor();
   const row=page.getByRole('row').filter({hasText:'knowledge.reading'});
   await row.getByRole('button',{name:'启用',exact:true}).click();
   await row.getByText('已启用',{exact:true}).waitFor();

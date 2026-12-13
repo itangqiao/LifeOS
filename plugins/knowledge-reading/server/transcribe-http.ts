@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server';
-import {FilesystemSupervisor} from '@/src/supervisor/filesystem';
+import {FilesystemSupervisor,ReadingRuntimeUnavailable} from '@/src/supervisor/filesystem';
 import {checkLocalRequest,RequestError} from '@/src/supervisor/web-policy';
 import {parseVideoSource} from '../source';
 import {isSupportedMediaFileName} from './transcriber';
@@ -31,6 +31,7 @@ function guard(req:NextRequest,write:boolean){
   throw new RequestError(403,'请从本机知识精读页面访问');
 }
 function errorResponse(error:unknown){
+ if(error instanceof ReadingRuntimeUnavailable)return json({error:'无法验证转写程序，请在插件管理中使用内置安装，保留原有资料。'},409);
  if(error instanceof RequestError)return json({error:error.message},error.status);
  if(error instanceof Conflict||error instanceof ReadingTaskBusy)return json({error:error.message||'已有任务正在运行或等待恢复。'},409);
  if(error instanceof InvalidImport)return json({error:'视频来源或转写资料无效，请检查后重试。'},400);

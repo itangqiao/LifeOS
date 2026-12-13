@@ -3,10 +3,11 @@ import {chmod,mkdir,lstat,open,readFile,readdir,rename,writeFile,rm} from 'node:
 import {createHash,randomUUID} from 'node:crypto';
 import {basename,extname,join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
+import {recoverReadingRuntime,runInstalledReading} from '../../../src/supervisor/builtin-pipe.mjs';
+import {FilesystemSupervisor,ReadingRuntimeUnavailable} from '../../../src/supervisor/filesystem.ts';
 import {archive,Conflict,ArchiveCapacityExceeded,validateReadingNote,type ReadingNote} from '../archive.ts';
 import {parseVideoSource} from '../source.ts';
-import {isSupportedMediaFileName,transcribeLocalMedia,READING_DURATION_LIMIT_ERROR,WHISPER_TIMESTAMP_ERROR,type LocalTranscriptionResult,type TranscriptionProgress} from './transcriber.ts';
+import {isSupportedMediaFileName,READING_DURATION_LIMIT_ERROR,WHISPER_TIMESTAMP_ERROR,type LocalTranscriptionResult,type TranscriptionProgress} from './transcriber.ts';
 import {RequestError} from '../../../src/supervisor/web-policy.ts';
 
 export const MAX_READING_MEDIA_BYTES=512*1024*1024;
@@ -21,10 +22,10 @@ export type ReadingTranscriptionTask={
 };
 type TaskReservation={task:ReadingTranscriptionTask;inputPath:string;workDir:string};
 type ActiveJob={controller:AbortController;promise:Promise<void>};
-type Registry={jobs:Map<string,ActiveJob>;uploads:Set<string>};
+type Registry={token:string;jobs:Map<string,ActiveJob>;uploads:Set<string>};
 const userCancellation=Symbol('reading transcription cancelled by user');
 const globalRegistry=globalThis as typeof globalThis & {__lifeosReadingTranscription?:Registry};
-const registry=globalRegistry.__lifeosReadingTranscription??=( {jobs:new Map<string,ActiveJob>(),uploads:new Set<string>()} );
+const registry=globalRegistry.__lifeosReadingTranscription??=( {token:randomUUID(),jobs:new Map<string,ActiveJob>(),uploads:new Set<string>()} );
 
 export class ReadingTaskBusy extends Error {}
 export class ReadingTaskMissing extends Error {}
@@ -73,13 +74,14 @@ async function readTask(notesDir:string,id:string):Promise<ReadingTranscriptionT
   throw Error('invalid transcription receipt');
  return value;
 }
-async function writeLock(notesDir:string,id:string){
+async function writeLock(notesDir:string,id:string,revision:string){
  const p=await ensurePaths(notesDir);
  await mkdir(p.lock,{mode:0o700});
- try{await writeFile(join(p.lock,'owner.json'),JSON.stringify({id}),{mode:0o600,flag:'wx',flush:true});}
+ try{await writeFile(join(p.lock,'owner.json'),JSON.stringify({id,revision,pid:process.pid,token:registry.token}),{mode:0o600,flag:'wx',flush:true});}
  catch(e){await rm(p.lock,{recursive:true,force:true});throw e;}
 }
-async function inspectLock(notesDir:string):Promise<{path:string;exists:boolean;id?:string}>{
+type LockOwner={id?:string;revision?:string;pid?:number;token?:string};
+async function inspectLock(notesDir:string):Promise<LockOwner&{path:string;exists:boolean}>{
  const p=await ensurePaths(notesDir);
  let stat;
  try{stat=await lstat(p.lock);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return {path:p.lock,exists:false};throw e;}
@@ -88,9 +90,23 @@ async function inspectLock(notesDir:string):Promise<{path:string;exists:boolean;
  try{
   const ownerStat=await lstat(ownerPath);
   if(!ownerStat.isFile()||ownerStat.isSymbolicLink()||ownerStat.nlink!==1||!uid(ownerStat)||(ownerStat.mode&0o077)!==0)throw Error('unsafe transcription lock owner');
-  const owner=JSON.parse(await readFile(ownerPath,'utf8')) as {id?:string};
-  return {path:p.lock,exists:true,id:typeof owner.id==='string'?owner.id:undefined};
+  const owner=JSON.parse(await readFile(ownerPath,'utf8')) as LockOwner;
+  return {path:p.lock,exists:true,revision:owner.revision,pid:owner.pid,token:owner.token,id:typeof owner.id==='string'?owner.id:undefined};
  }catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT'||e instanceof SyntaxError)return {path:p.lock,exists:true};throw e;}
+}
+// The worker marker alone cannot cover uploads or the gap before spawn.
+function ownerStopped(lock:LockOwner){
+ const {pid,token}=lock;
+ if(typeof token!=='string'||!uuid.test(token)||typeof pid!=='number'||!Number.isSafeInteger(pid)||pid<=0)return false;
+ if(pid===process.pid)return token===registry.token;
+ if(process.platform==='win32')return false;
+ try{process.kill(pid,0);return false;}
+ catch(error){return (error as NodeJS.ErrnoException).code==='ESRCH';}
+}
+async function assertReservation(dir:string,revision:string,task:ReadingTranscriptionTask){
+ const lock=await inspectLock(dir);
+ if(lock.id!==task.id||task.revision!==revision||lock.revision!==revision||lock.pid!==process.pid||lock.token!==registry.token)
+  throw new ReadingTaskUnconfirmed('任务锁或安装版本已变更，请人工检查。');
 }
 async function releaseLock(notesDir:string,id:string){
  const lock=await inspectLock(notesDir);
@@ -184,7 +200,7 @@ async function completeSavedTask(dir:string,task:ReadingTranscriptionTask,existi
 }
 async function savePending(dir:string,revision:string,task:ReadingTranscriptionTask,note:PendingNote){
  const lock=await inspectLock(dir);
- if(lock.id!==task.id||revision!==task.revision)throw new ReadingTaskUnconfirmed('任务锁或安装版本已变更，保留结果等待人工检查。');
+ if(lock.id!==task.id||lock.revision!==revision||revision!==task.revision)throw new ReadingTaskUnconfirmed('任务锁或安装版本已变更，保留结果等待人工检查。');
  let saved:ReadingNote;
  try{
   const shelf=await archive(dir,revision),existing=shelf.rows.find(row=>row.key===task.key);
@@ -210,8 +226,9 @@ async function savePending(dir:string,revision:string,task:ReadingTranscriptionT
 }
 export async function retryReadingSave(store:FilesystemSupervisor,id:string){
  if(registry.jobs.has(id)||registry.uploads.has(id))throw new ReadingTaskBusy('任务仍在运行，请稍候。');
- return store.withReadingNotes(async(dir,revision)=>{
+ return store.withReadingNotes(async(dir,revision,openRuntime)=>{
   const task=await readTask(dir,id);
+  await openRuntime(task.revision);
   if(task.state==='completed')return finalizeCommittedTask(dir,revision,task);
   if(task.state!=='pending-save')throw new ReadingTaskUnconfirmed('请先确认中断进程已停止。');
   const note=await readPending(dir,task);
@@ -223,6 +240,7 @@ async function updateTask(store:FilesystemSupervisor,id:string,revision:string,p
  return store.withReadingNotes(async(dir,currentRevision)=>{
   if(currentRevision!==revision)throw Error('reading installation changed');
   const current=await readTask(dir,id),next={...current,...patch,updatedAt:new Date().toISOString()};
+  await assertReservation(dir,revision,current);
   await writeTask(dir,next);return next;
  });
 }
@@ -241,7 +259,8 @@ export async function reserveReadingTranscription(store:FilesystemSupervisor,met
  const source=parseVideoSource(metadata.sourceUrl);
  const title=metadata.title.trim();
  if(!title||title.length>240||!isSupportedMediaFileName(metadata.fileName))throw new Error('invalid transcription metadata');
- return store.withReadingNotes(async(dir,revision)=>{
+ return store.withReadingNotes(async(dir,revision,openRuntime)=>{
+  await openRuntime(revision);
   const shelf=await archive(dir,revision);
   if(shelf.rows.some((row:ReadingNote)=>row.key===source.key))throw new Conflict();
   const p=await ensurePaths(dir);
@@ -255,7 +274,7 @@ export async function reserveReadingTranscription(store:FilesystemSupervisor,met
   try{
    await writeTask(dir,task);
    await privateDirectory(workDir);
-   await writeLock(dir,id);
+   await writeLock(dir,id,revision);
    registry.uploads.add(id);
    return {task,inputPath,workDir};
   }catch(e){
@@ -301,8 +320,11 @@ export async function queueReadingTranscription(store:FilesystemSupervisor,id:st
 export async function failReadingTranscriptionUpload(store:FilesystemSupervisor,id:string,workDir:string){
  registry.uploads.delete(id);
  try{
-  await store.withReadingNotes(async(dir,revision)=>{
+  await store.withReadingNotes(async(dir,revision,openRuntime)=>{
    const task=await readTask(dir,id);
+   if(task.state!=='uploading'||workDir!==join(paths(dir).work,id))return;
+   await assertReservation(dir,revision,task);
+   await openRuntime(task.revision);
    await writeTask(dir,{...task,state:'failed',phase:'complete',error:'媒体上传中断。',updatedAt:new Date().toISOString()});
    await rm(workDir,{recursive:true,force:true});await releaseLock(dir,id);
   });
@@ -310,11 +332,11 @@ export async function failReadingTranscriptionUpload(store:FilesystemSupervisor,
 }
 // Retry only failure to acquire the catalog lock. Never
 // replay a callback that entered the protected section or remove a stale lock.
-async function settleWithReadingNotes(store:FilesystemSupervisor,fn:(dir:string,revision:string)=>Promise<void>){
+async function settleWithReadingNotes(store:FilesystemSupervisor,fn:(dir:string,revision:string,openRuntime:(expectedRevision:string)=>Promise<unknown>)=>Promise<void>){
  const delays=[20,40,80,160,200];
  for(let attempt=0;;attempt++){
   let entered=false;
-  try{return await store.withReadingNotes((dir,revision)=>{entered=true;return fn(dir,revision);});}
+  try{return await store.withReadingNotes((dir,revision,openRuntime)=>{entered=true;return fn(dir,revision,openRuntime);});}
   catch(error){
    if(entered||attempt>=delays.length||!(error instanceof Error)||
       error.message!=='store locked; catalog write coordination active or stale; inspect before recovery')throw error;
@@ -325,23 +347,34 @@ async function settleWithReadingNotes(store:FilesystemSupervisor,fn:(dir:string,
 async function runTask(store:FilesystemSupervisor,task:ReadingTranscriptionTask,workDir:string,controller:AbortController){
  let progressQueue=Promise.resolve(),progressError:unknown,resultReady=false;
  try{
-  await updateTask(store,task.id,task.revision,{state:'running',phase:'extracting',progress:null});
-  const inputPath=join(workDir,task.inputName);
+  // Bind execution to this reservation, but never wait for a worker under the catalog lock.
+  const snapshot=await store.withReadingNotes(async(dir,revision,openRuntime)=>{
+   const current=await readTask(dir,task.id);
+   await assertReservation(dir,revision,current);
+   if(current.state!=='queued'||task.revision!==revision||
+      current.inputName!==task.inputName||workDir!==join(paths(dir).work,task.id))
+    throw new ReadingTaskUnconfirmed('任务锁或安装版本已变更，请人工检查。');
+   const runtime=await openRuntime(task.revision);
+   await writeTask(dir,{...current,state:'running',phase:'extracting',progress:null,updatedAt:new Date().toISOString()});
+   return runtime;
+  });
   const onProgress=(progress:TranscriptionProgress)=>{
    progressQueue=progressQueue.then(async()=>{
     if(progressError||controller.signal.aborted)return;
     await updateTask(store,task.id,task.revision,{state:'running',phase:progress.phase,progress:progress.percent});
    }).catch(error=>{progressError=error;controller.abort();});
   };
-  const result=await transcribeLocalMedia(inputPath,task.fileName,workDir,onProgress,controller.signal);
+  const result=await runInstalledReading(snapshot,workDir,task.inputName,onProgress,controller.signal);
   resultReady=true;
   await progressQueue;
   // If the progress observer failed after the engine produced a valid result,
   // preserve it but defer archive writes to an explicit save retry.
-  await settleWithReadingNotes(store,async(dir,revision)=>{
+  await settleWithReadingNotes(store,async(dir,revision,openRuntime)=>{
    if(revision!==task.revision)throw Error('reading installation changed');
    const current=await readTask(dir,task.id);
-   const lock=await inspectLock(dir);if(lock.id!==task.id)throw Error('transcription lock owner mismatch');
+   await assertReservation(dir,revision,current);
+   if(current.state!=='running')throw new ReadingTaskUnconfirmed('任务状态已变更，请人工检查。');
+   await openRuntime(task.revision);
    await writePending(dir,current,result);
    const pending:ReadingTranscriptionTask={...current,state:'pending-save',phase:'saving',progress:100,
     error:'转写结果已保留，等待保存。',updatedAt:new Date().toISOString()};
@@ -354,23 +387,19 @@ async function runTask(store:FilesystemSupervisor,task:ReadingTranscriptionTask,
  }catch(error){
   // Drain already-started progress updates before persisting a terminal receipt.
   await progressQueue;
+  if(error instanceof ReadingTaskUnconfirmed||error instanceof ReadingRuntimeUnavailable||
+     (error as NodeJS.ErrnoException|null)?.code==='READING_EXIT_UNCONFIRMED')return;
   // Once the engine has returned a validated result, never destructively
   // finalize on catalog, checkpoint, disk or receipt failure. Even if the
   // checkpoint could not be written, keep the original SRT for inspection.
   if(resultReady){console.warn('reading transcription result retained; finalization requires inspection');return;}
   try{
-   await settleWithReadingNotes(store,async(dir,revision)=>{
+   await settleWithReadingNotes(store,async(dir,revision,openRuntime)=>{
     if(revision!==task.revision)throw Error('reading installation changed');
     const current=await readTask(dir,task.id);
-    if(current.state==='completed')return;
-    if(current.phase==='saving'){
-     const shelf=await archive(dir,revision),existing=shelf.rows.find(row=>row.key===current.key&&row.sourceKind==='whisper');
-     if(existing){
-      const done={...current,state:'completed' as const,phase:'complete' as const,progress:100,segments:existing.segments?.length??0,
-       engineVersion:existing.transcription?.engineVersion,model:existing.transcription?.model,updatedAt:new Date().toISOString()};
-      await writeTask(dir,done);await removeWorkDir(dir,task.id);await releaseLock(dir,task.id);return;
-     }
-    }
+    await assertReservation(dir,revision,current);
+    if(current.state!=='running'||current.phase==='saving')return;
+    await openRuntime(task.revision);
     const cancelled=controller.signal.reason===userCancellation;
     await writeTask(dir,{...current,state:cancelled?'cancelled':'failed',phase:'complete',
      error:cancelled?'任务已取消。':safeTaskError(progressError??error),updatedAt:new Date().toISOString()});
@@ -391,7 +420,7 @@ export function launchReadingTranscription(store:FilesystemSupervisor,task:Readi
 async function finalizeCommittedTask(dir:string,revision:string,task:ReadingTranscriptionTask){
  if(task.revision!==revision||registry.jobs.has(task.id)||registry.uploads.has(task.id))return task;
  if(task.state==='completed'){
-  const lock=await inspectLock(dir);if(lock.id!==task.id)return task;
+  const lock=await inspectLock(dir);if(lock.id!==task.id||lock.revision!==revision)return task;
   const note=await readPending(dir,task);
   let existing:ReadingNote|undefined;
   try{existing=(await archive(dir,revision)).rows.find(row=>row.key===task.key);}catch{return task;}
@@ -407,7 +436,7 @@ async function finalizeCommittedTask(dir:string,revision:string,task:ReadingTran
   let existing:ReadingNote|undefined;
   try{existing=(await archive(dir,revision)).rows.find(row=>row.key===task.key);}catch{return task;}
   if(existing&&samePending(existing,note)){
-   const lock=await inspectLock(dir);if(lock.id!==task.id)return task;
+   const lock=await inspectLock(dir);if(lock.id!==task.id||lock.revision!==revision)return task;
    return completeSavedTask(dir,task,existing);
   }
   return task;
@@ -419,20 +448,29 @@ async function finalizeCommittedTask(dir:string,revision:string,task:ReadingTran
   engineVersion:existing.transcription?.engineVersion,model:existing.transcription?.model,updatedAt:new Date().toISOString()};
  await writeTask(dir,done);await removeWorkDir(dir,task.id);await releaseLock(dir,task.id);return done;
 }
+// An old receipt remains readable even without a trusted runtime. Active
+// states require explicit recovery, never inferred worker exit on a GET.
+async function canReconcile(task:ReadingTranscriptionTask,openRuntime:(revision:string)=>Promise<unknown>){
+ if(task.state!=='completed'&&task.state!=='pending-save')return false;
+ try{await openRuntime(task.revision);return true;}
+ catch(error){if(error instanceof ReadingRuntimeUnavailable)return false;throw error;}
+}
 export async function getReadingTranscription(store:FilesystemSupervisor,id:string){
- return store.withReadingNotes(async(dir,revision)=>{
-  let task=await readTask(dir,id);task=await finalizeCommittedTask(dir,revision,task);
+ return store.withReadingNotes(async(dir,revision,openRuntime)=>{
+  let task=await readTask(dir,id);
+  if(await canReconcile(task,openRuntime))task=await finalizeCommittedTask(dir,revision,task);
   const active=registry.jobs.has(id)||registry.uploads.has(id);
   return !active&&['uploading','queued','running'].includes(task.state)?{...task,state:'unconfirmed' as const}:task;
  });
 }
 export async function listReadingTranscriptions(store:FilesystemSupervisor){
- return store.withReadingNotes(async(dir,revision)=>{
+ return store.withReadingNotes(async(dir,revision,openRuntime)=>{
   const p=await ensurePaths(dir),names=(await readdir(p.tasks)).filter(name=>name.endsWith('.json')&&uuid.test(name.slice(0,-5)));
   const rows=await Promise.all(names.map(name=>readTask(dir,name.slice(0,-5))));
   rows.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
   if(!rows.length)return null;
-  let task:Omit<ReadingTranscriptionTask,'state'>&{state:ReadingTranscriptionState}=await finalizeCommittedTask(dir,revision,rows[0]);
+  let task:Omit<ReadingTranscriptionTask,'state'>&{state:ReadingTranscriptionState}=rows[0];
+  if(await canReconcile(rows[0],openRuntime))task=await finalizeCommittedTask(dir,revision,rows[0]);
   if(!registry.jobs.has(task.id)&&!registry.uploads.has(task.id)&&['uploading','queued','running'].includes(task.state))task={...task,state:'unconfirmed'};
   return task;
  });
@@ -445,13 +483,17 @@ export async function cancelReadingTranscription(id:string){
 export async function recoverReadingTranscription(store:FilesystemSupervisor,id:string,confirmedStopped:boolean){
  if(!confirmedStopped)throw new Error('必须确认本机转写进程已经停止。');
  if(registry.jobs.has(id)||registry.uploads.has(id))throw new ReadingTaskBusy('转写进程或上传仍在运行，请等待结束。');
- return store.withReadingNotes(async(dir,revision)=>{
+ return store.withReadingNotes(async(dir,revision,openRuntime)=>{
   let task=await readTask(dir,id);
   if(!['uploading','queued','running'].includes(task.state))throw new Error('当前任务无需恢复。');
+  const lock=await inspectLock(dir);
+  if(lock.id!==id||task.revision!==revision||lock.revision!==revision||!ownerStopped(lock)||registry.jobs.has(id)||registry.uploads.has(id))
+   throw new ReadingTaskUnconfirmed('无法确认任务来源、安装版本或宿主已停止，请人工检查。');
+  const snapshot=await openRuntime(task.revision,true);
+  try{await recoverReadingRuntime(snapshot);}
+  catch{throw new ReadingTaskUnconfirmed('无法确认转写进程已停止，已保留任务和临时文件。');}
   task=await finalizeCommittedTask(dir,revision,task);
   if(task.state==='completed')return task;
-  const lock=await inspectLock(dir);
-  if(lock.id&&lock.id!==id)throw Error('transcription lock owner mismatch');
   const note=await readPending(dir,task);
   if(note){
    if(lock.id!==id||task.revision!==revision)throw new ReadingTaskUnconfirmed('任务锁或安装版本已变更，保留结果等待人工检查。');
