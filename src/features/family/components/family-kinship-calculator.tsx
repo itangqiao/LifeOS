@@ -7,7 +7,7 @@ type Word=typeof relationKeys[number][1][number];
 export default function FamilyKinshipCalculator({region,compare,initialSex}:{region?:Region;compare?:Region;initialSex?:'male'|'female'|'unknown'}){
  const [chain,setChain]=useState<Word[]>([]),[sex,setSex]=useState<0|1|null>(initialSex==='male'?1:initialSex==='female'?0:null);
  const [presetQuery,setPresetQuery]=useState(''),[presetGroup,setPresetGroup]=useState('全部'),[presetPage,setPresetPage]=useState(0);
- const presets=useMemo(()=>kinshipPresets.filter(p=>(presetGroup==='全部'||p.group===presetGroup)&&p.chain.join('的').includes(presetQuery.trim().replace(/\\s/g,'').replaceAll('的的','的'))),[presetQuery,presetGroup]);
+ const presets=useMemo(()=>kinshipPresets.filter(p=>(presetGroup==='全部'||p.group===presetGroup)&&p.chain.join('的').includes(presetQuery.trim().replace(/\s/g,'').replaceAll('的的','的'))),[presetQuery,presetGroup]);
  const result=useMemo(()=>sex===null||!chain.length?null:calculateKinship(chain,sex),[chain,sex]);
  const local=region&&chain.length?regionalKinship(chain,region):[],other=compare&&chain.length?regionalKinship(chain,compare):[];
  const regional=(entries:ReturnType<typeof regionalKinship>)=>entries.length?entries.map(e=>e.term+'（'+(e.usage==='historical'?'历史记载':e.usage==='reference'?'资料候选':'地方候选')+'）').join(' / '):'暂无对应资料';

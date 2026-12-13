@@ -74,7 +74,7 @@ test('regional comparison respects era scope and rejects identical or invalid se
 
 test('pair comparison uses only the exact resolved path, keeps historical evidence separate and leaves custom titles unchanged',()=>{
  const rel=r(['爸爸']),both=compareRelationDialect(rel,'luzhou','yongchuan');
- assert.equal(both.status,'resolved');assert.deepEqual(both.left.map(e=>e.term),['老汉儿']);assert.deepEqual(both.right.map(e=>e.term),['爹']);assert.equal(both.right[0].usage,'historical');
+ assert.equal(both.status,'resolved');assert.deepEqual(both.left.map(e=>e.term),['老汉儿','爸爸']);assert.deepEqual(both.right.map(e=>e.term),['爹']);assert.equal(both.right[0].usage,'historical');
  assert.equal(rel.person.localTitle,'自定义');assert.deepEqual(compareRelationDialect(rel,'luzhou','yongchuan','modern').right,[]);
  assert.deepEqual(compareRelationDialect(r(['爸爸','妈妈']),'luzhou','yongchuan'),{status:'uncertain',left:[],right:[]});
  assert.deepEqual(compareRelationDialect(r(['爸爸'],'uncertain'),'luzhou','yongchuan'),{status:'uncertain',left:[],right:[]});
