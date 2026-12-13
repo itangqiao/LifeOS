@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {FilesystemSupervisor} from '@/src/supervisor/filesystem';
 import {checkLocalRequest,RequestError} from '@/src/supervisor/web-policy';
 import {parseVideoSource} from '@/plugins/knowledge-reading/source';
+import {isSupportedMediaFileName} from '@/src/supervisor/knowledge-reading-transcriber';
 import {Conflict,InvalidImport} from '@/plugins/knowledge-reading/archive';
 import {
  MAX_READING_MEDIA_BYTES,ReadingTaskBusy,reserveReadingTranscription,writeBoundedReadingUpload,
@@ -20,7 +21,7 @@ function metadata(req:NextRequest){
  const row=value as Record<string,unknown>;
  if(Object.keys(row).length!==3||Object.keys(row).some(k=>!['sourceUrl','title','fileName'].includes(k))||
     typeof row.sourceUrl!=='string'||typeof row.title!=='string'||typeof row.fileName!=='string'||
-    row.title.trim().length<1||row.title.length>240||row.fileName.length>180)
+    row.title.trim().length<1||row.title.length>240||!isSupportedMediaFileName(row.fileName))
   throw new RequestError(400,'本机转写资料参数无效');
  try{return {sourceUrl:parseVideoSource(row.sourceUrl).url,title:row.title.trim(),fileName:row.fileName};}
  catch{throw new RequestError(400,'B 站视频地址无效');}

@@ -36,12 +36,12 @@ export default function Reading(){
  const [shelf,setShelf]=useState<Shelf>(),[error,setError]=useState(''),[busy,setBusy]=useState(false),[transcriptionBusy,setTranscriptionBusy]=useState(false);
  const [draft,setDraft]=useState(empty),[selected,select]=useState(''),[original,toggle]=useState(true);
  const [mode,setMode]=useState<ImportMode>('biji'),[segments,setSegments]=useState<TranscriptSegment[]>([]),[subtitleFileName,setSubtitleFileName]=useState('');
- const [mediaFile,setMediaFile]=useState<File|null>(null),[task,setTask]=useState<TranscriptionTask|null>(null);
+ const [mediaFile,setMediaFile]=useState<File|null>(null),[task,setTask]=useState<TranscriptionTask|null>(null),[taskLoaded,setTaskLoaded]=useState(false);
  const [message,notify]=useState('');
  useEffect(()=>{
   let active=true;
   request().then(s=>{if(active)setShelf(s);}).catch(e=>{if(active)setError(e.message);});
-  latestTask().then(t=>{if(active&&t)setTask(t);}).catch(()=>{});
+  latestTask().then(t=>{if(active&&t)setTask(t);}).catch(()=>{}).finally(()=>{if(active)setTaskLoaded(true);});
   return ()=>{active=false;};
  },[]);
  useEffect(()=>{
@@ -111,6 +111,7 @@ export default function Reading(){
  }
  async function startTranscription(){
   if(!mediaFile){notify('请先选择本地视频或音频文件。');return;}
+  if(!draft.title.trim()){notify('请填写资料标题。');return;}
   setTranscriptionBusy(true);setTask(null);
   try{
    const video=source(),metadata=encodeURIComponent(JSON.stringify({sourceUrl:video,title:draft.title,fileName:mediaFile.name}));
@@ -147,7 +148,7 @@ export default function Reading(){
  }
  const hasSummary=Boolean(current?.summary);
  return <section className={'panel '+styles.reader} aria-label="知识精读">
-  <header><h2>资料库 <small>{rows.length} 篇</small></h2><button className="btn primary" disabled={!shelf} onClick={()=>{notify('');setMode('biji');modal.current?.showModal();}}><Plus size={16}/>添加链接</button></header>
+  <header><h2>资料库 <small>{rows.length} 篇</small></h2><button className="btn primary" disabled={!shelf||!taskLoaded} onClick={()=>{notify('');setMode('biji');modal.current?.showModal();}}><Plus size={16}/>添加链接</button></header>
   {error?<p role="alert">{error}</p>:!shelf?<p>正在读取资料…</p>:!current?
    <div className={styles.empty}><BookOpen size={36}/><h2>添加第一篇视频资料</h2><p>导入 B 站逐字稿、字幕文件与得到大脑笔记。</p></div>:
    <div className={styles.grid}>

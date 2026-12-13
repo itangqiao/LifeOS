@@ -71,12 +71,22 @@ async function writeLock(notesDir:string,id:string){
  try{await writeFile(join(p.lock,'owner.json'),JSON.stringify({id}),{mode:0o600,flag:'wx',flush:true});}
  catch(e){await rm(p.lock,{recursive:true,force:true});throw e;}
 }
-async function releaseLock(notesDir:string,id:string){
+async function inspectLock(notesDir:string):Promise<{path:string;exists:boolean;id?:string}>{
  const p=await ensurePaths(notesDir);
+ let stat;
+ try{stat=await lstat(p.lock);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return {path:p.lock,exists:false};throw e;}
+ if(!stat.isDirectory()||stat.isSymbolicLink()||!uid(stat)||(stat.mode&0o077)!==0)throw Error('unsafe transcription lock');
+ const ownerPath=join(p.lock,'owner.json');
  try{
-  const owner=JSON.parse(await readFile(join(p.lock,'owner.json'),'utf8')) as {id?:string};
-  if(owner.id===id)await rm(p.lock,{recursive:true,force:true});
- }catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+  const ownerStat=await lstat(ownerPath);
+  if(!ownerStat.isFile()||ownerStat.isSymbolicLink()||ownerStat.nlink!==1||!uid(ownerStat)||(ownerStat.mode&0o077)!==0)throw Error('unsafe transcription lock owner');
+  const owner=JSON.parse(await readFile(ownerPath,'utf8')) as {id?:string};
+  return {path:p.lock,exists:true,id:typeof owner.id==='string'?owner.id:undefined};
+ }catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT'||e instanceof SyntaxError)return {path:p.lock,exists:true};throw e;}
+}
+async function releaseLock(notesDir:string,id:string){
+ const lock=await inspectLock(notesDir);
+ if(lock.exists&&lock.id===id)await rm(lock.path,{recursive:true,force:true});
 }
 async function removeWorkDir(notesDir:string,id:string){
  const p=await ensurePaths(notesDir),target=join(p.work,id);
@@ -272,16 +282,13 @@ export async function recoverReadingTranscription(store:FilesystemSupervisor,id:
   if(!['uploading','queued','running'].includes(task.state))throw new Error('当前任务无需恢复。');
   task=await finalizeCommittedTask(dir,revision,task);
   if(task.state==='completed')return task;
-  const p=await ensurePaths(dir);
-  let ownerId:string|undefined;
-  try{ownerId=(JSON.parse(await readFile(join(p.lock,'owner.json'),'utf8')) as {id?:string}).id;}
-  catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
-  if(ownerId&&ownerId!==id)throw Error('transcription lock owner mismatch');
+  const lock=await inspectLock(dir);
+  if(lock.id&&lock.id!==id)throw Error('transcription lock owner mismatch');
   await removeWorkDir(dir,id);
   const recovered={...task,state:'interrupted' as const,phase:'recovered' as const,progress:null,
    error:'已由用户确认进程停止，残留临时文件已清理。',updatedAt:new Date().toISOString()};
   await writeTask(dir,recovered);
-  await rm(p.lock,{recursive:true,force:true});
+  if(lock.exists)await rm(lock.path,{recursive:true,force:true});
   return recovered;
  });
 }
