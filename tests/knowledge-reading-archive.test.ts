@@ -79,3 +79,15 @@ test('subtitle file records preserve segments and deduplicate against provider n
   await assert.rejects(access({...subtitle,revision,segments:[{startMs:2,endMs:1,text:'bad'}]}),InvalidImport);
   assert.equal((await access()).rows.length,2);
 });
+
+test('whisper transcription records preserve engine metadata and timestamped segments',async t=>{
+  const {access,revision}=await setup(t);
+  const saved=await access({sourceKind:'whisper',sourceUrl,title:'本地转写',fileName:'lecture.mp4',
+    segments:[{startMs:0,endMs:2500,text:'本地语音转写'}],
+    transcription:{engine:'whisper.cpp',engineVersion:'1.9.6',model:'ggml-small.bin'},confirmed:true,revision});
+  assert.equal(saved.rows[0].sourceKind,'whisper');
+  assert.equal(saved.rows[0].original,'[00:00:00.000 - 00:00:02.500] 本地语音转写\n');
+  assert.deepEqual(saved.rows[0].transcription,{engine:'whisper.cpp',engineVersion:'1.9.6',model:'ggml-small.bin'});
+  await assert.rejects(access({sourceKind:'whisper',sourceUrl:sourceUrl+'?p=2',title:'bad',fileName:'x.mp4',
+    segments:[{startMs:0,endMs:100,text:'bad'}],transcription:{engine:'other',engineVersion:'1.0.0',model:'x'},confirmed:true,revision}),InvalidImport);
+});

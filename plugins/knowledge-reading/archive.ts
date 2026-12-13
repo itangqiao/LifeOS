@@ -6,17 +6,25 @@ import {formatTranscriptSegments,validateTranscriptSegments,type TranscriptSegme
 export class InvalidImport extends Error {}
 export class Conflict extends Error {}
 export type ReadingNote = {
-  sourceKind: 'biji' | 'subtitle-file'; key: string; sourceUrl: string; title: string; original: string;
-  summary?: string; providerNoteId?: string; segments?: TranscriptSegment[]; fileName?: string; savedAt: string;
+  sourceKind: 'biji' | 'subtitle-file' | 'whisper'; key: string; sourceUrl: string; title: string; original: string;
+  summary?: string; providerNoteId?: string; segments?: TranscriptSegment[]; fileName?: string; transcription?: {engine:'whisper.cpp';engineVersion:string;model:string}; savedAt: string;
 };
 function validate(raw:unknown):Omit<ReadingNote,'savedAt'>{
   try {
     if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error();
     const v=raw as Record<string,unknown>, source=parseVideoSource(typeof v.sourceUrl==='string'?v.sourceUrl:'');
     if(typeof v.title!=='string'||!v.title.trim()||v.title.length>240)throw Error();
-    if(v.sourceKind==='subtitle-file'){
+    if(v.sourceKind==='subtitle-file'||v.sourceKind==='whisper'){
       const segments=validateTranscriptSegments(v.segments),original=formatTranscriptSegments(segments);
       if(typeof v.fileName!=='string'||!v.fileName.trim()||v.fileName.length>180||/[\\/\u0000-\u001f]/.test(v.fileName))throw Error();
+      if(v.sourceKind==='whisper'){
+        const meta=v.transcription as Record<string,unknown>|undefined;
+        if(!meta||Object.keys(meta).length!==3||meta.engine!=='whisper.cpp'||typeof meta.engineVersion!=='string'||
+           !/^\\d+\\.\\d+(?:\\.\\d+)?(?:[-+][0-9A-Za-z.-]+)?$/.test(meta.engineVersion)||
+           typeof meta.model!=='string'||!meta.model.trim()||meta.model.length>180||/[\\\\/\\u0000-\\u001f]/.test(meta.model))throw Error();
+        return {sourceKind:'whisper',key:source.key,sourceUrl:source.url,title:v.title.trim(),original,segments,fileName:v.fileName,
+          transcription:{engine:'whisper.cpp',engineVersion:meta.engineVersion,model:meta.model}};
+      }
       return {sourceKind:'subtitle-file',key:source.key,sourceUrl:source.url,title:v.title.trim(),original,segments,fileName:v.fileName};
     }
     if(v.sourceKind!==undefined&&v.sourceKind!=='biji')throw Error();
@@ -34,7 +42,7 @@ async function read(file:string):Promise<ReadingNote[]>{
   const rows=JSON.parse(await readFile(file,'utf8'));
   if(!Array.isArray(rows))throw Error('invalid archive');
   return rows.map(row=>{
-    const note=row?.sourceKind==='subtitle-file'?validate(row):validate({...row,sourceKind:'biji',observedUrl:row.sourceUrl,noteUrl:'https://www.biji.com/mine/notes/'+row.providerNoteId});
+    const note=row?.sourceKind==='subtitle-file'||row?.sourceKind==='whisper'?validate(row):validate({...row,sourceKind:'biji',observedUrl:row.sourceUrl,noteUrl:'https://www.biji.com/mine/notes/'+row.providerNoteId});
     if(note.key!==row.key||note.sourceUrl!==row.sourceUrl||new Date(row.savedAt).toISOString()!==row.savedAt)throw Error('invalid record');
     if(note.sourceKind==='biji'&&note.providerNoteId!==row.providerNoteId)throw Error('invalid provider record');
     return {...note,savedAt:row.savedAt};
