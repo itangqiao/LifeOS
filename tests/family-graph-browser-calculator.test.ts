@@ -52,3 +52,16 @@ test('multi-level presets include requested cousin paths, compute with the exist
  for(const variant of ['哥哥','弟弟'] as const){const explicit=calculateKinship(['爸爸','弟弟',variant,'儿子'],1);assert.ok(explicit.forward.every(x=>generic.forward.includes(x)));assert.ok(explicit.reverse.every(x=>generic.reverse.includes(x)));}
  assert.ok(generic.forward.length>0);assert.equal(calculateKinship(Array(7).fill('兄弟'),1).forward.length,0);assert.equal(family.people.length,3);
 });
+
+
+test('exact cousin routes preserve engine-specific titles and expose reciprocal common aliases',()=>{
+ for(const parent of ['爸爸','妈妈'] as const)for(const sibling of ['哥哥','弟弟','姐姐','妹妹'] as const)for(const child of ['儿子','女儿'] as const)for(const sex of [0,1] as const){
+  const chain=[parent,sibling,child] as const, prefix=parent==='爸爸'&&(sibling==='哥哥'||sibling==='弟弟')?'堂':'表';
+  const result=calculateKinship(chain,sex),options={text:chain.join('的'),sex,type:'default' as const};
+  assert.deepEqual(result.forward.slice(0,2),(child==='儿子'?['哥','弟']:['姐','妹']).map(s=>prefix+s));
+  assert.deepEqual(result.reverse.slice(0,2),(sex===1?['哥','弟']:['姐','妹']).map(s=>prefix+s));
+  assert.ok(relationship(options).every(t=>result.forward.includes(t)));
+  assert.ok(relationship({...options,reverse:true}).every(t=>result.reverse.includes(t)));
+  assert.equal(result.generation,0);
+ }
+});

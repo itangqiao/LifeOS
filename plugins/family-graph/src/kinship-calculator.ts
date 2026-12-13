@@ -16,7 +16,21 @@ export function calculateKinship(chain:readonly Word[],sex:0|1){
  let variants:string[][]=[[]];
  for(const word of chain){const options=word==='兄弟'?['哥哥','弟弟']:word==='姐妹'?['姐姐','妹妹']:[word];variants=variants.flatMap(prefix=>options.map(w=>[...prefix,w]));}
  const forward=new Set<string>(),reverse=new Set<string>();
- for(const words of variants){const options={text:words.join('的'),sex,type:'default' as const};for(const t of relationship(options))forward.add(t);for(const t of relationship({...options,reverse:true}))reverse.add(t);}
+ for(const words of variants){
+  const options={text:words.join('的'),sex,type:'default' as const};
+  const actualForward=relationship(options),actualReverse=relationship({...options,reverse:true});
+  // The engine uses specific forms such as 姨哥/姨弟 for some first cousins.
+  // For an exact parent-sibling-child chain, retain those titles and also
+  // expose the common 堂/表 names in both directions. Relative ages are unknown.
+  const [parent,sibling,child]=words;
+  if(words.length===3&&(parent==='爸爸'||parent==='妈妈')&&['哥哥','弟弟','姐姐','妹妹'].includes(sibling)&&(child==='儿子'||child==='女儿')){
+   const prefix=parent==='爸爸'&&(sibling==='哥哥'||sibling==='弟弟')?'堂':'表';
+   for(const suffix of child==='儿子'?['哥','弟']:['姐','妹'])forward.add(prefix+suffix);
+   for(const suffix of sex===1?['哥','弟']:['姐','妹'])reverse.add(prefix+suffix);
+  }
+  for(const t of actualForward)forward.add(t);
+  for(const t of actualReverse)reverse.add(t);
+ }
  return {forward:[...forward],reverse:[...reverse],generation};
 }
 export function regionalKinship(chain:readonly Word[],region:Region){
