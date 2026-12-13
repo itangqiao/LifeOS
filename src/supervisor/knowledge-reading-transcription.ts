@@ -114,20 +114,22 @@ export async function reserveReadingTranscription(store:FilesystemSupervisor,met
   const p=await ensurePaths(dir);
   const existing=await readdir(p.tasks);
   if(existing.filter(name=>name.endsWith('.json')).length>=100)throw Error('transcription task history capacity exceeded');
-  try{await writeLock(dir,randomUUID());}catch(e){
-   if((e as NodeJS.ErrnoException).code==='EEXIST')throw new ReadingTaskBusy('已有转写任务或待恢复任务。');
-   throw e;
-  }
-  const lockOwner=JSON.parse(await readFile(join(p.lock,'owner.json'),'utf8')) as {id:string};
-  const id=lockOwner.id,workDir=join(p.work,id),inputName='input'+extname(metadata.fileName).toLowerCase(),inputPath=join(workDir,inputName);
+  try{await lstat(p.lock);throw new ReadingTaskBusy('已有转写任务或待恢复任务。');}
+  catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+  const id=randomUUID(),workDir=join(p.work,id),inputName='input'+extname(metadata.fileName).toLowerCase(),inputPath=join(workDir,inputName);
+  const now=new Date().toISOString();
+  const task:ReadingTranscriptionTask={schema:1,id,revision,key:source.key,sourceUrl:source.url,title,fileName:metadata.fileName,
+   inputName,state:'uploading',phase:'uploading',progress:0,createdAt:now,updatedAt:now};
   try{
+   await writeTask(dir,task);
    await privateDirectory(workDir);
-   const now=new Date().toISOString();
-   const task:ReadingTranscriptionTask={schema:1,id,revision,key:source.key,sourceUrl:source.url,title,fileName:metadata.fileName,
-    inputName,state:'uploading',phase:'uploading',progress:0,createdAt:now,updatedAt:now};
-   await writeTask(dir,task);registry.uploads.add(id);
+   await writeLock(dir,id);
+   registry.uploads.add(id);
    return {task,inputPath,workDir};
-  }catch(e){await rm(workDir,{recursive:true,force:true});await releaseLock(dir,id);throw e;}
+  }catch(e){
+   await rm(workDir,{recursive:true,force:true});
+   const p2=await ensurePaths(dir);await rm(join(p2.tasks,id+'.json'),{force:true});await releaseLock(dir,id);throw e;
+  }
  });
 }
 
@@ -270,11 +272,16 @@ export async function recoverReadingTranscription(store:FilesystemSupervisor,id:
   if(!['uploading','queued','running'].includes(task.state))throw new Error('当前任务无需恢复。');
   task=await finalizeCommittedTask(dir,revision,task);
   if(task.state==='completed')return task;
-  const p=await ensurePaths(dir),owner=JSON.parse(await readFile(join(p.lock,'owner.json'),'utf8')) as {id?:string};
-  if(owner.id!==id)throw Error('transcription lock owner mismatch');
+  const p=await ensurePaths(dir);
+  let ownerId:string|undefined;
+  try{ownerId=(JSON.parse(await readFile(join(p.lock,'owner.json'),'utf8')) as {id?:string}).id;}
+  catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+  if(ownerId&&ownerId!==id)throw Error('transcription lock owner mismatch');
   await removeWorkDir(dir,id);
   const recovered={...task,state:'interrupted' as const,phase:'recovered' as const,progress:null,
    error:'已由用户确认进程停止，残留临时文件已清理。',updatedAt:new Date().toISOString()};
-  await writeTask(dir,recovered);await releaseLock(dir,id);return recovered;
+  await writeTask(dir,recovered);
+  await rm(p.lock,{recursive:true,force:true});
+  return recovered;
  });
 }
