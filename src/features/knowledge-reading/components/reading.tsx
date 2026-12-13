@@ -13,8 +13,16 @@ type TranscriptionTask={id:string;key:string;fileName:string;state:TaskState;pha
 async function readJson(url:string,init:RequestInit){
  for(let attempt=0;attempt<5;attempt++){
   const res=await fetch(url,init);
-  if(res.status===409&&attempt<4){await new Promise(resolve=>setTimeout(resolve,60*(attempt+1)));continue;}
-  const data=await res.json();if(!res.ok)throw Error(data.error||'读取失败');return data;
+  // Only called for reads; a temporary catalog lock or unavailable archive can clear.
+  if((res.status===409||res.status===503)&&attempt<4){
+   await res.body?.cancel();
+   await new Promise(resolve=>setTimeout(resolve,60*(attempt+1)));continue;
+  }
+  if(!res.ok){
+   const data=await res.json().catch(()=>null);
+   throw Error(data?.error||'读取失败，请重试。');
+  }
+  return res.json();
  }
  throw Error('资料库正在处理其他操作，请稍后重试。');
 }
@@ -47,19 +55,20 @@ export default function Reading(){
  const [draft,setDraft]=useState(empty),[selected,select]=useState(''),[original,toggle]=useState(true);
  const [mode,setMode]=useState<ImportMode>('biji'),[segments,setSegments]=useState<TranscriptSegment[]>([]),[subtitleFileName,setSubtitleFileName]=useState('');
  const [mediaFile,setMediaFile]=useState<File|null>(null),[task,setTask]=useState<TranscriptionTask|null>(null),[taskLoaded,setTaskLoaded]=useState(false);
- const [message,notify]=useState('');
+ const [message,notify]=useState(''),[readAttempt,retryRead]=useState(0);
  useEffect(()=>{
   let active=true;
   // Both endpoints acquire the fail-fast catalog lock. Read them sequentially.
   void (async()=>{
    try{const s=await request();if(active)setShelf(s);}
-   catch(e){if(active)setError(e instanceof Error?e.message:'资料库读取失败');}
+   catch(e){if(active)setError(e instanceof Error?e.message:'资料库读取失败');return;}
+   if(!active)return;
    try{const t=await latestTask();if(active)setTask(t);}
    catch(e){if(active)notify(e instanceof Error?e.message:'任务状态读取失败');}
    finally{if(active)setTaskLoaded(true);}
   })();
   return ()=>{active=false;};
- },[]);
+ },[readAttempt]);
  useEffect(()=>{
   if(!task?.id||!['queued','running'].includes(task.state))return;
   let active=true,timer:ReturnType<typeof setTimeout>|undefined;
@@ -165,7 +174,9 @@ export default function Reading(){
  const hasSummary=Boolean(current?.summary);
  return <section className={'panel '+styles.reader} aria-label="知识精读">
   <header><h2>资料库 <small>{rows.length} 篇</small></h2><button className="btn primary" disabled={!shelf||!taskLoaded} onClick={()=>{notify('');setMode('biji');modal.current?.showModal();}}><Plus size={16}/>添加链接</button></header>
-  {error?<p role="alert">{error}</p>:!shelf?<p>正在读取资料…</p>:!current?
+  {error?<div><p role="alert">资料库读取失败：{error}</p>
+   <button className="btn" type="button" onClick={()=>{setError('');retryRead(n=>n+1);}}>重试读取资料库</button>
+  </div>:!shelf?<p role="status">正在读取资料…</p>:!current?
    <div className={styles.empty}><BookOpen size={36}/><h2>添加第一篇视频资料</h2><p>导入 B 站逐字稿、字幕文件与得到大脑笔记。</p></div>:
    <div className={styles.grid}>
     <nav aria-label="资料列表">{rows.map(row=><button key={row.key} aria-pressed={row===current} onClick={()=>{select(row.key);toggle(true);}}>

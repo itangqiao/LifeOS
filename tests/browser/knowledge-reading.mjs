@@ -4,6 +4,77 @@ import {join} from 'node:path';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
+// Fault only the exact knowledge-reading endpoints, with no access to user data.
+export async function readingRetrySmoke(page,base){
+  const path=base+'/api/knowledge-reading',transcribe=path+'/transcribe';
+  let reads=0,writes=0,taskReads=0,mode='transient';
+  const read=async route=>{
+    if(route.request().method()!=='GET'){
+      writes++;
+      return route.fulfill({status:503,json:{error:'测试写入未确认'}});
+    }
+    reads++;
+    if(mode==='persistent'||(mode==='transient'&&reads===1)){
+      return route.fulfill({status:503,contentType:'text/plain',body:'temporary service unavailable'});
+    }
+    return route.fulfill({json:{revision:'fixture',rows:[]}});
+  };
+  const task=async route=>{
+    assert.equal(route.request().method(),'GET');
+    taskReads++;
+    return route.fulfill({json:{task:null}});
+  };
+  await page.route(path,read);
+  await page.route(transcribe,task);
+  try{
+    const panel=page.getByRole('region',{name:'知识精读'});
+    const add=panel.getByRole('button',{name:'添加链接',exact:true});
+    const retry=panel.getByRole('button',{name:'重试读取资料库',exact:true});
+    await page.goto(base+'/apps/knowledge.reading');
+    await add.click();
+    const dialog=page.getByRole('dialog',{name:'导入视频笔记'});
+    await dialog.waitFor();
+    assert.equal(reads,2,'a transient 503 should recover after a bounded GET retry');
+    assert.equal(taskReads,1,'read task state only after shelf success');
+    assert.equal(await retry.count(),0);
+    assert.equal(writes,0);
+    await dialog.getByRole('button',{name:'取消'}).click();
+
+    mode='persistent';
+    await page.reload();
+    await retry.waitFor();
+    assert.match(await panel.getByRole('alert').textContent(),/资料库读取失败/);
+    assert.equal(await add.isDisabled(),true);
+    assert.equal(reads,7,'persistent 503 must stop after five GET attempts');
+    assert.equal(taskReads,1,'a failed shelf must not continue initial reads');
+    assert.equal(writes,0);
+
+    mode='ready';
+    await retry.click();
+    await add.click();
+    await dialog.waitFor();
+    assert.equal(await retry.count(),0);
+    assert.equal(reads,8);
+    assert.equal(taskReads,2);
+    assert.equal(writes,0,'manual retry must remain read-only');
+
+    await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
+    await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
+    await dialog.getByLabel('资料标题').fill('测试标题');
+    await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.srt');
+    await dialog.getByText(/已解析：sample[.]srt · 2 段/).waitFor();
+    await dialog.getByRole('button',{name:'确认导入'}).click();
+    await dialog.getByText('测试写入未确认',{exact:true}).waitFor();
+    assert.equal(writes,1,'failed explicit submission must never replay POST');
+    assert.equal(await dialog.getByLabel('资料标题').inputValue(),'测试标题');
+    await dialog.getByRole('button',{name:'取消'}).click();
+    console.log('Knowledge reading initial 503, five attempts, explicit retry and single POST passed.');
+  }finally{
+    await page.unroute(path,read);
+    await page.unroute(transcribe,task);
+  }
+}
+
 export async function readingSmoke(page,install,openRowMenu){
   const base='http://127.0.0.1:3000';
   const pkg=join(process.env.LIFEOS_DATA_DIR,'reading.lifeos-plugin');
@@ -13,6 +84,7 @@ export async function readingSmoke(page,install,openRowMenu){
   const row=page.getByRole('row').filter({hasText:'knowledge.reading'});
   await row.getByRole('button',{name:'启用',exact:true}).click();
   await row.getByText('已启用',{exact:true}).waitFor();
+  await readingRetrySmoke(page,base);
   await page.goto(base+'/apps/knowledge.reading');
   const url='https://www.bilibili.com/video/BV1234567890';
   const add=page.getByRole('button',{name:'添加链接',exact:true});
