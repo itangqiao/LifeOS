@@ -138,8 +138,9 @@ export async function writeBoundedReadingUpload(request:Request,target:string):P
  if(declared!==null&&(!/^[0-9]+$/.test(declared)||Number(declared)>MAX_READING_MEDIA_BYTES))
   throw new RequestError(413,'媒体文件超过 512 MiB');
  if(!request.body)throw new RequestError(400,'媒体文件为空');
- const reader=request.body.getReader();
  const file=await open(target,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
+ let reader:ReadableStreamDefaultReader<Uint8Array>;
+ try{reader=request.body.getReader();}catch(e){await file.close();await rm(target,{force:true});throw e;}
  let total=0,success=false;
  try{
   for(;;){
@@ -247,7 +248,7 @@ export async function getReadingTranscription(store:FilesystemSupervisor,id:stri
 }
 export async function listReadingTranscriptions(store:FilesystemSupervisor){
  return store.withReadingNotes(async(dir,revision)=>{
-  const p=await ensurePaths(dir),names=(await readdir(p.tasks)).filter(name=>uuid.test(name.replace(/\\.json$/,''))&&name.endsWith('.json'));
+  const p=await ensurePaths(dir),names=(await readdir(p.tasks)).filter(name=>name.endsWith('.json')&&uuid.test(name.slice(0,-5)));
   const rows=await Promise.all(names.map(name=>readTask(dir,name.slice(0,-5))));
   rows.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
   if(!rows.length)return null;
