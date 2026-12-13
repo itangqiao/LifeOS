@@ -32,7 +32,7 @@ function snapshot(records:Receipt[]):ActivationSnapshot{
 export type UninstallPlan={id:string; affected:string[]; blockers:string[]; businessData:string[]; token:string};
 type Decision={token:string; data:'keep'|'purge'; confirmPurge?:string};
 export class ReadingLifecycleConflict extends Error{
-  constructor(){super('请先取消知识精读转写，或确认进程停止后恢复任务；若有待保存结果，请先保存。');}
+  constructor(message='请先取消知识精读转写，或确认进程停止后恢复任务；若有待保存结果，请先保存。'){super(message);}
 }
 
 const key=(id:string)=>createHash('sha256').update(id).digest('hex');
@@ -113,6 +113,18 @@ export class FilesystemSupervisor{
       await directory(path);
     }
     if(await exists(join(transcriptions,'active.lock')))throw new ReadingLifecycleConflict();
+    // Restoring a partial backup can strand a result without its lock.
+    // Check only task workspaces, not historical receipts or archive content.
+    const work=join(transcriptions,'work');
+    if(!await exists(work))return;
+    await directory(work);
+    for(const task of await readdir(work)){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(task))continue;
+      const workspace=join(work,task);
+      await directory(workspace);
+      if(await exists(join(workspace,'pending-save.json')))
+        throw new ReadingLifecycleConflict('发现待保存的转写结果，但任务锁缺失。请保留工作目录并人工检查任务归属，不要清除数据。');
+    }
   }
   // Fixed host operation under the same locks as activation and removal.
   withReadingNotes<T>(fn:(directory:string,revision:string,openRuntime:(expectedRevision:string,recovery?:boolean)=>Promise<ReadingRuntimeSnapshot>)=>Promise<T>){

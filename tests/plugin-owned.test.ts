@@ -31,16 +31,22 @@ test('knowledge reading owns its feature files; transitional host adapters are e
  const browser=readFileSync(join(root,prefix,'tests/browser.mjs'),'utf8');
  assert.ok(!browser.includes('tests/fixtures/knowledge-reading/'),'browser fixtures must move with their plugin');
 
- const adapterMethods=new Map([
- ['app/api/knowledge-reading/route.ts','notes-http'],
- ['app/api/knowledge-reading/transcribe/route.ts','transcribe-http'],
- ['app/api/knowledge-reading/transcribe/[id]/route.ts','transcribe-task-http']]);
- for(const [p,target] of adapterMethods){
+ const dispatcher='src/server/http/plugin-dispatch.ts';
+ const declaration=readFileSync(join(root,dispatcher),'utf8');
+ const adapterMethods=[
+ ['app/api/knowledge-reading/route.ts','notes','GET,POST','notes-http'],
+ ['app/api/knowledge-reading/transcribe/route.ts','transcribe','GET,POST','transcribe-http'],
+ ['app/api/knowledge-reading/transcribe/[id]/route.ts','task','GET,DELETE,POST','transcribe-task-http']];
+ for(const [p,key,methods,target] of adapterMethods){
   const c=readFileSync(join(root,p),'utf8');
-  assert.equal(c.split('\n').filter(l=>l.trim()&&!l.startsWith('//')).length,2,p);
-  assert.ok(c.includes("from '@/plugins/knowledge-reading/server/"+target+"'"),p);
+  assert.deepEqual(c.trim().split('\n'),[
+   "import {pluginHttp} from '@/src/server/http/plugin-dispatch';",
+   "export const runtime='nodejs';",
+   'export const {'+methods+'}=pluginHttp.'+key+';'
+  ],p);
+  assert.ok(declaration.includes("const "+key+"=()=>import('@/plugins/knowledge-reading/server/"+target+"');"),p);
  }
- const allowedImports=new Set([...adapterMethods.keys(),'components/plugin-workspace.tsx','scripts/plugin-browser-smoke.mjs']);
+ const allowedImports=new Set([dispatcher,'components/plugin-workspace.tsx','scripts/plugin-browser-smoke.mjs']);
  for(const p of files){
   if(p.startsWith(prefix)||p==='tests/plugin-owned.test.ts'||!(/\.[cm]?[jt]sx?$/.test(p)))continue;
   const c=readFileSync(join(root,p),'utf8');

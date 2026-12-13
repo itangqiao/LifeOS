@@ -167,6 +167,7 @@ jobs:
           name: dependency-lockfile
           path: pnpm-lock.yaml
           if-no-files-found: error
+      - run: pnpm test:plugin-boundary
       - run: pnpm typecheck
       - run: pnpm build
       - name: Install pinned browser test tool
