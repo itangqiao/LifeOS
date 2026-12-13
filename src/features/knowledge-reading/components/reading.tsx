@@ -40,8 +40,16 @@ export default function Reading(){
  const [message,notify]=useState('');
  useEffect(()=>{
   let active=true;
-  request().then(s=>{if(active)setShelf(s);}).catch(e=>{if(active)setError(e.message);});
-  latestTask().then(t=>{if(active&&t)setTask(t);}).catch(()=>{}).finally(()=>{if(active)setTaskLoaded(true);});
+  // Both endpoints acquire the fail-fast catalog lock. Read them sequentially.
+  void (async()=>{
+   try{
+    const s=await request();if(!active)return;setShelf(s);
+   }catch(e){if(active)setError(e instanceof Error?e.message:'资料库读取失败');return;}
+   try{
+    const t=await latestTask();if(active)setTask(t);
+   }catch(e){if(active)notify(e instanceof Error?e.message:'任务状态读取失败');}
+   finally{if(active)setTaskLoaded(true);}
+  })();
   return ()=>{active=false;};
  },[]);
  useEffect(()=>{
