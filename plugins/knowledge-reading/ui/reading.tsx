@@ -274,7 +274,7 @@ export default function Reading(){
    <article className={styles.readPane} key={current?.key??'empty'}>
     {error?<div><p role="alert">资料库读取失败：{error}</p><button className="btn" type="button" onClick={()=>{setError('');retryRead(n=>n+1);}}>重试读取资料库</button></div>:
      !shelf?<p role="status">正在读取资料…</p>:!current?
-     <div className={styles.empty}><BookOpen size={28}/><h2>添加第一篇视频资料</h2><p>导入授权字幕或转写本地音视频。</p><button className="btn" type="button" disabled={!taskLoaded} onClick={openAdd}>开始导入</button></div>:<>
+     <div className={styles.empty}><BookOpen size={28}/><h2>添加第一篇视频资料</h2><p>使用顶部添加链接，导入授权字幕或转写本地音视频。</p></div>:<>
       <h2>{current.title}</h2>
       <header><div className="tabs"><button className={original||!hasSummary?'active':''} aria-pressed={original||!hasSummary} onClick={()=>toggle(true)}>逐字稿</button>
        {hasSummary&&<button className={!original?'active':''} aria-pressed={!original} onClick={()=>toggle(false)}>AI 笔记</button>}</div>
@@ -297,7 +297,12 @@ export default function Reading(){
     <section><h3>连接与授权</h3>
      <p>B 站字幕接口尚未接入</p><p>本机 Whisper：{environmentLabels[environment]}</p><p>Groq：关闭</p>
      <button type="button" className="btn" disabled={environment==='checking'||busy||transcriptionBusy||taskActive||!taskLoaded} onClick={()=>void checkEnvironment()}>检测本机配置</button>
-     <button type="button" className="btn" disabled={!shelf||!taskLoaded} onClick={()=>{setConnections(true);openAdd();}}>查看连接设置</button>
+     <details><summary>连接设置与配置说明</summary>
+      <p>平台账号授权与媒体处理许可须分别确认。当前没有可用的站内授权入口。</p>
+      <a href="https://open.bilibili.com/" target="_blank" rel="noreferrer">B 站开放平台 <ExternalLink size={12}/></a>
+      <p>本机配置：LIFEOS_FFMPEG_BIN、LIFEOS_WHISPER_CLI、LIFEOS_WHISPER_MODEL。重启服务后重新检测。</p>
+      <p>Groq 当前关闭，媒体仅在本机处理。</p>
+     </details>
     </section>
    </aside>
   </div>
