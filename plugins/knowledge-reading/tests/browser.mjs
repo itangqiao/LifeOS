@@ -7,7 +7,8 @@ import {createHash} from 'node:crypto';
 // Fault only the exact knowledge-reading endpoints, with no access to user data.
 export async function readingRetrySmoke(page,base){
   const path=base+'/api/knowledge-reading',transcribe=path+'/transcribe';
-  let reads=0,writes=0,taskReads=0,mode='transient';
+  let reads=0,writes=0,taskReads=0,saveRetries=0,mode='transient';
+  const pending={id:'00000000-0000-4000-8000-000000000001',key:'BV1234567892:1',sourceUrl:'https://www.bilibili.com/video/BV1234567892',title:'待保存示例',fileName:'sample.wav',state:'pending-save',phase:'saving',progress:100,error:'逐字稿已保留',createdAt:'2026-12-13T00:00:00.000Z',updatedAt:'2026-12-13T00:00:01.000Z'};
   const read=async route=>{
     if(route.request().method()!=='GET'){
       writes++;
@@ -22,10 +23,18 @@ export async function readingRetrySmoke(page,base){
   const task=async route=>{
     assert.equal(route.request().method(),'GET');
     taskReads++;
-    return route.fulfill({json:{task:null}});
+    return route.fulfill({json:{task:mode==='pending'?pending:null}});
+  };
+  const retryPath=transcribe+'/'+pending.id;
+  const retrySave=async route=>{
+    assert.equal(route.request().method(),'POST');
+    assert.deepEqual(route.request().postDataJSON(),{retrySave:true});
+    saveRetries++;
+    return route.fulfill({json:{task:{...pending,state:'completed',phase:'complete',error:undefined}}});
   };
   await page.route(path,read);
   await page.route(transcribe,task);
+  await page.route(retryPath,retrySave);
   try{
     const panel=page.getByRole('region',{name:'知识精读'});
     const add=panel.getByRole('button',{name:'添加链接',exact:true});
@@ -69,10 +78,21 @@ export async function readingRetrySmoke(page,base){
     assert.equal(writes,1,'failed explicit submission must never replay POST');
     assert.equal(await dialog.getByLabel('资料标题').inputValue(),'测试标题');
     await dialog.getByRole('button',{name:'取消'}).click();
-    console.log('Knowledge reading initial 503, five attempts, explicit retry and single POST passed.');
+    mode='pending';
+    await page.reload();
+    await add.click();
+    await dialog.getByRole('button',{name:'仅重试保存'}).waitFor();
+    assert.equal(await dialog.getByRole('button',{name:'开始本机转写'}).isDisabled(),true);
+    await dialog.getByRole('button',{name:'仅重试保存'}).click();
+    await dialog.getByRole('status').filter({hasText:'逐字稿已保存'}).waitFor();
+    assert.equal(saveRetries,1);
+    assert.equal(writes,1,'save-only retry must not replay subtitle or upload POST');
+    await dialog.getByRole('button',{name:'取消'}).click();
+    console.log('Knowledge reading initial 503, five attempts, explicit retry, single POST and save-only retry passed.');
   }finally{
     await page.unroute(path,read);
     await page.unroute(transcribe,task);
+    await page.unroute(retryPath,retrySave);
   }
 }
 

@@ -1,17 +1,18 @@
 import {constants} from 'node:fs';
 import {chmod,mkdir,lstat,open,readFile,readdir,rename,writeFile,rm} from 'node:fs/promises';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {basename,extname,join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
-import {archive,Conflict,type ReadingNote} from '../archive.ts';
+import {archive,Conflict,ArchiveCapacityExceeded,validateReadingNote,type ReadingNote} from '../archive.ts';
 import {parseVideoSource} from '../source.ts';
-import {isSupportedMediaFileName,transcribeLocalMedia,READING_DURATION_LIMIT_ERROR,type TranscriptionProgress} from './transcriber.ts';
+import {isSupportedMediaFileName,transcribeLocalMedia,READING_DURATION_LIMIT_ERROR,type LocalTranscriptionResult,type TranscriptionProgress} from './transcriber.ts';
 import {RequestError} from '../../../src/supervisor/web-policy.ts';
 
 export const MAX_READING_MEDIA_BYTES=512*1024*1024;
+const MAX_ACTIVE_RECEIPTS=100, MAX_PENDING_BYTES=24*1024*1024;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-type StoredState='uploading'|'queued'|'running'|'completed'|'failed'|'cancelled'|'interrupted';
+type StoredState='uploading'|'queued'|'running'|'completed'|'failed'|'cancelled'|'interrupted'|'pending-save';
 export type ReadingTranscriptionState=StoredState|'unconfirmed';
 export type ReadingTranscriptionTask={
  schema:1;id:string;revision:string;key:string;sourceUrl:string;title:string;fileName:string;inputName:string;
@@ -37,7 +38,7 @@ async function privateDirectory(path:string){
 }
 function paths(notesDir:string){
  const root=join(notesDir,'transcriptions');
- return {root,tasks:join(root,'tasks'),work:join(root,'work'),lock:join(root,'active.lock')};
+ return {root,tasks:join(root,'tasks'),history:join(root,'history'),work:join(root,'work'),lock:join(root,'active.lock')};
 }
 async function ensurePaths(notesDir:string){
  const p=paths(notesDir);
@@ -53,15 +54,20 @@ async function writeTask(notesDir:string,task:ReadingTranscriptionTask){
 }
 async function readTask(notesDir:string,id:string):Promise<ReadingTranscriptionTask>{
  if(!uuid.test(id))throw new ReadingTaskMissing();
- const p=await ensurePaths(notesDir),target=join(p.tasks,id+'.json');
+ const p=await ensurePaths(notesDir);let target=join(p.tasks,id+'.json');
  let stat;
- try{stat=await lstat(target);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')throw new ReadingTaskMissing();throw e;}
+ try{stat=await lstat(target);}catch(e){
+  if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;
+  try{const h=await lstat(p.history);if(!h.isDirectory()||h.isSymbolicLink()||!uid(h)||(h.mode&0o077)!==0)throw Error('unsafe receipt history');
+   target=join(p.history,id+'.json');stat=await lstat(target);
+  }catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')throw new ReadingTaskMissing();throw error;}
+ }
  if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||!uid(stat)||(stat.mode&0o077)!==0||stat.size>64*1024)throw Error('unsafe transcription receipt');
  const value=JSON.parse(await readFile(target,'utf8')) as ReadingTranscriptionTask;
  if(value.schema!==1||value.id!==id||!uuid.test(value.id)||typeof value.revision!=='string'||
     typeof value.key!=='string'||typeof value.sourceUrl!=='string'||typeof value.title!=='string'||
     typeof value.fileName!=='string'||typeof value.inputName!=='string'||
-    !['uploading','queued','running','completed','failed','cancelled','interrupted'].includes(value.state)||
+    !['uploading','queued','running','completed','failed','cancelled','interrupted','pending-save'].includes(value.state)||
     !['uploading','queued','extracting','transcribing','saving','complete','recovered'].includes(value.phase)||
     !(value.progress===null||(Number.isInteger(value.progress)&&value.progress>=0&&value.progress<=100)))
   throw Error('invalid transcription receipt');
@@ -98,6 +104,121 @@ async function removeWorkDir(notesDir:string,id:string){
   await rm(target,{recursive:true,force:true});
  }catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
 }
+async function exists(path:string){
+ try{await lstat(path);return true;}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return false;throw e;}
+}
+// Called with the installation/catalog lock held. Archive receipt bytes rather
+// than delete history. Keep any live, uncertain or residual-work task in place.
+async function makeReceiptRoom(dir:string){
+ const p=await ensurePaths(dir),names=(await readdir(p.tasks)).filter(name=>name.endsWith('.json'));
+ if(names.some(name=>!uuid.test(name.slice(0,-5))))throw Error('invalid transcription receipt name');
+ const rows=await Promise.all(names.map(name=>readTask(dir,name.slice(0,-5))));
+ if(rows.some(row=>!['completed','failed','cancelled','interrupted'].includes(row.state)))
+  throw new ReadingTaskBusy('已有转写任务或待保存结果，请先处理。');
+ if(rows.length<MAX_ACTIVE_RECEIPTS)return;
+ rows.sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
+ await privateDirectory(p.history);
+ let count=rows.length;
+ for(const row of rows){
+  if(count<MAX_ACTIVE_RECEIPTS)break;
+  if(await exists(join(p.work,row.id)))continue;
+  const target=join(p.history,row.id+'.json');
+  if(await exists(target))throw Error('receipt history collision');
+  await rename(join(p.tasks,row.id+'.json'),target);count--;
+ }
+ if(count>=MAX_ACTIVE_RECEIPTS)throw new ReadingTaskBusy('任务收据含待清理记录，请先检查任务状态。');
+}
+
+type PendingNote=Omit<ReadingNote,'savedAt'>;
+type PendingPayload={schema:1;id:string;revision:string;note:PendingNote;sha256:string};
+async function pendingDirectory(dir:string,id:string){
+ if(!uuid.test(id))throw new ReadingTaskMissing();
+ const p=await ensurePaths(dir),target=join(p.work,id);
+ const stat=await lstat(target);
+ if(!stat.isDirectory()||stat.isSymbolicLink()||!uid(stat)||(stat.mode&0o077)!==0)throw Error('unsafe transcription work directory');
+ return target;
+}
+function pendingDigest(note:PendingNote){return createHash('sha256').update(JSON.stringify(note)).digest('hex');}
+async function readPending(dir:string,task:ReadingTranscriptionTask):Promise<PendingNote|null>{
+ let target:string,stat;
+ try{target=join(await pendingDirectory(dir,task.id),'pending-save.json');stat=await lstat(target);}
+ catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return null;throw e;}
+ if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||!uid(stat)||(stat.mode&0o077)!==0||stat.size>MAX_PENDING_BYTES)throw Error('unsafe pending transcription');
+ const data=JSON.parse(await readFile(target,'utf8')) as PendingPayload;
+ if(data.schema!==1||data.id!==task.id||data.revision!==task.revision||!data.note||pendingDigest(data.note)!==data.sha256)
+  throw Error('invalid pending transcription');
+ const note=validateReadingNote(data.note);
+ if(note.sourceKind!=='whisper'||note.key!==task.key||note.sourceUrl!==task.sourceUrl||note.title!==task.title||note.fileName!==task.fileName)
+  throw Error('pending transcription identity mismatch');
+ // Keep the checkpoint's exact original payload for archive validation.
+ return data.note;
+}
+async function writePending(dir:string,task:ReadingTranscriptionTask,result:LocalTranscriptionResult){
+ const work=await pendingDirectory(dir,task.id),target=join(work,'pending-save.json'),temp=join(work,randomUUID()+'.tmp');
+ const note=validateReadingNote({sourceKind:'whisper',sourceUrl:task.sourceUrl,title:task.title,fileName:task.fileName,
+  segments:result.segments,transcription:{engine:result.engine,engineVersion:result.engineVersion,model:result.model}});
+ const payload:PendingPayload={schema:1,id:task.id,revision:task.revision,note,sha256:pendingDigest(note)};
+ const bytes=Buffer.from(JSON.stringify(payload));if(bytes.length>MAX_PENDING_BYTES)throw Error('pending transcription too large');
+ if(await exists(target))throw Error('pending transcription already exists');
+ try{await writeFile(temp,bytes,{mode:0o600,flag:'wx',flush:true});await rename(temp,target);}
+ finally{await rm(temp,{force:true});}
+}
+async function discardCheckpointMedia(dir:string,task:ReadingTranscriptionTask){
+ // Only called once the validated checkpoint exists; do not remove its directory.
+ const work=await pendingDirectory(dir,task.id);
+ for(const name of ['input'+extname(task.fileName).toLowerCase(),'audio.wav','transcript.srt']){
+  try{await rm(join(work,name),{force:true});}catch{/* retained for final cleanup */}
+ }
+}
+function samePending(existing:ReadingNote,note:PendingNote){
+ const {savedAt:_,...actual}=existing;
+ return JSON.stringify(actual)===JSON.stringify(validateReadingNote(note));
+}
+async function completeSavedTask(dir:string,task:ReadingTranscriptionTask,existing:ReadingNote){
+ const done:ReadingTranscriptionTask={...task,state:'completed',phase:'complete',progress:100,segments:existing.segments?.length??0,
+  engineVersion:existing.transcription?.engineVersion,model:existing.transcription?.model,error:undefined,updatedAt:new Date().toISOString()};
+ await writeTask(dir,done);
+ try{await removeWorkDir(dir,task.id);await releaseLock(dir,task.id);}
+ catch{const warning={...done,error:'转写已完成，临时文件清理待检查。'};await writeTask(dir,warning);return warning;}
+ return done;
+}
+async function savePending(dir:string,revision:string,task:ReadingTranscriptionTask,note:PendingNote){
+ const lock=await inspectLock(dir);
+ if(lock.id!==task.id||revision!==task.revision)throw new ReadingTaskUnconfirmed('任务锁或安装版本已变更，保留结果等待人工检查。');
+ let saved:ReadingNote;
+ try{
+  const shelf=await archive(dir,revision),existing=shelf.rows.find(row=>row.key===task.key);
+  if(existing){
+   if(!samePending(existing,note))throw new Conflict();
+   saved=existing;
+  }else{
+   const next=await archive(dir,revision,{...note,confirmed:true,revision});
+   saved=next.rows[0];
+  }
+ }catch(error){
+  const pending:ReadingTranscriptionTask={...task,state:'pending-save',phase:'saving',progress:100,
+   error:error instanceof ArchiveCapacityExceeded?'资料库已达 24 MiB 上限，逐字稿已保留，腾出容量后仅重试保存。':
+    error instanceof Conflict?'资料已存在或发生冲突，逐字稿已保留，请核对后仅重试保存。':
+    '逐字稿已保留，归档失败，请检查资料库或存储权限后仅重试保存。',updatedAt:new Date().toISOString()};
+  await writeTask(dir,pending);
+  await discardCheckpointMedia(dir,task);
+  return pending;
+ }
+ // Archive commit is authoritative. A receipt write failure must leave the
+ // checkpoint intact so a later read can reconcile the exact saved content.
+ return completeSavedTask(dir,task,saved);
+}
+export async function retryReadingSave(store:FilesystemSupervisor,id:string){
+ if(registry.jobs.has(id)||registry.uploads.has(id))throw new ReadingTaskBusy('任务仍在运行，请稍候。');
+ return store.withReadingNotes(async(dir,revision)=>{
+  const task=await readTask(dir,id);
+  if(task.state==='completed')return finalizeCommittedTask(dir,revision,task);
+  if(task.state!=='pending-save')throw new ReadingTaskUnconfirmed('请先确认中断进程已停止。');
+  const note=await readPending(dir,task);
+  if(!note)throw new ReadingTaskUnconfirmed('待保存结果缺失，请检查私有存储。');
+  return savePending(dir,revision,task,note);
+ });
+}
 async function updateTask(store:FilesystemSupervisor,id:string,revision:string,patch:Partial<ReadingTranscriptionTask>){
  return store.withReadingNotes(async(dir,currentRevision)=>{
   if(currentRevision!==revision)throw Error('reading installation changed');
@@ -124,10 +245,9 @@ export async function reserveReadingTranscription(store:FilesystemSupervisor,met
   const shelf=await archive(dir,revision);
   if(shelf.rows.some((row:ReadingNote)=>row.key===source.key))throw new Conflict();
   const p=await ensurePaths(dir);
-  const existing=await readdir(p.tasks);
-  if(existing.filter(name=>name.endsWith('.json')).length>=100)throw Error('transcription task history capacity exceeded');
-  try{await lstat(p.lock);throw new ReadingTaskBusy('已有转写任务或待恢复任务。');}
+  try{await lstat(p.lock);throw new ReadingTaskBusy('已有转写任务、待保存结果或待恢复任务。');}
   catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+  await makeReceiptRoom(dir);
   const id=randomUUID(),workDir=join(p.work,id),inputName='input'+extname(metadata.fileName).toLowerCase(),inputPath=join(workDir,inputName);
   const now=new Date().toISOString();
   const task:ReadingTranscriptionTask={schema:1,id,revision,key:source.key,sourceUrl:source.url,title,fileName:metadata.fileName,
@@ -203,7 +323,7 @@ async function settleWithReadingNotes(store:FilesystemSupervisor,fn:(dir:string,
  }
 }
 async function runTask(store:FilesystemSupervisor,task:ReadingTranscriptionTask,workDir:string,controller:AbortController){
- let progressQueue=Promise.resolve(),progressError:unknown;
+ let progressQueue=Promise.resolve(),progressError:unknown,resultReady=false;
  try{
   await updateTask(store,task.id,task.revision,{state:'running',phase:'extracting',progress:null});
   const inputPath=join(workDir,task.inputName);
@@ -214,27 +334,30 @@ async function runTask(store:FilesystemSupervisor,task:ReadingTranscriptionTask,
    }).catch(error=>{progressError=error;controller.abort();});
   };
   const result=await transcribeLocalMedia(inputPath,task.fileName,workDir,onProgress,controller.signal);
+  resultReady=true;
   await progressQueue;
-  if(progressError)throw progressError;
-  await store.withReadingNotes(async(dir,revision)=>{
-   if(revision!==task.revision||controller.signal.aborted)throw Error('reading installation changed or task cancelled');
+  // If the progress observer failed after the engine produced a valid result,
+  // preserve it but defer archive writes to an explicit save retry.
+  await settleWithReadingNotes(store,async(dir,revision)=>{
+   if(revision!==task.revision)throw Error('reading installation changed');
    const current=await readTask(dir,task.id);
-   await writeTask(dir,{...current,state:'running',phase:'saving',progress:100,updatedAt:new Date().toISOString()});
-   await archive(dir,revision,{sourceKind:'whisper',sourceUrl:task.sourceUrl,title:task.title,fileName:task.fileName,
-    segments:result.segments,transcription:{engine:result.engine,engineVersion:result.engineVersion,model:result.model},
-    confirmed:true,revision});
-   const completed=await readTask(dir,task.id);
-   const done={...completed,state:'completed' as const,phase:'complete' as const,progress:100,segments:result.segments.length,
-    engineVersion:result.engineVersion,model:result.model,updatedAt:new Date().toISOString()};
-   await writeTask(dir,done);
-   let cleanupPending=false;
-   try{await removeWorkDir(dir,task.id);}catch{cleanupPending=true;}
-   try{await releaseLock(dir,task.id);}catch{cleanupPending=true;}
-   if(cleanupPending)await writeTask(dir,{...done,error:'转写已完成，临时文件清理待检查。'});
+   const lock=await inspectLock(dir);if(lock.id!==task.id)throw Error('transcription lock owner mismatch');
+   await writePending(dir,current,result);
+   const pending:ReadingTranscriptionTask={...current,state:'pending-save',phase:'saving',progress:100,
+    error:'转写结果已保留，等待保存。',updatedAt:new Date().toISOString()};
+   await writeTask(dir,pending);
+   if(controller.signal.aborted||progressError){await discardCheckpointMedia(dir,pending);return;}
+   const note=await readPending(dir,pending);
+   if(!note)throw Error('pending transcription missing');
+   await savePending(dir,revision,pending,note);
   });
  }catch(error){
   // Drain already-started progress updates before persisting a terminal receipt.
   await progressQueue;
+  // Once the engine has returned a validated result, never destructively
+  // finalize on catalog, checkpoint, disk or receipt failure. Even if the
+  // checkpoint could not be written, keep the original SRT for inspection.
+  if(resultReady){console.warn('reading transcription result retained; finalization requires inspection');return;}
   try{
    await settleWithReadingNotes(store,async(dir,revision)=>{
     if(revision!==task.revision)throw Error('reading installation changed');
@@ -266,7 +389,30 @@ export function launchReadingTranscription(store:FilesystemSupervisor,task:Readi
  registry.jobs.set(task.id,{controller,promise});return promise;
 }
 async function finalizeCommittedTask(dir:string,revision:string,task:ReadingTranscriptionTask){
- if(task.state!=='running'||task.phase!=='saving'||task.revision!==revision)return task;
+ if(task.revision!==revision||registry.jobs.has(task.id)||registry.uploads.has(task.id))return task;
+ if(task.state==='completed'){
+  const lock=await inspectLock(dir);if(lock.id!==task.id)return task;
+  const note=await readPending(dir,task);
+  let existing:ReadingNote|undefined;
+  try{existing=(await archive(dir,revision)).rows.find(row=>row.key===task.key);}catch{return task;}
+  // If the checkpoint has already been removed, the durable completed receipt
+  // plus the exact lock owner and archive identity authorize cleanup only.
+  if(!existing||existing.sourceKind!=='whisper'||(note?!samePending(existing,note):
+   existing.title!==task.title||existing.fileName!==task.fileName||existing.segments?.length!==task.segments||
+   existing.transcription?.engineVersion!==task.engineVersion||existing.transcription?.model!==task.model))return task;
+  return completeSavedTask(dir,task,existing);
+ }
+ if(task.state==='pending-save'){
+  const note=await readPending(dir,task);if(!note)return task;
+  let existing:ReadingNote|undefined;
+  try{existing=(await archive(dir,revision)).rows.find(row=>row.key===task.key);}catch{return task;}
+  if(existing&&samePending(existing,note)){
+   const lock=await inspectLock(dir);if(lock.id!==task.id)return task;
+   return completeSavedTask(dir,task,existing);
+  }
+  return task;
+ }
+ if(task.state!=='running'||task.phase!=='saving')return task;
  const shelf=await archive(dir,revision),existing=shelf.rows.find(row=>row.key===task.key&&row.sourceKind==='whisper');
  if(!existing)return task;
  const done={...task,state:'completed' as const,phase:'complete' as const,progress:100,segments:existing.segments?.length??0,
@@ -306,6 +452,14 @@ export async function recoverReadingTranscription(store:FilesystemSupervisor,id:
   if(task.state==='completed')return task;
   const lock=await inspectLock(dir);
   if(lock.id&&lock.id!==id)throw Error('transcription lock owner mismatch');
+  const note=await readPending(dir,task);
+  if(note){
+   if(lock.id!==id||task.revision!==revision)throw new ReadingTaskUnconfirmed('任务锁或安装版本已变更，保留结果等待人工检查。');
+   const pending:ReadingTranscriptionTask={...task,state:'pending-save',phase:'saving',progress:100,error:'转写结果已保留，请仅重试保存。',updatedAt:new Date().toISOString()};
+   await writeTask(dir,pending);await discardCheckpointMedia(dir,pending);return pending;
+  }
+  if(await exists(join((await ensurePaths(dir)).work,id,'transcript.srt')))
+   throw new ReadingTaskUnconfirmed('发现尚未确认的转写文件，已保留，请人工检查后处理。');
   await removeWorkDir(dir,id);
   const recovered={...task,state:'interrupted' as const,phase:'recovered' as const,progress:null,
    error:'已由用户确认进程停止，残留临时文件已清理。',updatedAt:new Date().toISOString()};

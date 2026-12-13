@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,rm,stat,writeFile} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,stat,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {archive,ArchiveCapacityExceeded} from '../archive.ts';
 import {setTimeout as delay} from 'node:timers/promises';
 import {withCatalogWriteLock} from '../../../src/supervisor/catalog-write-lock.ts';
 import {packDirectory} from '../../../packages/plugin-sdk/src/package.ts';
@@ -10,7 +12,7 @@ import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 import {
  ReadingTaskBusy,reserveReadingTranscription,writeBoundedReadingUpload,queueReadingTranscription,
  getReadingTranscription,listReadingTranscriptions,recoverReadingTranscription,failReadingTranscriptionUpload,
- launchReadingTranscription,cancelReadingTranscription
+ launchReadingTranscription,cancelReadingTranscription,retryReadingSave
 } from '../server/transcription.ts';
 
 const sourceUrl='https://www.bilibili.com/video/BV1234567890';
@@ -93,4 +95,125 @@ const fs=require('node:fs');if(process.argv.includes('--version')){console.log('
  await assert.rejects(stat(reserved.workDir),{code:'ENOENT'});
  const next=await reserveReadingTranscription(store,metadata);
  await failReadingTranscriptionUpload(store,next.task.id,next.workDir);
+});
+
+test('receipt capacity rotates oldest safe terminal receipts without deleting history or residual work',async t=>{
+ const {store}=await setup(t),metadata={sourceUrl,title:'收据容量',fileName:'sample.wav'};
+ const first=await reserveReadingTranscription(store,metadata);
+ await failReadingTranscriptionUpload(store,first.task.id,first.workDir);
+ const dir=await store.withReadingNotes(async dir=>dir),root=join(dir,'transcriptions'),tasks=join(root,'tasks');
+ const original=JSON.parse(await readFile(join(tasks,first.task.id+'.json'),'utf8'));
+ const ids:string[]=[],bytes:Buffer[]=[];
+ for(let i=0;i<99;i++){
+  const id=randomUUID(),date=new Date(Date.UTC(2020,0,1,0,i)).toISOString();
+  const data=Buffer.from(JSON.stringify({...original,id,createdAt:date,updatedAt:date}));
+  ids.push(id);bytes.push(data);await writeFile(join(tasks,id+'.json'),data,{mode:0o600,flag:'wx'});
+ }
+ // The oldest receipt still owns residual work and must not be moved.
+ await mkdir(join(root,'work',ids[0]),{mode:0o700});
+ await writeFile(join(root,'work',ids[0],'retained.txt'),'keep',{mode:0o600});
+ assert.equal((await readdir(tasks)).filter(x=>x.endsWith('.json')).length,100);
+ const next=await reserveReadingTranscription(store,metadata);
+ assert.equal((await readdir(tasks)).filter(x=>x.endsWith('.json')).length,100);
+ assert.deepEqual(await readFile(join(root,'history',ids[1]+'.json')),bytes[1]);
+ assert.deepEqual(await readFile(join(tasks,ids[0]+'.json')),bytes[0]);
+ assert.equal(await readFile(join(root,'work',ids[0],'retained.txt'),'utf8'),'keep');
+ assert.equal((await getReadingTranscription(store,ids[1])).id,ids[1]);
+ await failReadingTranscriptionUpload(store,next.task.id,next.workDir);
+});
+
+test('full archive retains verified result, restart recovery and save-only retry preserve history',async t=>{
+ const {store,root}=await setup(t);
+ const ffmpeg=join(root,'ffmpeg-save.cjs'),whisper=join(root,'whisper-save.cjs'),model=join(root,'model.bin'),calls=join(root,'engine-calls');
+ const wav=Buffer.alloc(46);
+ wav.write('RIFF',0);wav.writeUInt32LE(38,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
+ wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(16000,24);
+ wav.writeUInt32LE(32000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(2,40);
+ await writeFile(ffmpeg,'#!'+process.execPath+'\nrequire("node:fs").writeFileSync(process.argv.at(-1),Buffer.from('+JSON.stringify(wav.toString('base64'))+',"base64"));\n',{mode:0o700});
+ const transcript='1\n00:00:00,000 --> 00:00:00,001\n已验证中文逐字稿\n\n';
+ await writeFile(whisper,'#!'+process.execPath+'\nconst fs=require("node:fs");if(process.argv.includes("--version")){console.log("whisper.cpp version: 1.9.2");process.exit();}fs.appendFileSync('+JSON.stringify(calls)+',"1");fs.writeFileSync(process.argv[process.argv.indexOf("-of")+1]+".srt",'+JSON.stringify(transcript)+');\n',{mode:0o700});
+ await writeFile(model,Buffer.alloc(8*1024*1024),{mode:0o600});
+ for(const [key,value] of Object.entries({LIFEOS_FFMPEG_BIN:ffmpeg,LIFEOS_WHISPER_CLI:whisper,LIFEOS_WHISPER_MODEL:model})){
+  const saved=process.env[key];process.env[key]=value;
+  t.after(()=>{if(saved===undefined)delete process.env[key];else process.env[key]=saved;});
+ }
+ const dir=await store.withReadingNotes(async dir=>dir),archiveFile=join(dir,'notes-v1.json');
+ const legacy=(part:number,original:string,summary:string)=>({sourceKind:'biji',key:'BV1234567890:'+part,sourceUrl:sourceUrl+'?p='+part,title:'历史资料 '+part,
+  providerNoteId:'legacy-'+part,original,summary,savedAt:'2026-01-01T00:00:00.000Z'});
+ const rows=[2,3,4,5].map(part=>legacy(part,'甲'.repeat(1_500_000),'乙'.repeat(500_000)));
+ const tail=legacy(6,'x','摘要');rows.push(tail);
+ const target=24*1024*1024-64;
+ tail.original+='x'.repeat(target-Buffer.byteLength(JSON.stringify(rows)));
+ const full=Buffer.from(JSON.stringify(rows));assert.equal(full.length,target);
+ await writeFile(archiveFile,full,{mode:0o600});
+ const metadata={sourceUrl,title:'容量边界',fileName:'sample.wav'};
+ const {revision}=await store.withReadingNotes(archive);
+ await assert.rejects(store.withReadingNotes((d,rev)=>archive(d,rev,{sourceKind:'subtitle-file',sourceUrl,title:'超容量',fileName:'sample.srt',segments:[{startMs:0,endMs:1,text:'测试'}],confirmed:true,revision})),ArchiveCapacityExceeded);
+ assert.deepEqual(await readFile(archiveFile),full);
+ const reserved=await reserveReadingTranscription(store,metadata);
+ await writeBoundedReadingUpload(uploadRequest(wav),reserved.inputPath);
+ const queued=await queueReadingTranscription(store,reserved.task.id,reserved.task.revision);
+ await launchReadingTranscription(store,queued,reserved.workDir);
+ const pendingPath=join(reserved.workDir,'pending-save.json'),receipt=join(dir,'transcriptions','tasks',queued.id+'.json');
+ const reopened=new FilesystemSupervisor(root,undefined,undefined,500);
+ const pending=await getReadingTranscription(reopened,queued.id);
+ assert.equal(pending.state,'pending-save');assert.match(pending.error??'',/24 MiB/);
+ assert.equal(await readFile(calls,'utf8'),'1');
+ assert.equal((await stat(pendingPath)).mode&0o777,0o600);
+ const checkpoint=await readFile(pendingPath);
+ assert.deepEqual(await readFile(archiveFile),full);
+ await assert.rejects(stat(reserved.inputPath),{code:'ENOENT'});
+ await assert.rejects(reserveReadingTranscription(reopened,{...metadata,sourceUrl:sourceUrl+'?p=7'}),ReadingTaskBusy);
+ assert.equal((await retryReadingSave(reopened,queued.id)).state,'pending-save');
+ assert.deepEqual(await readFile(pendingPath),checkpoint);
+ // Model a process crash between the durable result and receipt transition.
+ await writeFile(receipt,JSON.stringify({...pending,state:'running',phase:'transcribing'}),{mode:0o600});
+ assert.equal((await getReadingTranscription(reopened,queued.id)).state,'unconfirmed');
+ assert.equal((await recoverReadingTranscription(reopened,queued.id,true)).state,'pending-save');
+ assert.deepEqual(await readFile(pendingPath),checkpoint);
+ // Corruption must fail closed; no engine call, archive write or cleanup.
+ const damaged=JSON.parse(checkpoint.toString('utf8'));damaged.sha256='0'.repeat(64);
+ await writeFile(pendingPath,JSON.stringify(damaged),{mode:0o600});
+ await assert.rejects(retryReadingSave(reopened,queued.id),/invalid pending transcription/);
+ assert.deepEqual(await readFile(archiveFile),full);
+ await writeFile(pendingPath,checkpoint,{mode:0o600});
+ // Fixture-only release of capacity; preserve one original legacy row.
+ const kept=[rows[0]];await writeFile(archiveFile,JSON.stringify(kept),{mode:0o600});
+ // Remove executable to prove the retry cannot use the engine again.
+ await rm(whisper);
+ const saved=await retryReadingSave(reopened,queued.id);
+ assert.equal(saved.state,'completed');
+ const shelf=await reopened.withReadingNotes(archive);
+ assert.equal(shelf.rows.length,2);assert.deepEqual(shelf.rows[1],kept[0]);
+ assert.match(shelf.rows[0].original,/已验证中文逐字稿/);
+ assert.equal(await readFile(calls,'utf8'),'1');
+ assert.equal((await retryReadingSave(reopened,queued.id)).state,'completed');
+ await assert.rejects(stat(reserved.workDir),{code:'ENOENT'});
+ await assert.rejects(stat(join(dir,'transcriptions','active.lock')),{code:'ENOENT'});
+});
+
+test('restart reconciles an exact committed checkpoint and preserves conflicting content',async t=>{
+ const {store,root}=await setup(t);
+ const reserved=await reserveReadingTranscription(store,{sourceUrl,title:'重启对账',fileName:'sample.wav'});
+ const task=await queueReadingTranscription(store,reserved.task.id,reserved.task.revision);
+ const dir=await store.withReadingNotes(async dir=>dir),receipt=join(dir,'transcriptions','tasks',task.id+'.json');
+ const note={sourceKind:'whisper',key:task.key,sourceUrl:task.sourceUrl,title:task.title,original:'[00:00:00.000 - 00:00:00.001] 已识别\n',
+  segments:[{startMs:0,endMs:1,text:'已识别'}],fileName:task.fileName,transcription:{engine:'whisper.cpp',engineVersion:'1.9.2',model:'model.bin'}};
+ const {createHash}=await import('node:crypto');
+ const pendingPath=join(reserved.workDir,'pending-save.json');
+ await writeFile(pendingPath,JSON.stringify({schema:1,id:task.id,revision:task.revision,note,sha256:createHash('sha256').update(JSON.stringify(note)).digest('hex')}),{mode:0o600});
+ await writeFile(receipt,JSON.stringify({...task,state:'pending-save',phase:'saving',progress:100}),{mode:0o600});
+ const reopened=new FilesystemSupervisor(root,undefined,undefined,500);
+ // A same-key but different archive row must not satisfy reconciliation.
+ await reopened.withReadingNotes((d,rev)=>archive(d,rev,{...note,segments:[{startMs:0,endMs:1,text:'不同内容'}],confirmed:true,revision:rev}));
+ assert.equal((await getReadingTranscription(reopened,task.id)).state,'pending-save');
+ assert.equal((await retryReadingSave(reopened,task.id)).state,'pending-save');
+ assert.equal((await stat(pendingPath)).isFile(),true);
+ // Test fixture only: simulate the exact archive commit before receipt update.
+ await rm(join(dir,'notes-v1.json'));
+ await reopened.withReadingNotes((d,rev)=>archive(d,rev,{...note,confirmed:true,revision:rev}));
+ assert.equal((await getReadingTranscription(reopened,task.id)).state,'completed');
+ assert.equal((await reopened.withReadingNotes(archive)).rows.length,1);
+ await assert.rejects(stat(reserved.workDir),{code:'ENOENT'});
+ await assert.rejects(stat(join(dir,'transcriptions','active.lock')),{code:'ENOENT'});
 });

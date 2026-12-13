@@ -5,11 +5,12 @@ import {parseVideoSource,verifyImportedNote} from './source.ts';
 import {formatTranscriptSegments,validateTranscriptSegments,type TranscriptSegment} from './subtitles.ts';
 export class InvalidImport extends Error {}
 export class Conflict extends Error {}
+export class ArchiveCapacityExceeded extends InvalidImport {}
 export type ReadingNote = {
   sourceKind: 'biji' | 'subtitle-file' | 'whisper'; key: string; sourceUrl: string; title: string; original: string;
   summary?: string; providerNoteId?: string; segments?: TranscriptSegment[]; fileName?: string; transcription?: {engine:'whisper.cpp';engineVersion:string;model:string}; savedAt: string;
 };
-function validate(raw:unknown):Omit<ReadingNote,'savedAt'>{
+export function validateReadingNote(raw:unknown):Omit<ReadingNote,'savedAt'>{
   try {
     if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error();
     const v=raw as Record<string,unknown>, source=parseVideoSource(typeof v.sourceUrl==='string'?v.sourceUrl:'');
@@ -42,7 +43,7 @@ async function read(file:string):Promise<ReadingNote[]>{
   const rows=JSON.parse(await readFile(file,'utf8'));
   if(!Array.isArray(rows))throw Error('invalid archive');
   return rows.map(row=>{
-    const note=row?.sourceKind==='subtitle-file'||row?.sourceKind==='whisper'?validate(row):validate({...row,sourceKind:'biji',observedUrl:row.sourceUrl,noteUrl:'https://www.biji.com/mine/notes/'+row.providerNoteId});
+    const note=row?.sourceKind==='subtitle-file'||row?.sourceKind==='whisper'?validateReadingNote(row):validateReadingNote({...row,sourceKind:'biji',observedUrl:row.sourceUrl,noteUrl:'https://www.biji.com/mine/notes/'+row.providerNoteId});
     if(note.key!==row.key||note.sourceUrl!==row.sourceUrl||new Date(row.savedAt).toISOString()!==row.savedAt)throw Error('invalid record');
     if(note.sourceKind==='biji'&&note.providerNoteId!==row.providerNoteId)throw Error('invalid provider record');
     return {...note,savedAt:row.savedAt};
@@ -54,12 +55,12 @@ export async function archive(dir:string,revision:string,input?:unknown){
   if(input===undefined)return {revision,rows};
   const body=input as {revision?:string;confirmed?:boolean};
   if(body?.revision!==revision||body.confirmed!==true)throw new Conflict();
-  const note=validate(input);
+  const note=validateReadingNote(input);
   // Legacy provider records remain readable; all new imports are local sources.
   if(note.sourceKind==='biji')throw new InvalidImport();
   if(rows.some(r=>r.key===note.key))throw new Conflict();
   rows.unshift({...note,savedAt:new Date().toISOString()});
-  const bytes=Buffer.from(JSON.stringify(rows));if(bytes.length>limit)throw new InvalidImport();
+  const bytes=Buffer.from(JSON.stringify(rows));if(bytes.length>limit)throw new ArchiveCapacityExceeded();
   const temp=join(dir,randomUUID()+'.tmp');
   try{await writeFile(temp,bytes,{mode:0o600,flag:'wx',flush:true});await rename(temp,file);}
   finally{await rm(temp,{force:true});}

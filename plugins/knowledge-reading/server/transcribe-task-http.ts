@@ -3,7 +3,7 @@ import {FilesystemSupervisor} from '@/src/supervisor/filesystem';
 import {checkLocalRequest,readBoundedBody,RequestError} from '@/src/supervisor/web-policy';
 import {
  ReadingTaskBusy,ReadingTaskMissing,ReadingTaskUnconfirmed,getReadingTranscription,
- cancelReadingTranscription,recoverReadingTranscription
+ cancelReadingTranscription,recoverReadingTranscription,retryReadingSave
 } from './transcription';
 
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -45,6 +45,8 @@ export async function POST(req:NextRequest,context:Context){
   guard(req,true);const {id}=await context.params;
   const bytes=await readBoundedBody(req,1024,'application/json');
   let value:unknown;try{value=JSON.parse(bytes.toString('utf8'));}catch{throw new RequestError(400,'恢复确认参数无效');}
+  if(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===1&&
+     (value as Record<string,unknown>).retrySave===true)return json({task:await retryReadingSave(store(),id)});
   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==1||
      (value as Record<string,unknown>).confirmedStopped!==true)throw new RequestError(400,'必须明确确认本机转写进程已经停止。');
   return json({task:await recoverReadingTranscription(store(),id,true)});

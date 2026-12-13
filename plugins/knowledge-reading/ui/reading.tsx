@@ -9,7 +9,7 @@ import styles from './reading.module.css';
 type Shelf={revision:string;rows:ReadingNote[]};
 type ImportMode='subtitle'|'whisper';
 type Lamp='idle'|'active'|'success'|'error'|'blocked';
-type TaskState='uploading'|'queued'|'running'|'completed'|'failed'|'cancelled'|'interrupted'|'unconfirmed';
+type TaskState='uploading'|'queued'|'running'|'completed'|'failed'|'cancelled'|'interrupted'|'unconfirmed'|'pending-save';
 type TranscriptionTask={id:string;key:string;sourceUrl:string;title:string;createdAt:string;updatedAt:string;fileName:string;state:TaskState;phase:string;progress:number|null;segments?:number;engineVersion?:string;model?:string;error?:string};
 async function readJson(url:string,init:RequestInit){
  for(let attempt=0;attempt<5;attempt++){
@@ -50,7 +50,7 @@ function elapsed(task:TranscriptionTask){const start=Date.parse(task.createdAt),
  return Number.isFinite(start)&&Number.isFinite(end)&&end>=start?((end-start)/1000).toFixed(1)+' 秒（最近收据）':undefined;
 }
 const phaseLabels:Record<string,string>={uploading:'上传到本机',queued:'等待启动',extracting:'正在提取音轨',transcribing:'Whisper 正在转写',saving:'正在保存逐字稿',complete:'已完成',recovered:'中断已清理'};
-const stateLabels:Record<TaskState,string>={uploading:'上传中',queued:'排队中',running:'运行中',completed:'已完成',failed:'失败',cancelled:'已取消',interrupted:'中断已清理',unconfirmed:'等待确认'};
+const stateLabels:Record<TaskState,string>={uploading:'上传中',queued:'排队中',running:'运行中',completed:'已完成',failed:'失败',cancelled:'已取消',interrupted:'中断已清理',unconfirmed:'等待确认','pending-save':'待保存'};
 export default function Reading(){
  const modal=useRef<HTMLDialogElement>(null);
  const [shelf,setShelf]=useState<Shelf>(),[error,setError]=useState(''),[busy,setBusy]=useState(false),[transcriptionBusy,setTranscriptionBusy]=useState(false);
@@ -97,7 +97,7 @@ export default function Reading(){
   return ()=>{active=false;if(timer)clearTimeout(timer);};
  },[task?.id,task?.state]);
  const rows=shelf?.rows??[],current=rows.find(n=>n.key===selected)??rows[0];
- const taskActive=Boolean(task&&['uploading','queued','running','unconfirmed'].includes(task.state));
+ const taskActive=Boolean(task&&['uploading','queued','running','unconfirmed','pending-save'].includes(task.state));
  function parsedSource(){try{return parseVideoSource(draft.sourceUrl);}catch{return null;}}
  const checked=Boolean(checkedKey&&parsedSource()?.key===checkedKey);
  const matchingTask=task&&task.key===parsedSource()?.key?task:null;
@@ -172,8 +172,24 @@ export default function Reading(){
    const res=await fetch('/api/knowledge-reading/transcribe/'+task.id,{method:'POST',
     headers:{'X-LifeOS-Reading':'1','Content-Type':'application/json'},body:JSON.stringify({confirmedStopped:true})});
    const data=await res.json();if(!res.ok)throw Error(data.error||'恢复失败');
-   setTask(data.task);notify('中断任务已清理，可重新提交。');
+   setTask(data.task);notify(data.task.state==='pending-save'?'转写结果已保留，请仅重试保存。':data.task.state==='completed'?'逐字稿已保存。':'中断任务已清理，可重新提交。');
   }catch(e){notify(e instanceof Error?e.message:'任务恢复失败。');}
+ }
+ async function retrySave(){
+  if(!task||task.state!=='pending-save'||busy||transcriptionBusy)return;
+  setBusy(true);
+  try{
+   const res=await fetch('/api/knowledge-reading/transcribe/'+task.id,{method:'POST',
+    headers:{'X-LifeOS-Reading':'1','Content-Type':'application/json'},body:JSON.stringify({retrySave:true})});
+   const data=await res.json();if(!res.ok)throw Error(data.error||'重试保存失败');
+   const next=data.task as TranscriptionTask;setTask(next);
+   if(next.state==='completed'){
+    notify('逐字稿已保存。');
+    try{const updated=await request();setShelf(updated);select(next.key);toggle(true);}
+    catch{notify('逐字稿已保存，资料库刷新失败，请重新加载。');}
+   }else notify(next.error||'转写结果仍保留，等待保存。');
+  }catch(e){notify(e instanceof Error?e.message:'保存结果未确认，请刷新后核对。');}
+  finally{setBusy(false);}
  }
  function field(key:keyof typeof empty,label:string,placeholder='',long=false){
   const props={required:true,disabled:busy||transcriptionBusy||taskActive,value:draft[key],placeholder,onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>{
@@ -208,7 +224,7 @@ export default function Reading(){
      <CollectionStage name="B 站已有字幕" state={checked?'blocked':'idle'} detail={checked?'尚未确认正式字幕读取接口授权；未执行远端探测。可导入授权字幕文件。':'等待链接校验'}/>
      <CollectionStage name="免费在线转写（Groq）" state={checked?'blocked':'idle'} detail={checked?'待确认免费账户和媒体外发授权，当前未调用云端接口。':'等待前序检查'}/>
      <CollectionStage name="本地字幕文件" state={subtitleState} detail={subtitleDetail}/>
-     <CollectionStage name="本机 Whisper" state={transcriptionBusy?'active':!matchingTask?(startFailure?'blocked':'idle'):matchingTask.state==='running'||matchingTask.state==='uploading'?'active':matchingTask.state==='completed'?'success':matchingTask.state==='failed'?'error':matchingTask.state==='unconfirmed'?'blocked':'idle'}
+     <CollectionStage name="本机 Whisper" state={transcriptionBusy?'active':!matchingTask?(startFailure?'blocked':'idle'):matchingTask.state==='running'||matchingTask.state==='uploading'?'active':matchingTask.state==='completed'?'success':matchingTask.state==='failed'?'error':['unconfirmed','pending-save'].includes(matchingTask.state)?'blocked':'idle'}
       detail={transcriptionBusy?'正在上传至本机':matchingTask?(matchingTask.error??(phaseLabels[matchingTask.phase]??matchingTask.phase)+' · '+stateLabels[matchingTask.state]):startFailure||'等待用户选择授权媒体并启动'}
       elapsed={matchingTask?elapsed(matchingTask):undefined} progress={matchingTask?.state==='running'?matchingTask.progress:undefined}/>
     </section>
@@ -239,6 +255,8 @@ export default function Reading(){
       {task.progress!==null&&<progress max={100} value={task.progress}/>}
       {task.segments!==undefined&&<p>已保存 {task.segments} 段逐字稿 · {task.model??''} · whisper.cpp {task.engineVersion??''}</p>}
       {task.error&&<p role="alert">{task.error}</p>}
+      {task.state==='pending-save'&&<><p>识别结果已保留。重试只写入资料库，不会重新运行 Whisper。</p>
+       <button type="button" className="btn primary" disabled={busy||transcriptionBusy} onClick={()=>void retrySave()}>{busy?'保存中…':'仅重试保存'}</button></>}
       {task.state==='running'&&<button type="button" className="btn" onClick={()=>void cancelTranscription()}>取消转写</button>}
       {task.state==='unconfirmed'&&<><p>上次服务中断，进程状态未知。请先在 macOS 活动监视器确认 ffmpeg 和 whisper-cli 已退出。</p>
        <button type="button" className="btn" onClick={()=>void recoverTranscription()}>确认进程已停止并恢复</button></>}
