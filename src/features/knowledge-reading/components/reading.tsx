@@ -10,14 +10,24 @@ type Shelf={revision:string;rows:ReadingNote[]};
 type ImportMode='biji'|'subtitle'|'whisper';
 type TaskState='uploading'|'queued'|'running'|'completed'|'failed'|'cancelled'|'interrupted'|'unconfirmed';
 type TranscriptionTask={id:string;key:string;fileName:string;state:TaskState;phase:string;progress:number|null;segments?:number;engineVersion?:string;model?:string;error?:string};
+async function readJson(url:string,init:RequestInit){
+ for(let attempt=0;attempt<5;attempt++){
+  const res=await fetch(url,init);
+  if(res.status===409&&attempt<4){await new Promise(resolve=>setTimeout(resolve,60*(attempt+1)));continue;}
+  const data=await res.json();if(!res.ok)throw Error(data.error||'读取失败');return data;
+ }
+ throw Error('资料库正在处理其他操作，请稍后重试。');
+}
 async function request(body?:object):Promise<Shelf>{
- const res=await fetch('/api/knowledge-reading',{cache:'no-store',method:body?'POST':'GET',
-  headers:{'X-LifeOS-Reading':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
- const data=await res.json();if(!res.ok)throw Error(data.error||'读取失败');return data;
+ const init:RequestInit={cache:'no-store',method:body?'POST':'GET',
+  headers:{'X-LifeOS-Reading':'1','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined};
+ if(!body)return readJson('/api/knowledge-reading',init);
+ const res=await fetch('/api/knowledge-reading',init),data=await res.json();
+ if(!res.ok)throw Error(data.error||'保存失败');return data;
 }
 async function latestTask():Promise<TranscriptionTask|null>{
- const res=await fetch('/api/knowledge-reading/transcribe',{cache:'no-store',headers:{'X-LifeOS-Reading':'1'}});
- const data=await res.json();if(!res.ok)throw Error(data.error||'任务读取失败');return data.task??null;
+ const data=await readJson('/api/knowledge-reading/transcribe',{cache:'no-store',headers:{'X-LifeOS-Reading':'1'}});
+ return data.task??null;
 }
 type CapturedNote={title:string;original:string;summary:string;noteUrl:string};
 function decodeCapture(raw:string):CapturedNote{
@@ -42,12 +52,10 @@ export default function Reading(){
   let active=true;
   // Both endpoints acquire the fail-fast catalog lock. Read them sequentially.
   void (async()=>{
-   try{
-    const s=await request();if(!active)return;setShelf(s);
-   }catch(e){if(active)setError(e instanceof Error?e.message:'资料库读取失败');return;}
-   try{
-    const t=await latestTask();if(active)setTask(t);
-   }catch(e){if(active)notify(e instanceof Error?e.message:'任务状态读取失败');}
+   try{const s=await request();if(active)setShelf(s);}
+   catch(e){if(active)setError(e instanceof Error?e.message:'资料库读取失败');}
+   try{const t=await latestTask();if(active)setTask(t);}
+   catch(e){if(active)notify(e instanceof Error?e.message:'任务状态读取失败');}
    finally{if(active)setTaskLoaded(true);}
   })();
   return ()=>{active=false;};

@@ -37,7 +37,7 @@ pnpm plugin:pack plugins/knowledge-reading/host-package .lifeos/exports/reading-
 Homebrew 环境可安装 FFmpeg 与 whisper.cpp：
 
 ```sh
-brew install ffmpeg whisper-cpp
+brew install ffmpeg whisper.cpp
 command -v ffmpeg
 command -v whisper-cli
 ```

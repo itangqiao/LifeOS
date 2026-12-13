@@ -110,3 +110,7 @@ P0 运行 Foundation 测试与 1440×900 浅色 Chromium 虚构数据脚本，�
 - 复核 SRT 时间戳、分段、中文准确率；记录音轨提取耗时、转写耗时、峰值内存、CPU/GPU、温度与模型。
 - 实测主动取消、超时、损坏媒体、无音轨、缺模型、插件停用/卸载、服务重启、未完成任务恢复和残留清理。
 - 当前执行环境没有用户 Mac 终端访问权限。Mac L3 通过前保持独立分支，不创建 PR、不合并 main。
+## 2026-12-13 · 初始化锁竞争补充修复
+
+- `reading.tsx` 的资料库 GET 与最近任务 GET 共用插件安装目录 fail-fast lock；首次加载期间其它插件管理请求可能短暂占锁，返回 409。增加仅针对 GET 的 5 次有界退避重试（60/120/180/240 ms），POST 写入不重试；即使资料库读取失败，task hydration 的 finally 仍会完成，避免 taskLoaded 永久卡住。
+- Homebrew 公式当前名称为 `whisper.cpp`，安装命令为 `brew install ffmpeg whisper.cpp`；执行文件仍为 `whisper-cli`。

@@ -337,3 +337,8 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 - 真实 CI 49056913849：core、scope、OCI、application 全部成功。真实桌面 Chromium 验证原有 Biji 桥接、字幕上传/解析/保存/reload、本机 WAV 上传、缺少本机工具配置时生成失败收据，以及页面刷新后读取任务状态。1440×900 浅色截图已下载检查。
 - CI 的本机 Whisper 路径故意未执行：GitHub runner 未安装用户模型与本机 FFmpeg/whisper-cli；缺少配置时的失败与恢复路径已验证。没有真实 ASR 准确率、Mac 耗时、内存、温度、取消中的实际子进程及真实媒体成功转写证据。
 - Mac L3 尚未完成。下一步：在用户 Mac 安装 ffmpeg/whisper.cpp，下载模型并设置 LIFEOS_FFMPEG_BIN、LIFEOS_WHISPER_CLI、LIFEOS_WHISPER_MODEL；运行真实合法媒体样本，验收进度、SRT、取消、重启恢复、临时文件清理、CPU/内存/温度与准确率。无用户 Mac 终端访问权限，不能代替执行。通过后再创建独立 Draft PR。禁止 B 站远端自动下载、未公开接口抓取、Cookie 读取、GPT 加工和提前合并。
+
+## 2026-12-13 · 资料库初始化并发修复
+
+- 文档提交后的 CI 49057245440 暴露：知识精读首次加载时，资料库 GET 与任务状态 GET 之外的插件管理请求也会竞争同一 fail-fast catalog lock；一次 409 会使初始 shelf 读取失败，添加按钮持续禁用。现为知识精读 GET 读取增加有界 409 重试，并确保任务状态 hydration 的 finally 始终完成。POST 保存请求不自动重试，保留冲突保护。
+- Homebrew 当前 whisper.cpp formula 使用 `brew install whisper.cpp`；README 已更正旧名称。
