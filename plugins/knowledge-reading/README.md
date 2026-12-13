@@ -23,7 +23,7 @@ pnpm plugin:pack plugins/knowledge-reading/host-package .lifeos/exports/reading-
 
 ## 本地 Whisper 转写（P0.2）
 
-本地转写引擎使用用户自行安装的 ffmpeg 与 whisper.cpp。模型由用户自行下载并配置，LifeOS 不自动下载模型，不上传媒体文件，不调用 GPT。当前执行器首版已完成固定参数、权限校验、网络协议限制、3 小时媒体上限、进度解析、超时和取消基础能力；API 任务管理与 UI 尚未交付。
+本地转写引擎使用用户自行安装的 ffmpeg 与 whisper.cpp。模型由用户自行下载并配置，LifeOS 不自动下载模型，不上传媒体文件，不调用 GPT。当前版本已接入本机媒体上传、持久化任务、进度、取消、失败状态和中断恢复 UI。真实 Mac Whisper 成功转写仍待 L3 验收。
 
 环境变量（配置在本机 .env.local，不提交到仓库）：
 
@@ -32,3 +32,26 @@ pnpm plugin:pack plugins/knowledge-reading/host-package .lifeos/exports/reading-
 - LIFEOS_WHISPER_MODEL：ggml 模型文件绝对路径。
 
 用户需要选择自己有权使用的本地媒体文件。LifeOS 不下载 B 站视频，也不访问 B 站未公开字幕接口。
+### 本机安装与启动
+
+Homebrew 环境可安装 FFmpeg 与 whisper.cpp：
+
+```sh
+brew install ffmpeg whisper-cpp
+command -v ffmpeg
+command -v whisper-cli
+```
+
+将上述命令返回的绝对路径，以及自行下载的 ggml 模型绝对路径写入本机 `.env.local`：
+
+```dotenv
+LIFEOS_FFMPEG_BIN=/absolute/path/to/ffmpeg
+LIFEOS_WHISPER_CLI=/absolute/path/to/whisper-cli
+LIFEOS_WHISPER_MODEL=/absolute/path/to/ggml-small.bin
+```
+
+重启 LifeOS 后，在「知识精读 → 添加链接 → 本机转写」选择本地媒体文件。支持 MP4/MOV/M4V/MKV/WebM/AVI 与 MP3/M4A/WAV/FLAC/OGG/OPUS/AAC；单文件最多 512 MiB，最多处理前三小时。LifeOS 只处理用户主动选择的本机文件。
+
+任务失败时查看界面给出的配置或媒体错误。服务重启后任务显示「等待确认」；先在 macOS 活动监视器确认 ffmpeg 和 whisper-cli 已退出，再执行恢复清理。模型与媒体文件由用户自行管理，LifeOS 不自动下载模型或 B 站视频，不调用 GPT。
+
+远端 CI 已验证上传、缺少本机配置时的失败收据和刷新后状态持久化。真实 Mac 媒体识别准确率、耗时、内存、温度、主动取消与恢复仍待本机 L3 验收。

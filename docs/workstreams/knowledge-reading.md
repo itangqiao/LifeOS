@@ -90,3 +90,23 @@ P0 运行 Foundation 测试与 1440×900 浅色 Chromium 虚构数据脚本，�
 - 官方 CLI 当前文档确认 --print-progress 通过 stderr 输出 progress = NN%，支持 SRT 输出；README 明确 CLI 输入需要 16-bit WAV，并给出 FFmpeg 转换方案。LifeOS 固定 FFmpeg 将用户本机媒体转换为 16 kHz、单声道、16-bit PCM WAV，再由 whisper-cli 输出 SRT；进度来自真实 CLI 回调，不估算百分比。
 - 执行器固定二进制路径来自本机环境变量，校验 realpath、常规文件、owner、权限、硬链接及模型体积；spawn shell=false，参数由宿主生成，FFmpeg 只允许 file 协议并限制首条音轨与最长 3 小时，进程输出有界、支持进度解析、超时和 AbortSignal 取消。模型不自动下载，媒体不上传云端。
 - 首次 CI 49054247667 发现 whisper metadata 版本正则转义错误、ProcessEnv 类型需要 NODE_ENV，以及漏导入 path.join；均已精确修复。后续还需 API 上传流、持久任务收据、取消/中断恢复、档案保存和 UI 接入。
+## P0.2 本机转写任务闭环（2026-12-13）
+
+### 已实现
+- `src/supervisor/knowledge-reading-transcriber.ts`：固定宿主调用 FFmpeg/whisper-cli；校验二进制与模型路径、owner、权限、硬链接和体积；FFmpeg 仅允许 file 协议，抽取第一条音轨，转换为 16 kHz mono PCM16 WAV；whisper-cli `-l auto -t 4 -osrt -of ... -pp`。进程使用 shell=false、最小环境、有限输出、进度解析、超时与 AbortSignal 取消。
+- `src/supervisor/knowledge-reading-transcription.ts`：流式媒体上传（512 MiB 上限）、单任务锁、私有工作目录、原子任务收据、进度更新、取消、失败清理、重启后 unconfirmed 状态与显式恢复。恢复会校验锁/目录权限，用户确认进程停止后才清理残留文件。
+- API：POST/GET `/api/knowledge-reading/transcribe`；GET/DELETE/POST recover `/api/knowledge-reading/transcribe/[id]`。所有写操作与状态读取限制同源 loopback，并通过插件安装锁检查生命周期。
+- UI：新增「本机转写」Tab，支持用户选择本地媒体、上传状态、真实进度、取消、失败详情及中断恢复；完成后自动存入资料库。任务与档案持久化，页面刷新后可读取最近任务。
+- 档案新增 `sourceKind=whisper`，保存 `whisper.cpp` 版本、模型名、原始媒体文件名与带时间戳段落。完成状态与档案提交间提供崩溃后对账。
+- CI 49056913849 全部必要门禁通过；Chromium 实测字幕闭环、本机媒体上传与缺少工具配置的失败收据、刷新后状态持久化。真实 Whisper 成功转写尚未在 CI 执行。
+
+### 本机运行配置
+- 安装本机 FFmpeg 与 whisper.cpp；模型由用户从官方来源自行下载，LifeOS 不自动下载。`.env.local` 设置 `LIFEOS_FFMPEG_BIN`、`LIFEOS_WHISPER_CLI`、`LIFEOS_WHISPER_MODEL` 三个绝对路径。
+- 支持 MP4/MOV/M4V/MKV/WebM/AVI 与 MP3/M4A/WAV/FLAC/OGG/OPUS/AAC。最大 512 MiB，最多处理前三小时。用户自行选择有权使用的本地文件；LifeOS 不下载 B 站视频、不抓取未公开字幕接口、不上传第三方、不调用 GPT。
+- 进程重启后任务标为等待确认。用户需先在 macOS 活动监视器确认 ffmpeg 和 whisper-cli 已退出，再点击恢复清理残留文件。任务完成后自动清理音视频临时文件，保留字幕档案和任务收据。
+
+### Mac L3 待验收
+- 真实本机 ffmpeg/whisper-cli/model 配置检查；至少一份用户有权使用的真实中文媒体端到端转写。
+- 复核 SRT 时间戳、分段、中文准确率；记录音轨提取耗时、转写耗时、峰值内存、CPU/GPU、温度与模型。
+- 实测主动取消、超时、损坏媒体、无音轨、缺模型、插件停用/卸载、服务重启、未完成任务恢复和残留清理。
+- 当前执行环境没有用户 Mac 终端访问权限。Mac L3 通过前保持独立分支，不创建 PR、不合并 main。

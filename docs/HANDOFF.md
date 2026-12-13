@@ -328,3 +328,12 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 - 已新增 src/supervisor/knowledge-reading-transcriber.ts：仅从本机环境读取 ffmpeg、whisper-cli 和模型绝对路径；检查真实文件、owner、权限、硬链接和模型大小；固定 FFmpeg 参数并限制 file 协议、单音轨、16 kHz 单声道 PCM WAV、3 小时输入上限；whisper-cli 固定 -l auto -t 4 -osrt -of ... -pp，不使用 shell、不继承完整环境变量、不自动下载模型、不联网调用 AI。
 - 支持本地用户选择的 MP4/MOV/MKV/WebM/AVI 与常见音频文件；上传/API/任务状态及 UI 尚未接入。执行器要求 LIFEOS_FFMPEG_BIN、LIFEOS_WHISPER_CLI、LIFEOS_WHISPER_MODEL，CI 使用 Node 子进程替身验证参数、进度、输出限制、超时与取消。
 - archive.ts 已增加 sourceKind=whisper 与引擎版本/模型元数据的持久化类型。首次 CI 49054247667 定位到版本号校验正则转义错误及执行器的 TypeScript 环境类型/路径导入问题；本提交修正三项。
+## 2026-12-13 · P0.2 本机转写任务闭环与远端验收
+
+- 当前分支 feat/knowledge-reading-p0，集成基线 main d421f8b，最新已核验提交 34866f5。没有创建 PR、没有合并 main。该分支包含 main 合入、P0.1 字幕文件导入和 P0.2 本地 Whisper 执行器、任务 API 与 UI。
+- P0.1：SRT/WebVTT/BCC JSON 本地解析，时间戳统一、8 MiB 文件上限、50,000 段/24 小时/1.8M 字符限制；私有档案、BV+分P 去重；资料库可阅读字幕与 Biji/Whisper 来源。真实 Chromium 验证上传、预览、确认保存和 reload 持久化。
+- P0.2：本机 FFmpeg 将用户选中的媒体转成 16 kHz mono PCM16 WAV；whisper-cli 输出 SRT 与真实进度。固定绝对二进制/模型路径，owner/权限/硬链接校验，shell=false，环境变量最小化，FFmpeg file 协议白名单，512 MiB 文件上限、最长前三小时、4 线程、进程输出上限、20 分钟音轨提取超时、6 小时转写超时及取消。
+- 任务系统：本地持久化收据、单任务锁、进度、取消、失败状态、重启后 unconfirmed 恢复。恢复操作要求用户先在活动监视器确认 ffmpeg/whisper-cli 已退出；恢复后清理临时媒体并保留收据。archive 新增 sourceKind=whisper、引擎版本/模型/段数。API 仅允许同源 loopback。
+- 真实 CI 49056913849：core、scope、OCI、application 全部成功。真实桌面 Chromium 验证原有 Biji 桥接、字幕上传/解析/保存/reload、本机 WAV 上传、缺少本机工具配置时生成失败收据，以及页面刷新后读取任务状态。1440×900 浅色截图已下载检查。
+- CI 的本机 Whisper 路径故意未执行：GitHub runner 未安装用户模型与本机 FFmpeg/whisper-cli；缺少配置时的失败与恢复路径已验证。没有真实 ASR 准确率、Mac 耗时、内存、温度、取消中的实际子进程及真实媒体成功转写证据。
+- Mac L3 尚未完成。下一步：在用户 Mac 安装 ffmpeg/whisper.cpp，下载模型并设置 LIFEOS_FFMPEG_BIN、LIFEOS_WHISPER_CLI、LIFEOS_WHISPER_MODEL；运行真实合法媒体样本，验收进度、SRT、取消、重启恢复、临时文件清理、CPU/内存/温度与准确率。无用户 Mac 终端访问权限，不能代替执行。通过后再创建独立 Draft PR。禁止 B 站远端自动下载、未公开接口抓取、Cookie 读取、GPT 加工和提前合并。
