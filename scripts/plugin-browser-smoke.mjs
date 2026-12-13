@@ -410,4 +410,8 @@ try{
   console.log('AI intelligence independent plugin browser lifecycle passed (deterministic fixture)');
  }
 
+ if(process.env.LIFEOS_DATA_DIR && process.env.LIFEOS_PLUGIN_HOME===join(process.env.LIFEOS_DATA_DIR,'plugin-store')){
+  const {readingSmoke}=await import('../plugins/knowledge-reading/tests/browser.mjs');
+  await readingSmoke(page,install,openRowMenu);
+ }
 }finally{try{if(browser)await browser.close();}finally{probe.closeAllConnections();await new Promise(resolve=>probe.close(resolve));}}

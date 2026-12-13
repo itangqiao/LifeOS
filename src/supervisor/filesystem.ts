@@ -12,6 +12,10 @@ import { planCatalogActivation } from './catalog-activation.ts';
 import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
 import { acquireStaticStoreLock } from './static-store-lock.ts';
 
+import {assertReadingRuntimeIdle,builtinPipe,openReadingRuntime,type ReadingRuntimeSnapshot} from './builtin-pipe.mjs';
+import {readingPackage,stageBuiltinReading,ReadingRuntimeUnavailable} from './builtin-registration.ts';
+export {ReadingRuntimeUnavailable};
+
 type Receipt={manifest:PluginManifest; installation:string; desiredEnabled:boolean; stateVersion:string};
 export type PluginStatus={manifest:PluginManifest; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
 export type ActivationSnapshot={plugins:PluginManifest[]; statuses:PluginStatus[]; token:string};
@@ -27,6 +31,10 @@ function snapshot(records:Receipt[]):ActivationSnapshot{
 }
 export type UninstallPlan={id:string; affected:string[]; blockers:string[]; businessData:string[]; token:string};
 type Decision={token:string; data:'keep'|'purge'; confirmPurge?:string};
+export class ReadingLifecycleConflict extends Error{
+  constructor(){super('请先取消知识精读转写，或确认进程停止后恢复任务；若有待保存结果，请先保存。');}
+}
+
 const key=(id:string)=>createHash('sha256').update(id).digest('hex');
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 async function exists(p:string){try{await lstat(p);return true;}catch(e){if(missing(e))return false;throw e;}}
@@ -86,6 +94,53 @@ export class FilesystemSupervisor{
         assertSupportedCatalog(all);
         return fn(root,all);
       });
+    });
+  }
+  // Caller holds the same catalog lock as reading task admission. An existing
+  // lock can own a live child, terminal cleanup, or a retained save checkpoint.
+  // Do not wait for finalization here: it also needs the catalog lock.
+  private async assertReadingLifecycleIdle(root:string,id:string){
+    if(id!=='knowledge.reading')return;
+    const runtime=join(root,'installed',key(id),'runtime');
+    if(await exists(runtime)){
+      await directory(runtime);
+      try{await assertReadingRuntimeIdle(runtime);}catch{throw new ReadingLifecycleConflict();}
+    }
+    const base=join(root,'business',key(id));
+    const notes=join(base,'notes'),transcriptions=join(notes,'transcriptions');
+    for(const path of [base,notes,transcriptions]){
+      if(!await exists(path))return;
+      await directory(path);
+    }
+    if(await exists(join(transcriptions,'active.lock')))throw new ReadingLifecycleConflict();
+  }
+  // Fixed host operation under the same locks as activation and removal.
+  withReadingNotes<T>(fn:(directory:string,revision:string,openRuntime:(expectedRevision:string,recovery?:boolean)=>Promise<ReadingRuntimeSnapshot>)=>Promise<T>){
+    return this.mutate(async(root,all)=>{
+      const row=all.find(r=>r.source==='static'&&r.manifest.id==='knowledge.reading');
+      const m=row?.manifest, resource=m?.resources[0];
+      if(!row?.desiredEnabled||!m||m.kind!=='native'||m.version!=='0.1.0'||m.parent||
+         m.dependencies.length||m.capabilities.length||m.entrypoints.ui!=='dist/index.html'||
+         m.resources.length!==1||resource?.kind!=='file'||resource.key!=='notes'||resource.retention!=='business')
+        throw Error('reading installation inactive');
+      await this.checkRetainedBusiness(root,m);
+      const notes=join(root,'business',key(m.id),'notes');
+      for(const path of [dirname(dirname(notes)),dirname(notes),notes]){
+        await directory(path);
+        const stat=await lstat(path);
+        if((stat.mode&0o077)||(process.getuid&&stat.uid!==process.getuid()))throw Error('unsafe reading directory');
+      }
+      let locked=true;
+      try{
+        return await fn(notes,row.revision,async (expectedRevision,recovery=false)=>{
+          if(!locked||expectedRevision!==row.revision)throw new ReadingRuntimeUnavailable();
+          try{
+            const runtime=join(root,'installed',key(m.id),'runtime');
+            if(recovery!==true)await assertReadingRuntimeIdle(runtime);
+            return await openReadingRuntime(runtime,row.revision);
+          }catch{throw new ReadingRuntimeUnavailable();}
+        });
+      }finally{locked=false;}
     });
   }
   /** Fixed first-party family archive, compatible with the already installed
@@ -153,6 +208,7 @@ export class FilesystemSupervisor{
       if(enabled&&s.blockedBy.length)throw Error('inactive dependencies: '+s.blockedBy.join(', '));
       const activation=planCatalogActivation(all,{id,enabled,revision:r.installation+':'+r.stateVersion});
       if(!enabled){
+        if(r.desiredEnabled)await this.assertReadingLifecycleIdle(root,id);
         const affected=new Set(activation.reconcileOnDisable);
         const managed=all.filter(x=>x.source==='managed'&&affected.has(x.manifest.id));
         if(managed.length){
@@ -257,7 +313,20 @@ export class FilesystemSupervisor{
       return snapshot(records.map(x=>x===r?next:x));
     });
   }
+  async readingBuiltinDetails(snapshot?:ActivationSnapshot){
+    const {sha256}=await readingPackage(),s=snapshot??await this.status();
+    return {id:builtinPipe.id,availableVersion:builtinPipe.version,
+      installedVersion:s.plugins.find(m=>m.id===builtinPipe.id)?.version??null,token:s.token,sha256};
+  }
+  async installBuiltinReading(token:string,sha256:string){
+    const p=await readingPackage();
+    if(typeof token!=='string'||p.sha256!==sha256)throw Error('stale activation state; refresh plugin list');
+    return this.#install(p.bytes,token,true);
+  }
   async install(bytes:Buffer,expectedToken?:string){
+    return this.#install(bytes,expectedToken,false);
+  }
+  async #install(bytes:Buffer,expectedToken:string|undefined,builtinReading:boolean){
     const pkg=decodePackage(bytes),m=pkg.manifest;supported(m);
     if(m.id.startsWith('managed.'))throw Error('unsupported runtime, capability or resource: managed namespace reserved');
     return this.mutate(async (root,all)=>{
@@ -285,7 +354,9 @@ export class FilesystemSupervisor{
           await writeFile(target,Buffer.from(f.content,'base64'),{flag:'wx',mode:0o600});
         }
         for(const r of m.resources.filter(r=>r.retention==='runtime'))await mkdir(join(staged,'runtime',r.kind,r.key),{recursive:true,mode:0o700});
-        await writeJson(join(staged,'receipt.json'),{manifest:m,installation:randomUUID(),desiredEnabled:false,stateVersion:randomUUID()});
+        const installation=randomUUID();
+        if(builtinReading)await stageBuiltinReading(stage,staged,installation);
+        await writeJson(join(staged,'receipt.json'),{manifest:m,installation,desiredEnabled:false,stateVersion:randomUUID()});
         if(createData){
           await mkdir(stagedData,{mode:0o700});
           await writeJson(join(stagedData,'owner.json'),{signature:signature(m)});
@@ -315,6 +386,7 @@ export class FilesystemSupervisor{
         const r=records.find(x=>x.manifest.id===id);
         if(!r||r.desiredEnabled)throw Error('disabled static target required: '+id);
         await this.checkRetainedBusiness(root,r.manifest);
+        await this.assertReadingLifecycleIdle(root,id);
       }
     });
   }
@@ -330,6 +402,7 @@ export class FilesystemSupervisor{
       if(plan.blockers.length||plan.affected.length!==1||plan.affected[0]!==id)throw Error('journal static step must remove one unblocked leaf');
       const record=records.find(r=>r.manifest.id===id)!;
       await this.checkRetainedBusiness(root,record.manifest);
+      await this.assertReadingLifecycleIdle(root,id);
       await transact(root,'uninstall',[{area:'installed',key:key(id)}]);
       return {id,retained:plan.businessData};
     });
@@ -362,6 +435,7 @@ export class FilesystemSupervisor{
       if(decision.data==='purge'&&decision.confirmPurge!==id)throw Error('second confirmation required: confirm exact plugin ID');
       const graph=planCatalogWrite(all,{action:'uninstall',id});
       if(graph.affected.length!==plan.affected.length||graph.affected.some(x=>!plan.affected.includes(x)))throw Error('cross-registry uninstall requires coordinated transaction');
+      for(const target of plan.affected)await this.assertReadingLifecycleIdle(root,target);
       await transact(root,'uninstall',[
         ...plan.affected.map(target=>({area:'installed' as const,key:key(target)})),
         ...(decision.data==='purge'?plan.businessData.map(target=>({area:'business' as const,key:key(target)})):[])

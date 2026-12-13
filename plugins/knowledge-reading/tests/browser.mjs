@@ -1,0 +1,240 @@
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+import {writeFileSync,mkdirSync,rmdirSync,existsSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+
+// Fault only the exact knowledge-reading endpoints, with no access to user data.
+export async function readingRetrySmoke(page,base){
+  const path=base+'/api/knowledge-reading',transcribe=path+'/transcribe';
+  let reads=0,writes=0,taskReads=0,saveRetries=0,mode='transient';
+  const pending={id:'00000000-0000-4000-8000-000000000001',key:'BV1234567892:1',sourceUrl:'https://www.bilibili.com/video/BV1234567892',title:'待保存示例',fileName:'sample.wav',state:'pending-save',phase:'saving',progress:100,error:'逐字稿已保留',createdAt:'2026-12-13T00:00:00.000Z',updatedAt:'2026-12-13T00:00:01.000Z'};
+  const read=async route=>{
+    if(route.request().method()!=='GET'){
+      writes++;
+      return route.fulfill({status:503,json:{error:'测试写入未确认'}});
+    }
+    reads++;
+    if(mode==='persistent'||(mode==='transient'&&reads===1)){
+      return route.fulfill({status:503,contentType:'text/plain',body:'temporary service unavailable'});
+    }
+    return route.fulfill({json:{revision:'fixture',rows:[]}});
+  };
+  const task=async route=>{
+    assert.equal(route.request().method(),'GET');
+    taskReads++;
+    return route.fulfill({json:{task:mode==='pending'?pending:null}});
+  };
+  const retryPath=transcribe+'/'+pending.id;
+  const retrySave=async route=>{
+    assert.equal(route.request().method(),'POST');
+    assert.deepEqual(route.request().postDataJSON(),{retrySave:true});
+    saveRetries++;
+    return route.fulfill({json:{task:{...pending,state:'completed',phase:'complete',error:undefined}}});
+  };
+  await page.route(path,read);
+  await page.route(transcribe,task);
+  await page.route(retryPath,retrySave);
+  try{
+    const panel=page.getByRole('region',{name:'知识精读'});
+    const add=panel.getByRole('button',{name:'添加链接',exact:true});
+    const retry=panel.getByRole('button',{name:'重试读取资料库',exact:true});
+    await page.goto(base+'/apps/knowledge.reading');
+    await add.click();
+    const dialog=page.getByRole('dialog',{name:'导入视频笔记'});
+    await dialog.waitFor();
+    assert.equal(reads,2,'a transient 503 should recover after a bounded GET retry');
+    assert.equal(taskReads,1,'read task state only after shelf success');
+    assert.equal(await retry.count(),0);
+    assert.equal(writes,0);
+    await dialog.getByRole('button',{name:'取消'}).click();
+
+    mode='persistent';
+    await page.reload();
+    await retry.waitFor();
+    assert.match(await panel.getByRole('alert').textContent(),/资料库读取失败/);
+    assert.equal(await add.isDisabled(),true);
+    assert.equal(reads,7,'persistent 503 must stop after five GET attempts');
+    assert.equal(taskReads,1,'a failed shelf must not continue initial reads');
+    assert.equal(writes,0);
+
+    mode='ready';
+    await retry.click();
+    await add.click();
+    await dialog.waitFor();
+    assert.equal(await retry.count(),0);
+    assert.equal(reads,8);
+    assert.equal(taskReads,2);
+    assert.equal(writes,0,'manual retry must remain read-only');
+
+    await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
+    await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
+    await dialog.getByRole('button',{name:'检查链接'}).click();
+    await dialog.getByLabel('资料标题').fill('测试标题');
+    await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.srt');
+    await dialog.getByText(/已解析：sample[.]srt · 2 段/).waitFor();
+    await dialog.getByRole('button',{name:'确认导入'}).click();
+    await dialog.getByText('测试写入未确认',{exact:true}).waitFor();
+    assert.equal(writes,1,'failed explicit submission must never replay POST');
+    assert.equal(await dialog.getByLabel('资料标题').inputValue(),'测试标题');
+    await dialog.getByRole('button',{name:'取消'}).click();
+    mode='pending';
+    await page.reload();
+    await add.click();
+    await dialog.getByRole('button',{name:'仅重试保存'}).waitFor();
+    assert.equal(await dialog.getByRole('button',{name:'开始本机转写'}).isDisabled(),true);
+    await dialog.getByRole('button',{name:'仅重试保存'}).click();
+    await dialog.getByRole('status').filter({hasText:'逐字稿已保存'}).waitFor();
+    assert.equal(saveRetries,1);
+    assert.equal(writes,1,'save-only retry must not replay subtitle or upload POST');
+    await dialog.getByRole('button',{name:'取消'}).click();
+    console.log('Knowledge reading initial 503, five attempts, explicit retry, single POST and save-only retry passed.');
+  }finally{
+    await page.unroute(path,read);
+    await page.unroute(transcribe,task);
+    await page.unroute(retryPath,retrySave);
+  }
+}
+
+export async function readingSmoke(page,_install,openRowMenu){
+  const base='http://127.0.0.1:3000';
+  await page.goto(base+'/plugins');
+  const plan=await (await fetch(base+'/api/plugins?builtin=knowledge-reading')).json();
+  assert.equal(plan.id,'knowledge.reading');
+  await page.getByRole('button',{name:'插件目录',exact:true}).click();
+  const [response]=await Promise.all([
+    page.waitForResponse(r=>r.url()===base+'/api/plugins?action=builtin-install'&&r.request().method()==='POST'),
+    page.getByRole('button',{name:'一键安装知识精读',exact:true}).click(),
+  ]);
+  assert.deepEqual(response.request().postDataJSON(),{id:plan.id,token:plan.token,sha256:plan.sha256});
+  assert.equal(response.status(),201);
+  await page.locator('#installed-plugins').waitFor();
+  const row=page.getByRole('row').filter({hasText:'knowledge.reading'});
+  await row.getByRole('button',{name:'启用',exact:true}).click();
+  await row.getByText('已启用',{exact:true}).waitFor();
+  await readingRetrySmoke(page,base);
+  await page.goto(base+'/apps/knowledge.reading');
+  // Real outer-lock contention on the isolated test store. Remove only the
+  // directory created by this test, never an application-owned lock.
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent?.includes('添加链接')&&!b.disabled));
+  const outerLock=join(process.env.LIFEOS_PLUGIN_HOME,'.catalog-write.lock');
+  mkdirSync(outerLock,{mode:0o700});
+  try{
+   const statuses=await page.evaluate(async()=>{
+    const headers={'X-LifeOS-Reading':'1'};
+    const a=await fetch('/api/knowledge-reading',{headers});
+    const b=await fetch('/api/knowledge-reading/transcribe',{headers});
+    const c=await fetch('/api/knowledge-reading/transcribe/00000000-0000-4000-8000-000000000000',{headers});
+    return [a.status,b.status,c.status];
+   });
+   assert.deepEqual(statuses,[409,409,409]);
+   assert.ok(existsSync(outerLock),'readers must not clear an active or stale outer lock');
+  }finally{rmdirSync(outerLock);}
+  await page.reload();
+  const url='https://www.bilibili.com/video/BV1234567890';
+  const add=page.getByRole('button',{name:'添加链接',exact:true});
+  const openAdd=async()=>{try{await page.waitForFunction(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent?.includes('添加链接'));return Boolean(b&&!b.disabled);});}catch(error){console.error('Knowledge reading readiness:',await page.getByRole('main').innerText().catch(()=>'<unavailable>'));throw error;}await add.click();};
+  await openAdd();
+  const dialog=page.getByRole('dialog',{name:'导入视频笔记'});
+  // Seed an isolated pre-upgrade archive, never write through the retired API.
+  const note={key:'BV1234567890:1',sourceUrl:url,title:'阅读示例',providerNoteId:'fixture',original:'[00:00 - 00:10] 虚构原文',summary:'智能总结 · 示例',savedAt:'2026-12-13T00:00:00.000Z'};
+  const archivePath=join(process.env.LIFEOS_PLUGIN_HOME,'business',createHash('sha256').update('knowledge.reading').digest('hex'),'notes','notes-v1.json');
+  writeFileSync(archivePath,JSON.stringify([note]),{mode:0o600,flag:'wx'});
+  assert.equal(await dialog.getByRole('button',{name:'得到大脑',exact:true}).count(),0);
+  assert.equal(await dialog.locator('[data-lifeos-reading-import]').count(),0);
+  const result=await page.evaluate(async ({url,note})=>{
+    const s=await (await fetch('/api/knowledge-reading',{headers:{'X-LifeOS-Reading':'1'}})).json();
+    const response=await fetch('/api/knowledge-reading',{method:'POST',headers:{'X-LifeOS-Reading':'1','Content-Type':'application/json'},body:JSON.stringify({sourceKind:'biji',sourceUrl:url+'?p=2',observedUrl:url+'?p=2',noteUrl:'https://www.biji.com/mine/notes/new-fixture',title:note.title,original:note.original,summary:note.summary,revision:s.revision,confirmed:true})});
+    return response.status;
+  },{url,note});
+  assert.equal(result,400,'retired provider writes must be refused');
+  await dialog.getByRole('button',{name:'取消'}).click();
+  await page.reload();
+  await page.getByRole('button',{name:'AI 笔记',exact:true}).click();
+  await page.getByText(note.summary,{exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading.png')});
+  await openAdd();
+  await dialog.getByLabel('B 站视频').fill(url+'/?p=1');
+  await dialog.getByRole('button',{name:'检查链接'}).click();
+  await dialog.getByRole('status').filter({hasText:'已收录'}).waitFor();
+  await dialog.getByRole('button',{name:'取消'}).click();
+  await openAdd();
+  await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
+  await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
+  await dialog.getByRole('button',{name:'检查链接'}).click();
+  const official=dialog.getByTestId('collection-stage').filter({hasText:'B 站已有字幕'});
+  assert.equal(await official.getAttribute('data-state'),'blocked');
+  await official.locator('summary').click();
+  await official.getByText(/未执行远端探测/).waitFor();
+  if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading-pipeline.png')});
+  await dialog.getByLabel('资料标题').fill('本地字幕示例');
+  await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.srt');
+  await dialog.getByText(/已解析：sample.srt · 2 段/).waitFor();
+  await dialog.getByRole('button',{name:'确认导入'}).click();
+  await dialog.waitFor({state:'hidden'});
+  await page.getByRole('heading',{name:'本地字幕示例',exact:true}).waitFor();
+  const transcript=page.getByTestId('reading-transcript');
+  await transcript.waitFor();
+  assert.ok(((await transcript.textContent())??'').includes('你好，世界。'));
+  await page.reload();
+  await page.getByRole('heading',{name:'本地字幕示例',exact:true}).waitFor();
+  await page.getByTestId('reading-transcript').waitFor();
+  assert.ok(((await page.getByTestId('reading-transcript').textContent())??'').includes('这是本地字幕导入测试。'));
+  await openAdd();
+  await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
+  await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567892');
+  await dialog.getByRole('button',{name:'检查链接'}).click();
+  await dialog.getByLabel('资料标题').fill('本机转写测试');
+  await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.wav');
+  const start=dialog.getByRole('button',{name:'开始本机转写'});
+  await start.hover();
+  assert.equal(await start.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)','filled primary action text remains visible on hover');
+  const taskPath=/\/api\/knowledge-reading\/transcribe\/[^/?]+$/;
+  const lockNotice=dialog.getByRole('status').filter({hasText:'任务状态正在更新，请稍后重试。'});
+  let simulatedLock=false;
+  const taskRead=async route=>{
+   if(!simulatedLock&&route.request().method()==='GET'){
+    simulatedLock=true;
+    return route.fulfill({status:409,json:{error:'任务状态正在更新，请稍后重试。'}});
+   }
+   return route.continue();
+  };
+  await page.route(taskPath,taskRead);
+  try{
+   await start.click();
+   await lockNotice.waitFor();
+   await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor({timeout:20000});
+   await lockNotice.waitFor({state:'detached'});
+  }finally{await page.unroute(taskPath,taskRead);}
+  assert.equal(await dialog.getByTestId('collection-stage').filter({hasText:'本机 Whisper'}).getAttribute('data-state'),'error');
+  const taskPanel=dialog.getByRole('region',{name:'本机转写任务'});
+  assert.match(await taskPanel.innerText(),/失败 · sample\.wav/);
+  assert.doesNotMatch(await taskPanel.innerText(),/已完成 · sample\.wav/);
+  if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR){
+    await taskPanel.getByRole('alert').scrollIntoViewIfNeeded();
+    await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading-pipeline-failure.png')});
+  }
+  await page.reload();
+  // Let the real page finish its initial sequential reads before probing the same fail-fast lock.
+  await openAdd();
+  await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
+  await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor();
+  await page.waitForFunction(async()=>{
+    const response=await fetch('/api/knowledge-reading/transcribe',{headers:{'X-LifeOS-Reading':'1'}});
+    if(!response.ok)return false;
+    const data=await response.json();return data.task?.state==='failed';
+  },null,{timeout:15000});
+  await page.goto(base+'/plugins');
+  await openRowMenu(row);
+  await row.getByRole('button',{name:'停用',exact:true}).click();
+  await row.getByText('已停用',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(async()=> (await fetch('/api/knowledge-reading',{headers:{'X-LifeOS-Reading':'1'}})).status),403);
+  await openRowMenu(row);
+  await row.getByRole('button',{name:'卸载',exact:true}).click();
+  await page.getByRole('button',{name:'下一步',exact:true}).click();
+  await page.getByRole('radio',{name:'彻底删除受影响插件的专属业务文件'}).check();
+  await page.getByLabel('输入插件 ID knowledge.reading 以二次确认删除').fill('knowledge.reading');
+  await page.getByRole('button',{name:'确认卸载并删除数据',exact:true}).click();
+  await page.getByText('暂无已安装插件，请查看内置插件安装引导或选择安装包。').waitFor();
+  console.log('Knowledge reading desktop legacy read-only, status lamps, import, reload, duplicate guard, disable and purge passed (fictional)');
+}

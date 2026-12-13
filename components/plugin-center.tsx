@@ -84,9 +84,9 @@ export default function PluginCenter(){
    await refreshHealth();
   });
  }
- async function installBuiltin(p:{id:string;token:string;sha256:string}){if(!activation||statusError||plan)return;await run('安装内置插件',async()=>{
+ async function installBuiltin(p:{id:string;token:string;sha256:string}){if(!activation||statusError||plan||p.token!==activation.token||!['webdeck.bookmarks','knowledge.reading'].includes(p.id))return;await run('安装内置插件',async()=>{
    const r=await request<{id:string;restoredData:boolean}>(endpoint+'?action=builtin-install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
-   setNotice('已安装 '+r.id+'；默认停用。请启用后检查 LifeOS HTTPS 工作台入口。');await load();setQuery('');setStatusFilter('all');setActiveTab('manage');
+   setNotice('已安装 '+r.id+'；默认停用。'+(r.id==='knowledge.reading'?'请启用后从侧栏打开知识精读。':'请启用后检查 LifeOS HTTPS 工作台入口。'));await load();setQuery('');setStatusFilter('all');setActiveTab('manage');
  });}
  async function upgradeBuiltin(p:{id:string;token:string;sha256:string},rollback=false){if(!activation||statusError||plan)return;await run(rollback?'回滚内置插件注册包':'更新内置插件',async()=>{
    applySnapshot(await request<ActivationSnapshot>(endpoint+(rollback?'?action=builtin-rollback':'?action=builtin-upgrade'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)}));

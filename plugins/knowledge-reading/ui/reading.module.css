@@ -1,0 +1,48 @@
+.reader {padding:20px; min-width:0; width:100%; color:var(--ink)}
+.reader header {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.reader h2 {font-size:18px; margin:0;overflow-wrap:anywhere}
+.reader small,.reader p {color:var(--muted);font-size:13px;font-weight:400;margin:0}
+.reader a {color:var(--accent-text);font-size:14px}
+.empty {display:grid;justify-items:center;align-content:center;min-height:360px;gap:14px}
+.grid {display:grid;grid-template-columns: minmax(230px,26%) minmax(0,1fr);border-top:1px solid var(--line);margin-top:16px;height:calc(100vh - 230px);min-height:340px}
+.grid nav {overflow:auto;border-right:1px solid var(--line);padding:12px 12px 12px 0}
+.grid nav button {width:100%;padding:14px;text-align:left;background:transparent;color:inherit;line-height:1.6;border:0;border-radius:6px;overflow-wrap:anywhere;cursor:pointer}
+.grid nav button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent-text)}
+.grid small {display:block;margin-top:6px}
+.grid article {padding:20px 8px 0 24px;display:flex;flex-direction:column;gap:16px;min-height:0}
+.text {white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;line-height:1.9;font-size:16px;padding-right:20px}
+.reader dialog {background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:10px;margin:auto;width:700px;max-height:90vh;padding:24px}
+.reader dialog::backdrop {background:#14203666}
+.reader form,.reader label {display:grid;gap:10px;font-size:14px}
+.reader label {gap:5px}
+.reader input,.reader textarea {width:100%;padding:9px;border:1px solid var(--line);border-radius:5px;color:inherit;background:var(--surface);font:inherit}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.reader [role=status] {color:var(--accent-text)}
+.modeTabs {display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.modeTabs button {padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+.modeTabs button[aria-pressed=true] {background:var(--accent-soft);border-color:var(--accent-text);color:var(--accent-text)}
+
+.task {display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.task header {display:flex;align-items:center;justify-content:space-between}
+.task p {margin:0;line-height:1.6}
+.task progress {width:100%;height:8px;accent-color:var(--accent)}
+
+.pipeline {display:grid;gap:4px;border:1px solid var(--line);border-radius:6px;padding:8px}
+.stage {padding:6px 8px;border-bottom:1px solid var(--line)}
+.stage:last-child {border-bottom:0}
+.stage summary {display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}
+.stage summary::after {content:'›';margin-left:4px;color:var(--muted)}
+.stage[open] summary::after {content:'⌄'}
+.stage summary small {margin-left:auto;text-align:right}
+.stage p {margin:7px 0 0 20px;overflow-wrap:anywhere}
+.stage progress {width:100%;height:6px;accent-color:var(--accent)}
+.lamp {width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#a1a1aa}
+.stage[data-state=active] .lamp,.stage[data-state=success] .lamp {background:#16a34a}
+.stage[data-state=error] .lamp {background:#dc2626}
+.stage[data-state=blocked] .lamp {background:#d97706}
+.stage[data-state=active] .lamp {animation:readingPulse 1.4s ease-in-out infinite}
+@keyframes readingPulse {50% {opacity:.4}}
+@media (prefers-reduced-motion:reduce){.stage[data-state=active] .lamp {animation:none}}
+
+/* Keep primary action text legible against its filled background on hover. */
+.reader :global(.btn.primary):hover:not(:disabled),.reader :global(.btn.primary):focus-visible {color:#fff}

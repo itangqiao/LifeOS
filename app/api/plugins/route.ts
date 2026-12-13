@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
-import { FilesystemSupervisor,type ActivationSnapshot } from '@/src/supervisor/filesystem';
+import { FilesystemSupervisor,ReadingLifecycleConflict,ReadingRuntimeUnavailable,type ActivationSnapshot } from '@/src/supervisor/filesystem';
 import { decodePackage, packDirectory, LIMITS } from '@/packages/plugin-sdk/src/package';
 import { RequestError, checkLocalRequest, readBoundedBody, parseDecision, parseActivation } from '@/src/supervisor/web-policy';
 import { checkStaticHealth, storeIdentity } from '@/src/supervisor/service-health';
@@ -26,6 +26,7 @@ async function builtinDetails(s:ActivationSnapshot){
 }
 function failure(e:unknown){
  if(e instanceof RequestError)return response({error:e.message},e.status);
+ if(e instanceof ReadingLifecycleConflict||e instanceof ReadingRuntimeUnavailable)return response({error:e.message},409);
  // Only expose expected domain errors; filesystem details stay in the server log.
  const message=e instanceof Error?e.message:'';
  if(/^(plugin already installed|plugin not installed|missing parent:|missing dependency:|dependent plugins block uninstall:|stale uninstall plan;|retained data requires compatible|unsupported runtime, capability|static HTML entrypoint required|store locked;|second confirmation required|stale activation state;|inactive dependencies:|plugin inactive|plugin has no static page|WebDeck upgrade )/.test(message))
@@ -38,9 +39,11 @@ export async function GET(req:NextRequest){
    if(req.nextUrl.searchParams.get('health')==='static')return response(await checkStaticHealth(await storeIdentity(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'))));
    if(req.nextUrl.searchParams.get('health')==='webdeck')return response(await webdeckControl());
    if(req.nextUrl.searchParams.get('builtin')==='catalog'){
-     const s=await manager().status(),detail=await builtinDetails(s);
-     return response({token:s.token,entries:businessAppRecipes.map(r=>r.id===detail.id?{...detail,name:r.name,mode:'trusted-local-package'}:{id:r.id,name:r.name,mode:'operator-generated',installedVersion:s.plugins.find(m=>m.id===r.id)?.version??null})});
+     const store=manager(),s=await store.status(),detail=await builtinDetails(s);
+     const reading=await store.readingBuiltinDetails(s).catch(()=>null);
+     return response({token:s.token,entries:businessAppRecipes.map(r=>r.id===detail.id?{...detail,name:r.name,mode:'trusted-local-package'}:r.id===reading?.id?{...reading,name:r.name,mode:'trusted-local-package'}:{id:r.id,name:r.name,mode:'operator-generated',installedVersion:s.plugins.find(m=>m.id===r.id)?.version??null})});
    }
+   if(req.nextUrl.searchParams.get('builtin')==='knowledge-reading')return response(await manager().readingBuiltinDetails());
    if(req.nextUrl.searchParams.get('builtin')==='webdeck')return response(await builtinDetails(await manager().status()));
    const id=req.nextUrl.searchParams.get('plan');
    if(id!==null){if(id.length>96)throw new RequestError(400,'插件 ID 无效');return response(await manager().plan(id));}
@@ -75,9 +78,12 @@ export async function POST(req:NextRequest){
      // Only a fixed, operator-controlled checkout package; no request-supplied path or command.
      const bytes=await readBoundedBody(req,1024,'application/json');
      let input:unknown;try{input=JSON.parse(bytes.toString('utf8'));}catch{throw new RequestError(400,'JSON 无效');}
-     if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==3||(input as {id?:unknown}).id!=='webdeck.bookmarks'||typeof (input as {token?:unknown}).token!=='string'||! /^[a-f0-9]{64}$/.test((input as {token:string}).token)||typeof (input as {sha256?:unknown}).sha256!=='string'||! /^[a-f0-9]{64}$/.test((input as {sha256:string}).sha256))throw new RequestError(400,'内置插件不可用');
-     const p=await builtinWebdeck();
+     if(!input||typeof input!=='object'||Array.isArray(input))throw new RequestError(400,'内置插件不可用');
      const v=input as Record<string,unknown>;
+     if(Object.keys(v).length!==3||typeof v.token!=='string'||! /^[a-f0-9]{64}$/.test(v.token)||typeof v.sha256!=='string'||! /^[a-f0-9]{64}$/.test(v.sha256))throw new RequestError(400,'内置插件不可用');
+     if(v.id==='knowledge.reading')return response(await manager().installBuiltinReading(v.token,v.sha256),201);
+     if(v.id!=='webdeck.bookmarks')throw new RequestError(400,'内置插件不可用');
+     const p=await builtinWebdeck();
      if(p.sha256!==v.sha256)throw new RequestError(409,'内置包已变化，请刷新');
      return response(await manager().install(p.bytes,v.token as string),201);
    }

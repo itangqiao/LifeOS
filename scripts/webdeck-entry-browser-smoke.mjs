@@ -5,7 +5,11 @@ try{
  const manager=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'}),home=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
  await manager.goto(base+'/?page=settings&section=services');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await manager.goto(base+'/plugins');await home.goto(base);await manager.getByRole('radio',{name:'浅色主题'}).check();await home.getByRole('radio',{name:'浅色主题'}).check();
  assert.equal((await fetch(base+'/api/webdeck/entry')).status,403);
- const catalog=await (await fetch(base+'/api/plugins?builtin=catalog')).json();assert.equal(catalog.entries.length,4);assert.equal(catalog.entries.find(e=>e.id==='webdeck.bookmarks').mode,'trusted-local-package');assert.ok(catalog.entries.filter(e=>e.id!=='webdeck.bookmarks').every(e=>e.mode==='operator-generated'));
+ const catalog=await (await fetch(base+'/api/plugins?builtin=catalog')).json();assert.equal(catalog.entries.length,5);
+ const pins=catalog.entries.filter(e=>e.mode==='trusted-local-package');
+ assert.deepEqual(pins.map(e=>e.id).sort(),['knowledge.reading','webdeck.bookmarks']);
+ assert.ok(pins.every(e=>e.token&&/^[a-f0-9]{64}$/.test(e.sha256)));
+ assert.ok(catalog.entries.filter(e=>!pins.includes(e)).every(e=>e.mode==='operator-generated'));
  const installUrl=base+'/api/plugins?action=builtin-install';
  const post=(body,origin=base)=>fetch(installUrl,{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify(body)});
  assert.equal((await post({id:'../webdeck'})).status,400);
