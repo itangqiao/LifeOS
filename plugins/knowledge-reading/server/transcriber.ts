@@ -9,6 +9,8 @@ const MAX_WAV_BYTES=400*1024*1024;
 const MAX_SRT_BYTES=8*1024*1024;
 const MAX_MODEL_BYTES=5*1024*1024*1024;
 const MAX_DURATION_SECONDS=3*60*60;
+const PCM_BYTES_PER_SECOND=16000*2;
+export const READING_DURATION_LIMIT_ERROR='音频超过 3 小时上限，请先分段后重新提交。';
 const SUPPORTED_MEDIA=new Set(['.mp4','.mov','.m4v','.mkv','.webm','.avi','.mp3','.m4a','.wav','.flac','.ogg','.opus','.aac']);
 const PROGRESS=/progress\s*=\s*(\d{1,3})%/i;
 
@@ -71,9 +73,11 @@ function checkedPath(path:string,label:string){
 }
 export function buildFfmpegArgs(inputPath:string,outputPath:string):string[]{
  checkedPath(inputPath,'media input');checkedPath(outputPath,'audio output');
- return ['-nostdin','-hide_banner','-loglevel','error','-protocol_whitelist','file',
+ return ['-nostdin','-hide_banner','-loglevel','error','-xerror','-protocol_whitelist','file',
   '-i',inputPath,'-map','0:a:0','-vn','-ac','1','-ar','16000','-c:a','pcm_s16le',
-  '-t',String(MAX_DURATION_SECONDS),'-f','wav','-n',outputPath];
+  // Decode one extra second as an overflow sentinel. Count actual resampled
+  // PCM samples, not unreliable container duration or discontinuous PTS.
+  '-af','aresample=16000,asetpts=N/SR/TB','-t',String(MAX_DURATION_SECONDS+1),'-f','wav','-n',outputPath];
 }
 export function buildWhisperArgs(modelPath:string,audioPath:string,outputBase:string):string[]{
  checkedPath(modelPath,'model');checkedPath(audioPath,'audio input');checkedPath(outputBase,'transcript output');
@@ -144,7 +148,7 @@ async function assertPrivateInput(path:string,workDir:string){
     stat.size<16||stat.size>MAX_MEDIA_BYTES)throw Error('invalid or oversized local media file');
  return resolved;
 }
-async function assertPcmWav(path:string,workDir:string){
+export async function assertPcmWav(path:string,workDir:string){
  const root=await realpath(workDir),resolved=await realpath(path);
  if(!resolved.startsWith(root+sep))throw Error('audio output escaped the private task directory');
  const stat=await lstat(resolved);
@@ -155,11 +159,35 @@ async function assertPcmWav(path:string,workDir:string){
  if((secureStat.mode&0o077)!==0)throw Error('converted audio permissions are unsafe');
  const fd=await open(resolved,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
  try{
-  const header=Buffer.alloc(44),{bytesRead}=await fd.read(header,0,44,0);
-  if(bytesRead!==44||header.toString('ascii',0,4)!=='RIFF'||header.toString('ascii',8,12)!=='WAVE'||
-     header.toString('ascii',12,16)!=='fmt '||header.readUInt16LE(20)!==1||
-     header.readUInt16LE(22)!==1||header.readUInt32LE(24)!==16000||header.readUInt16LE(34)!==16)
-   throw Error('FFmpeg did not produce 16-bit mono 16 kHz PCM WAV');
+  const invalid=()=>Error('FFmpeg did not produce a complete 16-bit mono 16 kHz PCM WAV');
+  const header=Buffer.alloc(12);
+  if((await fd.read(header,0,12,0)).bytesRead!==12||header.toString('ascii',0,4)!=='RIFF'||
+     header.toString('ascii',8,12)!=='WAVE'||header.readUInt32LE(4)+8!==secureStat.size)throw invalid();
+  // FFmpeg may write LIST/JUNK chunks before data. Walk bounded chunk headers
+  // without loading the audio into memory, and reject incomplete/ambiguous WAVs.
+  let offset=12,format=false,dataBytes=-1,chunks=0;
+  while(offset<secureStat.size){
+   if(++chunks>1024||offset+8>secureStat.size)throw invalid();
+   const chunk=Buffer.alloc(8);
+   if((await fd.read(chunk,0,8,offset)).bytesRead!==8)throw invalid();
+   const kind=chunk.toString('ascii',0,4),size=chunk.readUInt32LE(4),start=offset+8;
+   const next=start+size+(size%2);
+   if(next>secureStat.size)throw invalid();
+   if(kind==='fmt '){
+    if(format||size<16)throw invalid();
+    const fmt=Buffer.alloc(16);
+    if((await fd.read(fmt,0,16,start)).bytesRead!==16||fmt.readUInt16LE(0)!==1||
+       fmt.readUInt16LE(2)!==1||fmt.readUInt32LE(4)!==16000||
+       fmt.readUInt32LE(8)!==PCM_BYTES_PER_SECOND||fmt.readUInt16LE(12)!==2||fmt.readUInt16LE(14)!==16)throw invalid();
+    format=true;
+   }else if(kind==='data'){
+    if(!format||dataBytes!==-1||size===0||size%2!==0)throw invalid();
+    dataBytes=size;
+   }
+   offset=next;
+  }
+  if(!format||dataBytes<0)throw invalid();
+  if(dataBytes>MAX_DURATION_SECONDS*PCM_BYTES_PER_SECOND)throw Error(READING_DURATION_LIMIT_ERROR);
  }finally{await fd.close();}
  return resolved;
 }

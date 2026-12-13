@@ -28,6 +28,9 @@ test('knowledge reading owns its feature files; transitional host adapters are e
  const allowed=new Set(['app/api/knowledge-reading/route.ts','app/api/knowledge-reading/transcribe/route.ts','app/api/knowledge-reading/transcribe/[id]/route.ts','docs/workstreams/knowledge-reading.md']);
  const escaped=files.filter(p=>/knowledge-reading/.test(p)&&!p.startsWith(prefix)&&!allowed.has(p));
  assert.deepEqual(escaped,[]);
+ const browser=readFileSync(join(root,prefix,'tests/browser.mjs'),'utf8');
+ assert.ok(!browser.includes('tests/fixtures/knowledge-reading/'),'browser fixtures must move with their plugin');
+
  const adapterMethods=new Map([
  ['app/api/knowledge-reading/route.ts','notes-http'],
  ['app/api/knowledge-reading/transcribe/route.ts','transcribe-http'],

@@ -2,10 +2,11 @@ import {constants} from 'node:fs';
 import {chmod,mkdir,lstat,open,readFile,readdir,rename,writeFile,rm} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {basename,extname,join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
 import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 import {archive,Conflict,type ReadingNote} from '../archive.ts';
 import {parseVideoSource} from '../source.ts';
-import {isSupportedMediaFileName,transcribeLocalMedia,type TranscriptionProgress} from './transcriber.ts';
+import {isSupportedMediaFileName,transcribeLocalMedia,READING_DURATION_LIMIT_ERROR,type TranscriptionProgress} from './transcriber.ts';
 import {RequestError} from '../../../src/supervisor/web-policy.ts';
 
 export const MAX_READING_MEDIA_BYTES=512*1024*1024;
@@ -20,6 +21,7 @@ export type ReadingTranscriptionTask={
 type TaskReservation={task:ReadingTranscriptionTask;inputPath:string;workDir:string};
 type ActiveJob={controller:AbortController;promise:Promise<void>};
 type Registry={jobs:Map<string,ActiveJob>;uploads:Set<string>};
+const userCancellation=Symbol('reading transcription cancelled by user');
 const globalRegistry=globalThis as typeof globalThis & {__lifeosReadingTranscription?:Registry};
 const registry=globalRegistry.__lifeosReadingTranscription??=( {jobs:new Map<string,ActiveJob>(),uploads:new Set<string>()} );
 
@@ -107,7 +109,7 @@ function safeTaskError(error:unknown){
  const message=error instanceof Error?error.message:'';
  if(message.includes('cancelled'))return '任务已取消。';
  if(message.includes('timed out'))return '本机转写超时，请缩短素材或选择更轻量的模型。';
- if(message.includes('尚未配置'))return message;
+ if(message.includes('尚未配置')||message===READING_DURATION_LIMIT_ERROR)return message;
  if(message.includes('FFmpeg')||message.includes('音轨'))return '音轨提取失败，请确认媒体文件包含音轨且格式受支持。';
  if(message.includes('模型'))return 'Whisper 模型加载失败，请检查模型文件路径和完整性。';
  if(message.includes('transcription directory')||message.includes('permission'))return '本机任务目录权限异常。';
@@ -186,14 +188,28 @@ export async function failReadingTranscriptionUpload(store:FilesystemSupervisor,
   });
  }catch{/* installation changed: keep the lock and receipt for explicit recovery */}
 }
+// Retry only failure to acquire the catalog lock. Never
+// replay a callback that entered the protected section or remove a stale lock.
+async function settleWithReadingNotes(store:FilesystemSupervisor,fn:(dir:string,revision:string)=>Promise<void>){
+ const delays=[20,40,80,160,200];
+ for(let attempt=0;;attempt++){
+  let entered=false;
+  try{return await store.withReadingNotes((dir,revision)=>{entered=true;return fn(dir,revision);});}
+  catch(error){
+   if(entered||attempt>=delays.length||!(error instanceof Error)||
+      error.message!=='store locked; catalog write coordination active or stale; inspect before recovery')throw error;
+   await delay(delays[attempt]);
+  }
+ }
+}
 async function runTask(store:FilesystemSupervisor,task:ReadingTranscriptionTask,workDir:string,controller:AbortController){
+ let progressQueue=Promise.resolve(),progressError:unknown;
  try{
   await updateTask(store,task.id,task.revision,{state:'running',phase:'extracting',progress:null});
   const inputPath=join(workDir,task.inputName);
-  let progressQueue=Promise.resolve(),progressError:unknown;
   const onProgress=(progress:TranscriptionProgress)=>{
    progressQueue=progressQueue.then(async()=>{
-    if(progressError)return;
+    if(progressError||controller.signal.aborted)return;
     await updateTask(store,task.id,task.revision,{state:'running',phase:progress.phase,progress:progress.percent});
    }).catch(error=>{progressError=error;controller.abort();});
   };
@@ -217,11 +233,14 @@ async function runTask(store:FilesystemSupervisor,task:ReadingTranscriptionTask,
    if(cleanupPending)await writeTask(dir,{...done,error:'转写已完成，临时文件清理待检查。'});
   });
  }catch(error){
+  // Drain already-started progress updates before persisting a terminal receipt.
+  await progressQueue;
   try{
-   await store.withReadingNotes(async(dir,revision)=>{
+   await settleWithReadingNotes(store,async(dir,revision)=>{
+    if(revision!==task.revision)throw Error('reading installation changed');
     const current=await readTask(dir,task.id);
     if(current.state==='completed')return;
-    if(current.phase==='saving'&&current.revision===revision){
+    if(current.phase==='saving'){
      const shelf=await archive(dir,revision),existing=shelf.rows.find(row=>row.key===current.key&&row.sourceKind==='whisper');
      if(existing){
       const done={...current,state:'completed' as const,phase:'complete' as const,progress:100,segments:existing.segments?.length??0,
@@ -229,12 +248,15 @@ async function runTask(store:FilesystemSupervisor,task:ReadingTranscriptionTask,
       await writeTask(dir,done);await removeWorkDir(dir,task.id);await releaseLock(dir,task.id);return;
      }
     }
-    const cancelled=controller.signal.aborted||(error instanceof Error&&error.message.includes('cancelled'));
+    const cancelled=controller.signal.reason===userCancellation;
     await writeTask(dir,{...current,state:cancelled?'cancelled':'failed',phase:'complete',
-     error:cancelled?'任务已取消。':safeTaskError(error),updatedAt:new Date().toISOString()});
+     error:cancelled?'任务已取消。':safeTaskError(progressError??error),updatedAt:new Date().toISOString()});
     await removeWorkDir(dir,task.id);await releaseLock(dir,task.id);
    });
-  }catch{/* plugin disabled, removed or changed: keep the durable receipt and lock for recovery */}
+  }catch{
+   // Permanent contention or a changed installation stays fail-closed.
+   console.warn('reading transcription finalization unavailable; receipt retained for explicit recovery');
+  }
  }
 }
 export function launchReadingTranscription(store:FilesystemSupervisor,task:ReadingTranscriptionTask,workDir:string):Promise<void>{
@@ -272,7 +294,7 @@ export async function listReadingTranscriptions(store:FilesystemSupervisor){
 export async function cancelReadingTranscription(id:string){
  const job=registry.jobs.get(id);
  if(!job)return false;
- job.controller.abort();return true;
+ job.controller.abort(userCancellation);return true;
 }
 export async function recoverReadingTranscription(store:FilesystemSupervisor,id:string,confirmedStopped:boolean){
  if(!confirmedStopped)throw new Error('必须确认本机转写进程已经停止。');

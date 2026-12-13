@@ -12,6 +12,11 @@ const sourceUrl='https://www.bilibili.com/video/BV1234567890';
 const note={sourceUrl,observedUrl:sourceUrl+'/?spm=abc',noteUrl:'https://www.biji.com/mine/notes/test-1',
   title:'示例',original:'[00:00 - 00:01] 示例\n',summary:'摘要',confirmed:true};
 
+async function seedLegacy(store:FilesystemSupervisor){
+  await store.withReadingNotes(async dir=>writeFile(join(dir,'notes-v1.json'),JSON.stringify([{key:'BV1234567890:1',sourceUrl,title:note.title,original:note.original,summary:note.summary,providerNoteId:'test-1',savedAt:'2026-12-13T00:00:00.000Z'}]),{mode:0o600,flag:'wx'}));
+}
+const localNote={sourceKind:'subtitle-file',sourceUrl:sourceUrl+'?p=2',title:'本地字幕',fileName:'sample.srt',segments:[{startMs:0,endMs:1200,text:'字幕正文'}],confirmed:true};
+
 async function setup(t:import('node:test').TestContext){
   const root=await mkdtemp(join(tmpdir(),'reading-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
@@ -27,12 +32,12 @@ async function setup(t:import('node:test').TestContext){
 
 test('reading survives restart and keep/reinstall, rejects stale sessions, requires exact purge confirmation',async t=>{
   const {store,pkg,enable,access,root,revision}=await setup(t);
-  await access({...note,revision});
+  await seedLegacy(store);
   assert.equal((await new FilesystemSupervisor(root).withReadingNotes(archive)).rows[0].original,note.original);
   await enable(false);
   await assert.rejects(access(),/inactive/);
   await enable();
-  await assert.rejects(access({...note,revision,sourceUrl:sourceUrl+'?p=2',observedUrl:sourceUrl+'?p=2',noteUrl:note.noteUrl+'2'}),Conflict);
+  await assert.rejects(access({...localNote,revision}),Conflict);
   await store.uninstall(id,{token:(await store.plan(id)).token,data:'keep'});
   await assert.rejects(access(),/inactive/);
   await store.install(pkg);await enable();
@@ -43,16 +48,19 @@ test('reading survives restart and keep/reinstall, rejects stale sessions, requi
   await store.install(pkg);await enable();
   assert.deepEqual((await access()).rows,[]);
 });
-test('reading fails closed on malformed data, mismatch, duplicates and forged provider',async t=>{
-  const {access,revision}=await setup(t);
-  for(const change of [{observedUrl:sourceUrl+'?p=2'},{noteUrl:'https://www.biji.com.invalid/mine/notes/abc'},{original:note.summary},{summary:''}]){
+test('legacy provider is read-only, malformed imports and duplicates fail closed',async t=>{
+  const {access,revision,store}=await setup(t);
+  await seedLegacy(store);
+  const before=(await access()).rows;
+  for(const change of [{},{observedUrl:sourceUrl+'?p=2'},{noteUrl:'https://www.biji.com.invalid/mine/notes/abc'},{original:note.summary},{summary:''}]){
     await assert.rejects(access({...note,revision,...change}),InvalidImport);
   }
-  await assert.rejects(access({...note,revision,confirmed:false}),Conflict);
-  await access({...note,revision});
-  await assert.rejects(access({...note,revision,noteUrl:note.noteUrl+'2'}),Conflict);
-  await assert.rejects(access({...note,revision,sourceUrl:sourceUrl+'?p=2',observedUrl:sourceUrl+'?p=2'}),Conflict);
-  assert.equal((await access()).rows.length,1);
+  assert.deepEqual((await access()).rows,before);
+  await assert.rejects(access({...localNote,revision,confirmed:false}),Conflict);
+  await access({...localNote,revision});
+  await assert.rejects(access({...localNote,revision}),Conflict);
+  await assert.rejects(access({...localNote,revision,sourceUrl}),Conflict);
+  assert.equal((await access()).rows.length,2);
 });
 test('archive refuses links and corrupt records without overwriting',async t=>{
   const {access,store,root,revision}=await setup(t);
@@ -66,8 +74,8 @@ test('archive refuses links and corrupt records without overwriting',async t=>{
 });
 
 test('subtitle file records preserve segments and deduplicate against provider notes',async t=>{
-  const {access,revision}=await setup(t);
-  await access({...note,revision});
+  const {access,revision,store}=await setup(t);
+  await seedLegacy(store);
   const subtitle={sourceKind:'subtitle-file',sourceUrl:sourceUrl+'?p=2',title:'本地字幕',fileName:'sample.srt',
     segments:[{startMs:0,endMs:1200,text:'字幕正文'}],confirmed:true};
   const saved=await access({...subtitle,revision});
@@ -90,4 +98,24 @@ test('whisper transcription records preserve engine metadata and timestamped seg
   assert.deepEqual(saved.rows[0].transcription,{engine:'whisper.cpp',engineVersion:'1.9.6',model:'ggml-small.bin'});
   await assert.rejects(access({sourceKind:'whisper',sourceUrl:sourceUrl+'?p=2',title:'bad',fileName:'x.mp4',
     segments:[{startMs:0,endMs:100,text:'bad'}],transcription:{engine:'other',engineVersion:'1.0.0',model:'x'},confirmed:true,revision}),InvalidImport);
+});
+
+test('whisper model basenames survive archive reload; unsafe path names cannot mutate the archive',async t=>{
+  const {access,revision,root}=await setup(t);
+  const models=['ggml-base.bin','ggml-small.bin','ggml-medium.bin','ggml-large-v3-turbo.bin','ggml-small-q5_1.bin'];
+  const entry=(model:string,part:number)=>({sourceKind:'whisper',sourceUrl:sourceUrl+'?p='+part,
+    title:'模型回归',fileName:'lecture.mp4',segments:[{startMs:0,endMs:2500,text:'本地语音转写'}],
+    transcription:{engine:'whisper.cpp',engineVersion:'1.9.6',model},confirmed:true,revision});
+  for(const [index,model] of models.entries()){
+    const saved=await access(entry(model,index+2));
+    assert.equal(saved.rows[0].transcription?.model,model);
+  }
+  const reopened=new FilesystemSupervisor(root);
+  const before=(await reopened.withReadingNotes(archive)).rows;
+  assert.deepEqual(before.map(row=>row.transcription?.model),[...models].reverse());
+  assert.ok(before.every(row=>row.original==='[00:00:00.000 - 00:00:02.500] 本地语音转写\n'));
+  for(const model of ['../model.bin','/tmp/model.bin','dir\\model.bin','model\u0000.bin','model\n.bin','model\u007f.bin','.','..','','   ','a'.repeat(181)]){
+    await assert.rejects(access(entry(model,20)),InvalidImport);
+  }
+  assert.deepEqual((await reopened.withReadingNotes(archive)).rows,before);
 });

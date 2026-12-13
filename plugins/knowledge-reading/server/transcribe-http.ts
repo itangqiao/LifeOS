@@ -42,7 +42,7 @@ export async function GET(req:NextRequest){
   guard(req,false);
   return json({task:await listReadingTranscriptions(store())});
  }catch(error){
-  if(error instanceof Error&&error.message.startsWith('store locked;'))return json({error:'任务状态正在更新，请稍后重试。'},409);
+  if(error instanceof Error&&error.message==='store locked; catalog write coordination active or stale; inspect before recovery')return json({error:'任务状态正在更新，请稍后重试。'},409);
   return errorResponse(error);
  }
 }

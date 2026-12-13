@@ -23,7 +23,10 @@ function errorResponse(error:unknown){
 type Context={params:Promise<{id:string}>};
 export async function GET(req:NextRequest,context:Context){
  try{guard(req,false);const {id}=await context.params;return json({task:await getReadingTranscription(store(),id)});}
- catch(error){return errorResponse(error);}
+ catch(error){
+  if(error instanceof Error&&error.message==='store locked; catalog write coordination active or stale; inspect before recovery')return json({error:'任务状态正在更新，请稍后重试。'},409);
+  return errorResponse(error);
+ }
 }
 export async function DELETE(req:NextRequest,context:Context){
  try{
