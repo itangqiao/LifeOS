@@ -320,3 +320,6 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ### P0.1 第三轮 Chromium 定位修复
 
 - CI 49053294910：core/scope/OCI success；字幕上传、解析、确认保存、详情标题断言成功。后续正文定位超时，真实原因是 `.text` 为 CSS Modules 源类名，构建后已哈希，测试使用原始类名无法匹配。给正文容器增加 `data-testid=reading-transcript`，测试改用稳定测试标识。下一轮继续验证正文显示及刷新后持久化。
+### P0.1 第四轮 Chromium 断言修复
+
+- CI 49053538955：core/scope/OCI success；字幕导入、保存、详情标题及正文容器均实际通过。随后测试在 Node assert.match 处失败，原因是传入了字符串而 API 要求 RegExp；改为 assert.ok(text.includes(...))，保留实际中文正文内容断言和 reload 后第二段正文断言。

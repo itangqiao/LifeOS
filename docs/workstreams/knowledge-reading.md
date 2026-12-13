@@ -82,3 +82,6 @@ P0 运行 Foundation 测试与 1440×900 浅色 Chromium 虚构数据脚本，�
 ### P0.1 第三轮 Chromium 定位修复
 
 - CI 49053294910 的真实日志证明字幕导入保存已完成；正文查询因 `.text` CSS Modules 哈希类名不匹配而超时。增加 `data-testid=reading-transcript` 并统一更新两处查询，继续做真实浏览器与 reload 持久化验收。
+### P0.1 第四轮 Chromium 断言修复
+
+- CI 49053538955 的实际浏览器日志：字幕文件选择/解析/保存、详情标题及 transcript testid 定位成功；失败仅为 Node assert.match 收到字符串而非 RegExp。两处正文断言改为 `assert.ok(text.includes(...))`，继续验收 reload 后数据持久化。

@@ -63,11 +63,11 @@ export async function readingSmoke(page,install,openRowMenu){
   await page.getByRole('heading',{name:'本地字幕示例',exact:true}).waitFor();
   const transcript=page.getByTestId('reading-transcript');
   await transcript.waitFor();
-  assert.match((await transcript.textContent())??'','你好，世界。');
+  assert.ok(((await transcript.textContent())??'').includes('你好，世界。'));
   await page.reload();
   await page.getByRole('heading',{name:'本地字幕示例',exact:true}).waitFor();
   await page.getByTestId('reading-transcript').waitFor();
-  assert.match((await page.getByTestId('reading-transcript').textContent())??'','这是本地字幕导入测试。');
+  assert.ok(((await page.getByTestId('reading-transcript').textContent())??'').includes('这是本地字幕导入测试。'));
   await page.goto(base+'/plugins');
   await openRowMenu(row);
   await row.getByRole('button',{name:'停用',exact:true}).click();
