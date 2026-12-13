@@ -17,6 +17,8 @@ async function handle(req:NextRequest,write:boolean){
     return json(await store.withReadingNotes((dir,rev)=>archive(dir,rev,input)),write?201:200);
   }catch(e){
     if(e instanceof RequestError)return json({error:e.message},e.status);
+    // Read-only retries are safe; a failed or stale lock is never removed here.
+    if(!write&&e instanceof Error&&e.message.startsWith('store locked;'))return json({error:'资料库正在处理其他操作，请稍后重试。'},409);
     if(e instanceof InvalidImport)return json({error:'请核对来源、笔记地址、字幕文件与正文，并检查容量限制。'},400);
     if(e instanceof Conflict)return json({error:'资料已存在、插件状态已变更或未确认，请刷新核对。'},409);
     if(e instanceof Error&&e.message==='reading installation inactive')return json({error:'请先启用兼容版本的知识精读。'},403);

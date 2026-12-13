@@ -2,6 +2,8 @@
 
 ## 2026-12-13 · 插件物理隔离 P0
 
+#171 64c2900 CI 49058378732 core 544/544、冻结安装、typecheck、build、OCI 通过；实际 Chromium 转写失败后刷新等待添加链接超时。仅针对明确锁竞争 GET 409 和测试初始化顺序作修复，保留所有原断言；新 CI 待证。#170 c02f5dc 四个 PR workflow 成功，保持 Draft。
+
 基于 #170 固定 head c02f5dcd02bf18b5dce8ac637e0a97a8539d4c02 的独立叠加候选。试点迁移、Workspace 包、边界检查及剩余门禁见 [专项](workstreams/plugin-physical-isolation.md)。保留在途 #170 原分支和数据契约；CI/真实运行产物卸载/Mac 待验证，禁止提前合并。
 
 ## 2026-12-13 · 知识精读 P0 分支候选

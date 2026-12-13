@@ -16,7 +16,7 @@ export async function readingSmoke(page,install,openRowMenu){
   await page.goto(base+'/apps/knowledge.reading');
   const url='https://www.bilibili.com/video/BV1234567890';
   const add=page.getByRole('button',{name:'添加链接',exact:true});
-  const openAdd=async()=>{await page.waitForFunction(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent?.includes('添加链接'));return Boolean(b&&!b.disabled);});await add.click();};
+  const openAdd=async()=>{try{await page.waitForFunction(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent?.includes('添加链接'));return Boolean(b&&!b.disabled);});}catch(error){console.error('Knowledge reading readiness:',await page.getByRole('main').innerText().catch(()=>'<unavailable>'));throw error;}await add.click();};
   await openAdd();
   const dialog=page.getByRole('dialog',{name:'导入视频笔记'});
   await dialog.getByLabel('B 站视频').fill(url);
@@ -77,14 +77,15 @@ export async function readingSmoke(page,install,openRowMenu){
   await dialog.getByRole('button',{name:'开始本机转写'}).click();
   await dialog.getByText(/本机转写尚未配置/).waitFor({timeout:20000});
   await page.reload();
+  // Let the real page finish its initial sequential reads before probing the same fail-fast lock.
+  await openAdd();
+  await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
+  await dialog.getByText(/本机转写尚未配置/).waitFor();
   await page.waitForFunction(async()=>{
     const response=await fetch('/api/knowledge-reading/transcribe',{headers:{'X-LifeOS-Reading':'1'}});
     if(!response.ok)return false;
     const data=await response.json();return data.task?.state==='failed';
   },null,{timeout:15000});
-  await openAdd();
-  await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
-  await dialog.getByText(/本机转写尚未配置/).waitFor();
   await page.goto(base+'/plugins');
   await openRowMenu(row);
   await row.getByRole('button',{name:'停用',exact:true}).click();
