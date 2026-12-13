@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {BookOpen,Plus,ExternalLink} from 'lucide-react';
 import {parseVideoSource} from '../source';
-import {parseSubtitleFile,type TranscriptSegment} from '../subtitles';
+import {parseSubtitleFile,type TranscriptSegment} from '../subtitle-import';
 import type {ReadingNote} from '../archive';
 import styles from './reading.module.css';
 
