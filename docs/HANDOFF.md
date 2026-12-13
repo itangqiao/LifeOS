@@ -317,3 +317,6 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ### P0.1 第二轮 CI 结果
 
 - 提交 b167ac8 的 Foundation CI 49052956699：core/scope/OCI success；application 的字幕文件上传、解析、保存已执行成功，随后在页面标题断言失败。真实日志显示 `getByText('本地字幕示例')` 同时匹配资料列表按钮和详情 h2，Playwright strict mode 报歧义。修复为精确 heading role 选择器，确保下一轮继续验证刷新后的档案持久化。
+### P0.1 第三轮 Chromium 定位修复
+
+- CI 49053294910：core/scope/OCI success；字幕上传、解析、确认保存、详情标题断言成功。后续正文定位超时，真实原因是 `.text` 为 CSS Modules 源类名，构建后已哈希，测试使用原始类名无法匹配。给正文容器增加 `data-testid=reading-transcript`，测试改用稳定测试标识。下一轮继续验证正文显示及刷新后持久化。

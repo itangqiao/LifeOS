@@ -74,7 +74,7 @@ export default function Reading(){
             {hasSummary&&<button className={!original?'active':''} aria-pressed={!original} onClick={()=>toggle(false)}>AI 笔记</button>}</div>
             <div><a href={current.sourceUrl} target="_blank" rel="noreferrer">视频 <ExternalLink size={13}/></a>
               {current.providerNoteId&&<>　<a href={'https://www.biji.com/mine/notes/'+current.providerNoteId} target="_blank" rel="noreferrer">得到大脑 ↗</a></>}</div></header>
-          <div className={styles.text} key={String(original)}>{original||!hasSummary?current.original:current.summary}</div>
+          <div data-testid="reading-transcript" className={styles.text} key={String(original)}>{original||!hasSummary?current.original:current.summary}</div>
         </article>
       </div>}
     <dialog ref={modal} data-lifeos-reading-import="v1" aria-label="导入视频笔记" onCancel={e=>{if(busy)e.preventDefault();}}>

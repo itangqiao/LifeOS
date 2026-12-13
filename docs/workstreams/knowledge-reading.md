@@ -79,3 +79,6 @@ P0 运行 Foundation 测试与 1440×900 浅色 Chromium 虚构数据脚本，�
 ### P0.1 第二轮 Chromium 定位修复
 
 - Foundation CI 49052956699 core/scope/OCI 成功；application 实际执行字幕文件选择、解析、确认保存，随后因标题文本同时存在于左侧列表与右侧详情而触发 Playwright strict-mode 歧义。将两处断言改为精确 heading role，下一轮确认保存后展示及 reload 持久化。
+### P0.1 第三轮 Chromium 定位修复
+
+- CI 49053294910 的真实日志证明字幕导入保存已完成；正文查询因 `.text` CSS Modules 哈希类名不匹配而超时。增加 `data-testid=reading-transcript` 并统一更新两处查询，继续做真实浏览器与 reload 持久化验收。
