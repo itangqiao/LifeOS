@@ -114,3 +114,9 @@ P0 运行 Foundation 测试与 1440×900 浅色 Chromium 虚构数据脚本，�
 
 - `reading.tsx` 的资料库 GET 与最近任务 GET 共用插件安装目录 fail-fast lock；首次加载期间其它插件管理请求可能短暂占锁，返回 409。增加仅针对 GET 的 5 次有界退避重试（60/120/180/240 ms），POST 写入不重试；即使资料库读取失败，task hydration 的 finally 仍会完成，避免 taskLoaded 永久卡住。
 - Homebrew 公式当前名称为 `whisper.cpp`，安装命令为 `brew install ffmpeg whisper.cpp`；执行文件仍为 `whisper-cli`。
+
+## 2026-12-13 · Whisper 模型名持久化回归修复
+
+- 基线 #170 head `7b263793`：四条 CI 49062393654/49062393676/49062393734/49062393634 全部成功，复用既有证据。实际复现 archive.ts 双重转义正则拒绝 ggml-medium.bin、ggml-large-v3-turbo.bin、ggml-small-q5_1.bin。用户授权原分支最小修复；#171 迁移窗口保留独立叠加，禁止双写。
+- 修复仅限模型 basename 元数据校验：允许合法量化名称，拒绝斜杠、反斜杠、控制字符、DEL、独立点/双点；保留原长度及空白校验。新增保存、重新打开档案、时间戳原文及拒绝非法输入后档案不变的回归测试。独立正则检查 5 个合法名及 8 个非法名通过；完整测试与本次 head CI 尚待执行。
+- Mac L3 仍需要真实 Mac 终端与合法中文样本：CER、RTF、峰值内存、CPU/GPU、时间戳、取消与恢复。继续保持 #170 Draft，不合并、不新增业务；#171 负责人对齐本修复后使用受影响必要门禁。

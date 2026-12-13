@@ -91,3 +91,23 @@ test('whisper transcription records preserve engine metadata and timestamped seg
   await assert.rejects(access({sourceKind:'whisper',sourceUrl:sourceUrl+'?p=2',title:'bad',fileName:'x.mp4',
     segments:[{startMs:0,endMs:100,text:'bad'}],transcription:{engine:'other',engineVersion:'1.0.0',model:'x'},confirmed:true,revision}),InvalidImport);
 });
+
+test('whisper model basenames survive archive reload; unsafe path names cannot mutate the archive',async t=>{
+  const {access,revision,root}=await setup(t);
+  const models=['ggml-base.bin','ggml-small.bin','ggml-medium.bin','ggml-large-v3-turbo.bin','ggml-small-q5_1.bin'];
+  const entry=(model:string,part:number)=>({sourceKind:'whisper',sourceUrl:sourceUrl+'?p='+part,
+    title:'模型回归',fileName:'lecture.mp4',segments:[{startMs:0,endMs:2500,text:'本地语音转写'}],
+    transcription:{engine:'whisper.cpp',engineVersion:'1.9.6',model},confirmed:true,revision});
+  for(const [index,model] of models.entries()){
+    const saved=await access(entry(model,index+2));
+    assert.equal(saved.rows[0].transcription?.model,model);
+  }
+  const reopened=new FilesystemSupervisor(root);
+  const before=(await reopened.withReadingNotes(archive)).rows;
+  assert.deepEqual(before.map(row=>row.transcription?.model),[...models].reverse());
+  assert.ok(before.every(row=>row.original==='[00:00:00.000 - 00:00:02.500] 本地语音转写\n'));
+  for(const model of ['../model.bin','/tmp/model.bin','dir\\model.bin','model\u0000.bin','model\n.bin','model\u007f.bin','.','..','','   ','a'.repeat(181)]){
+    await assert.rejects(access(entry(model,20)),InvalidImport);
+  }
+  assert.deepEqual((await reopened.withReadingNotes(archive)).rows,before);
+});
