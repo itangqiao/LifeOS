@@ -11,9 +11,9 @@
 .grid small {display:block;margin-top:6px}
 .grid article {padding:20px 8px 0 24px;display:flex;flex-direction:column;gap:16px;min-height:0}
 .text {white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;line-height:1.9;font-size:16px;padding-right:20px}
-.reader dialog {background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:10px;margin:auto;width:700px;max-height:90vh;padding:24px}
+.reader dialog {background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:10px;margin:auto;width:700px;max-height:86vh;padding:20px}
 .reader dialog::backdrop {background:#14203666}
-.reader form,.reader label {display:grid;gap:10px;font-size:14px}
+.reader form,.reader label {display:grid;gap:8px;font-size:14px}
 .reader label {gap:5px}
 .reader input,.reader textarea {width:100%;padding:9px;border:1px solid var(--line);border-radius:5px;color:inherit;background:var(--surface);font:inherit}
 .pair {display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -46,3 +46,19 @@
 
 /* Keep primary action text legible against its filled background on hover. */
 .reader :global(.btn.primary):hover:not(:disabled),.reader :global(.btn.primary):focus-visible {color:#fff}
+
+/* Compact desktop import: keep actionable input and primary action visible. */
+.dialogHead {padding-bottom:10px;border-bottom:1px solid var(--line)}
+.linkRow {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.linkRow button {white-space:nowrap}
+.linkHint {line-height:1.5;overflow-wrap:anywhere}
+.connections {border:1px solid var(--line);border-radius:6px;padding:0 12px}
+.connections>div {display:grid;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+.connections>div:last-child {border:0}
+.connections p {line-height:1.5;overflow-wrap:anywhere}
+.connections button {justify-self:start}
+.pipeline>summary,.preview>summary {cursor:pointer;font-weight:500;padding:3px 4px}
+.pipeline:not([open]) {display:block}
+.preview textarea {margin-top:8px}
+.reader form>header:last-child {border-top:1px solid var(--line);padding-top:10px}
+@media (max-width:540px){.linkRow {grid-template-columns:1fr}.linkRow button {justify-self:start}}

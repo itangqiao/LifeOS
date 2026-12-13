@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {FilesystemSupervisor,ReadingRuntimeUnavailable} from '@/src/supervisor/filesystem';
 import {checkLocalRequest,RequestError} from '@/src/supervisor/web-policy';
 import {parseVideoSource} from '../source';
-import {isSupportedMediaFileName} from './transcriber';
+import {isSupportedMediaFileName,loadLocalTranscriberConfig} from './transcriber';
 import {Conflict,InvalidImport} from '../archive';
 import {
  MAX_READING_MEDIA_BYTES,ReadingTaskBusy,reserveReadingTranscription,writeBoundedReadingUpload,
@@ -41,7 +41,22 @@ function errorResponse(error:unknown){
 export async function GET(req:NextRequest){
  try{
   guard(req,false);
-  return json({task:await listReadingTranscriptions(store())});
+  const supervisor=store();
+  const task=await listReadingTranscriptions(supervisor);
+  // Optional, read-only preflight on the existing guarded endpoint. Never
+  // execute a binary, expose configured paths, or accept client paths.
+  if(req.headers.get('x-lifeos-reading-environment')!=='1')return json({task});
+  const environment=await supervisor.withReadingNotes(async(_dir,revision,openRuntime)=>{
+   if(task&&['uploading','queued','running','unconfirmed','pending-save'].includes(task.state))
+    return {status:'busy' as const};
+   try{await openRuntime(revision);}
+   catch(error){if(error instanceof ReadingRuntimeUnavailable)return {status:'runtime-unavailable' as const};throw error;}
+   if(!process.env.LIFEOS_FFMPEG_BIN||!process.env.LIFEOS_WHISPER_CLI||!process.env.LIFEOS_WHISPER_MODEL)
+    return {status:'missing-config' as const};
+   try{await loadLocalTranscriberConfig();return {status:'configured' as const};}
+   catch{return {status:'invalid-config' as const};}
+  });
+  return json({task,environment});
  }catch(error){
   if(error instanceof Error&&error.message==='store locked; catalog write coordination active or stale; inspect before recovery')return json({error:'任务状态正在更新，请稍后重试。'},409);
   return errorResponse(error);
