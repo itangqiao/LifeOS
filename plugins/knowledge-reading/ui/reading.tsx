@@ -5,6 +5,7 @@ import {parseVideoSource} from '../source';
 import {parseSubtitleFile,type TranscriptSegment} from '../subtitle-import';
 import type {ReadingNote} from '../archive';
 import styles from './reading.module.css';
+import {defaultLayout,nearestWidth,readLayout,writeLayout,widths,type Layout,type Side} from './layout';
 
 type Shelf={revision:string;rows:ReadingNote[]};
 type ImportMode='subtitle'|'whisper';
@@ -64,8 +65,34 @@ function elapsed(task:TranscriptionTask){const start=Date.parse(task.createdAt),
 }
 const phaseLabels:Record<string,string>={uploading:'上传到本机',queued:'等待启动',extracting:'正在提取音轨',transcribing:'Whisper 正在转写',saving:'正在保存逐字稿',complete:'已完成',recovered:'中断已清理'};
 const stateLabels:Record<TaskState,string>={uploading:'上传中',queued:'排队中',running:'运行中',completed:'已完成',failed:'失败',cancelled:'已取消',interrupted:'中断已清理',unconfirmed:'等待确认','pending-save':'待保存'};
+function PaneResize({side,value,onChange}:{side:Side;value:number;onChange:(width:number)=>void}){
+ const drag=useRef<{id:number;x:number;width:number}|null>(null);
+ const options=widths[side];
+ const label=side==='left'?'调整资料栏宽度':'调整详情栏宽度';
+ const direction=side==='left'?1:-1;
+ return <div className={styles.separator} data-side={side} role="separator" aria-label={label}
+  aria-orientation="vertical" aria-controls={side==='left'?'reading-library':'reading-inspector'}
+  aria-valuemin={options[0]} aria-valuemax={options[options.length-1]} aria-valuenow={value} aria-valuetext={value+' 像素'} tabIndex={0}
+  onPointerDown={e=>{if(e.button!==0||!e.isPrimary)return;e.preventDefault();e.currentTarget.focus();e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:e.pointerId,x:e.clientX,width:value};}}
+  onPointerMove={e=>{const d=drag.current;if(d?.id===e.pointerId)onChange(nearestWidth(side,d.width+(e.clientX-d.x)*direction));}}
+  onPointerUp={e=>{if(drag.current?.id===e.pointerId)drag.current=null;}}
+  onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
+  onKeyDown={e=>{let next=value;if(e.key==='ArrowLeft')next=value-32*direction;else if(e.key==='ArrowRight')next=value+32*direction;
+   else if(e.key==='Home')next=options[0];else if(e.key==='End')next=options[options.length-1];else return;
+   e.preventDefault();onChange(nearestWidth(side,next));}}/>;
+}
 export default function Reading(){
  const modal=useRef<HTMLDialogElement>(null);
+ const [layout,setLayout]=useState<Layout>(()=>{try{return readLayout(window.localStorage);}catch{return {...defaultLayout};}});
+ useEffect(()=>{try{writeLayout(window.localStorage,layout);}catch{/* Storage may be blocked. */}},[layout]);
+ function resizePane(side:Side,width:number){
+  const key=side==='left'?'leftWidth':'rightWidth';
+  setLayout(prev=>prev[key]===width?prev:{...prev,[key]:width});
+ }
+ function togglePane(side:Side){
+  const key=side==='left'?'leftCollapsed':'rightCollapsed';
+  setLayout(prev=>({...prev,[key]:!prev[key]}));
+ }
  const [shelf,setShelf]=useState<Shelf>(),[error,setError]=useState(''),[busy,setBusy]=useState(false),[transcriptionBusy,setTranscriptionBusy]=useState(false);
  const [draft,setDraft]=useState(empty),[selected,select]=useState(''),[original,toggle]=useState(true);
  const [mode,setMode]=useState<ImportMode>('subtitle'),[segments,setSegments]=useState<TranscriptSegment[]>([]),[subtitleFileName,setSubtitleFileName]=useState('');
@@ -227,22 +254,53 @@ export default function Reading(){
  }
  const hasSummary=Boolean(current?.summary);
  return <section className={'panel '+styles.reader} aria-label="知识精读">
-  <header><h2>资料库 <small>{rows.length} 篇</small></h2><button className="btn primary" disabled={!shelf||!taskLoaded} onClick={openAdd}><Plus size={16}/>添加链接</button></header>
-  {error?<div><p role="alert">资料库读取失败：{error}</p>
-   <button className="btn" type="button" onClick={()=>{setError('');retryRead(n=>n+1);}}>重试读取资料库</button>
-  </div>:!shelf?<p role="status">正在读取资料…</p>:!current?
-   <div className={styles.empty}><BookOpen size={36}/><h2>添加第一篇视频资料</h2><p>粘贴 B 站视频链接，导入授权字幕或转写本地音视频。</p></div>:
-   <div className={styles.grid}>
-    <nav aria-label="资料列表">{rows.map(row=><button key={row.key} aria-pressed={row===current} onClick={()=>{select(row.key);toggle(true);}}>
-     {row.title}<small>{row.key} · {row.sourceKind==='biji'?'历史笔记':row.sourceKind==='whisper'?'本机转写':'本地字幕'} · {new Date(row.savedAt).toLocaleDateString('zh-CN')}</small></button>)}</nav>
-    <article key={current.key}><h2>{current.title}</h2>
-     <header><div className="tabs"><button className={original||!hasSummary?'active':''} aria-pressed={original||!hasSummary} onClick={()=>toggle(true)}>逐字稿</button>
-      {hasSummary&&<button className={!original?'active':''} aria-pressed={!original} onClick={()=>toggle(false)}>AI 笔记</button>}</div>
-      <div><a href={current.sourceUrl} target="_blank" rel="noreferrer">视频 <ExternalLink size={13}/></a>
-       </div></header>
-     <div data-testid="reading-transcript" className={styles.text} key={String(original)}>{original||!hasSummary?current.original:current.summary}</div>
-    </article>
-   </div>}
+  <header className={styles.toolbar}>
+   <h2>知识精读 <small>{rows.length} 篇</small></h2>
+   <div className={styles.toolbarActions}>
+    <button type="button" className="btn" aria-controls="reading-library" aria-pressed={!layout.leftCollapsed} onClick={()=>togglePane('left')}>资料栏</button>
+    <button type="button" className="btn" aria-controls="reading-inspector" aria-pressed={!layout.rightCollapsed} onClick={()=>togglePane('right')}>详情栏</button>
+    <button className="btn primary" disabled={!shelf||!taskLoaded} onClick={openAdd}><Plus size={16}/>添加链接</button>
+   </div>
+  </header>
+  <div className={styles.grid} data-testid="reading-workbench" data-left-width={layout.leftWidth} data-right-width={layout.rightWidth}
+   data-left-collapsed={layout.leftCollapsed} data-right-collapsed={layout.rightCollapsed}>
+   <nav id="reading-library" aria-label="资料列表" hidden={layout.leftCollapsed}>
+    <h3>资料库 <small>{rows.length} 篇</small></h3>
+    {!rows.length&&<p>暂无资料</p>}
+    {rows.map(row=><button key={row.key} aria-pressed={row===current} onClick={()=>{select(row.key);toggle(true);}}>
+     {row.title}<small>{row.key} · {row.sourceKind==='biji'?'历史笔记':row.sourceKind==='whisper'?'本机转写':'本地字幕'} · {new Date(row.savedAt).toLocaleDateString('zh-CN')}</small></button>)}
+   </nav>
+   {!layout.leftCollapsed&&<PaneResize side="left" value={layout.leftWidth} onChange={width=>resizePane('left',width)}/>}
+   <article className={styles.readPane} key={current?.key??'empty'}>
+    {error?<div><p role="alert">资料库读取失败：{error}</p><button className="btn" type="button" onClick={()=>{setError('');retryRead(n=>n+1);}}>重试读取资料库</button></div>:
+     !shelf?<p role="status">正在读取资料…</p>:!current?
+     <div className={styles.empty}><BookOpen size={28}/><h2>添加第一篇视频资料</h2><p>导入授权字幕或转写本地音视频。</p><button className="btn" type="button" disabled={!taskLoaded} onClick={openAdd}>开始导入</button></div>:<>
+      <h2>{current.title}</h2>
+      <header><div className="tabs"><button className={original||!hasSummary?'active':''} aria-pressed={original||!hasSummary} onClick={()=>toggle(true)}>逐字稿</button>
+       {hasSummary&&<button className={!original?'active':''} aria-pressed={!original} onClick={()=>toggle(false)}>AI 笔记</button>}</div>
+       <a href={current.sourceUrl} target="_blank" rel="noreferrer">视频 <ExternalLink size={13}/></a></header>
+      <div data-testid="reading-transcript" className={styles.text} key={String(original)}>{original||!hasSummary?current.original:current.summary}</div>
+     </>}
+   </article>
+   {!layout.rightCollapsed&&<PaneResize side="right" value={layout.rightWidth} onChange={width=>resizePane('right',width)}/>}
+   <aside id="reading-inspector" className={styles.inspector} aria-label="资料详情与采集" hidden={layout.rightCollapsed}>
+    <h3>资料信息</h3>
+    {current?<dl><dt>来源</dt><dd><a href={current.sourceUrl} target="_blank" rel="noreferrer">打开原视频 <ExternalLink size={12}/></a></dd>
+     <dt>分集</dt><dd>{current.key}</dd><dt>归档时间</dt><dd>{new Date(current.savedAt).toLocaleString('zh-CN')}</dd>
+     <dt>类型</dt><dd>{current.sourceKind==='biji'?'历史笔记':current.sourceKind==='whisper'?'本机转写':'本地字幕'}</dd></dl>:<p>选择资料后查看来源。</p>}
+    <section><h3>采集任务</h3>
+     {task?<><p>{stateLabels[task.state]} · {task.title}</p>
+      {task.progress!==null&&<progress max={100} value={task.progress} aria-label="转写进度"/>}
+      {task.error&&<p>{task.error}</p>}
+      <button type="button" className="btn" disabled={!shelf||!taskLoaded} onClick={openAdd}>查看任务与导入</button></>:<p>暂无本机转写任务</p>}
+    </section>
+    <section><h3>连接与授权</h3>
+     <p>B 站字幕接口尚未接入</p><p>本机 Whisper：{environmentLabels[environment]}</p><p>Groq：关闭</p>
+     <button type="button" className="btn" disabled={environment==='checking'||busy||transcriptionBusy||taskActive||!taskLoaded} onClick={()=>void checkEnvironment()}>检测本机配置</button>
+     <button type="button" className="btn" disabled={!shelf||!taskLoaded} onClick={()=>{setConnections(true);openAdd();}}>查看连接设置</button>
+    </section>
+   </aside>
+  </div>
   <dialog ref={modal} aria-label="导入视频笔记" onCancel={e=>{if(busy||transcriptionBusy)e.preventDefault();}}>
    <form onSubmit={e=>{e.preventDefault();if(mode==='whisper')void startTranscription();else void save();}} autoComplete="off">
     <header className={styles.dialogHead}>
