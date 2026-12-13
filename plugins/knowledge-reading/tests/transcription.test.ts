@@ -84,13 +84,32 @@ const fs=require('node:fs');if(process.argv.includes('--version')){console.log('
   }
   assert.fail('no process marker: '+name);
  };
- await waitMarker('started');
- await withCatalogWriteLock(root,async()=>{
-  assert.equal(await cancelReadingTranscription(queued.id),true);
-  await waitMarker('stopped');
-  await delay(90);
- });
- await job;
+ try{
+  await waitMarker('started');
+  // The engine's started marker may precede completion of the preceding
+  // progress receipt write. Acquire the test-owned lock with bounded waiting;
+  // do not retry any assertion or callback that has already acquired it.
+  for(let attempt=0;;attempt++){
+   let entered=false;
+   try{
+    await withCatalogWriteLock(root,async()=>{
+     entered=true;
+     assert.equal(await cancelReadingTranscription(queued.id),true);
+     await waitMarker('stopped');
+     await delay(90);
+    });
+    break;
+   }catch(error){
+    if(entered||attempt>=25||!(error instanceof Error)||
+       error.message!=='store locked; catalog write coordination active or stale; inspect before recovery')throw error;
+    await delay(20);
+   }
+  }
+ }finally{
+  // Never let test teardown remove the isolated store while a job is running.
+  await cancelReadingTranscription(queued.id);
+  await job;
+ }
  assert.equal((await getReadingTranscription(store,queued.id)).state,'cancelled');
  await assert.rejects(stat(reserved.workDir),{code:'ENOENT'});
  const next=await reserveReadingTranscription(store,metadata);
