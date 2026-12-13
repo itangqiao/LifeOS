@@ -235,7 +235,7 @@ export default function Reading(){
      </button>
      {matchingTask&&task&&<section className={styles.task} aria-label="本机转写任务">
       <header><strong>转写任务</strong><small>{stateLabels[task.state]}</small></header>
-      <p>{phaseLabels[task.phase]??task.phase} · {task.fileName}</p>
+      <p>{task.phase==='complete'?stateLabels[task.state]:(phaseLabels[task.phase]??task.phase)} · {task.fileName}</p>
       {task.progress!==null&&<progress max={100} value={task.progress}/>}
       {task.segments!==undefined&&<p>已保存 {task.segments} 段逐字稿 · {task.model??''} · whisper.cpp {task.engineVersion??''}</p>}
       {task.error&&<p role="alert">{task.error}</p>}

@@ -43,3 +43,6 @@
 .stage[data-state=active] .lamp {animation:readingPulse 1.4s ease-in-out infinite}
 @keyframes readingPulse {50% {opacity:.4}}
 @media (prefers-reduced-motion:reduce){.stage[data-state=active] .lamp {animation:none}}
+
+/* Keep primary action text legible against its filled background on hover. */
+.reader :global(.btn.primary):hover:not(:disabled),.reader :global(.btn.primary):focus-visible {color:#fff}

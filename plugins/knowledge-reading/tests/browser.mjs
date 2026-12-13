@@ -160,10 +160,19 @@ export async function readingSmoke(page,install,openRowMenu){
   await dialog.getByRole('button',{name:'检查链接'}).click();
   await dialog.getByLabel('资料标题').fill('本机转写测试');
   await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.wav');
-  await dialog.getByRole('button',{name:'开始本机转写'}).click();
+  const start=dialog.getByRole('button',{name:'开始本机转写'});
+  await start.hover();
+  assert.equal(await start.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)','filled primary action text remains visible on hover');
+  await start.click();
   await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor({timeout:20000});
   assert.equal(await dialog.getByTestId('collection-stage').filter({hasText:'本机 Whisper'}).getAttribute('data-state'),'error');
-  if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading-pipeline-failure.png')});
+  const taskPanel=dialog.getByRole('region',{name:'本机转写任务'});
+  assert.match(await taskPanel.innerText(),/失败 · sample\.wav/);
+  assert.doesNotMatch(await taskPanel.innerText(),/已完成 · sample\.wav/);
+  if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR){
+    await taskPanel.getByRole('alert').scrollIntoViewIfNeeded();
+    await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading-pipeline-failure.png')});
+  }
   await page.reload();
   // Let the real page finish its initial sequential reads before probing the same fail-fast lock.
   await openAdd();
