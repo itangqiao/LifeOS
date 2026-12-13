@@ -58,6 +58,7 @@ export default function Reading(){
  const [mode,setMode]=useState<ImportMode>('subtitle'),[segments,setSegments]=useState<TranscriptSegment[]>([]),[subtitleFileName,setSubtitleFileName]=useState('');
  const [mediaFile,setMediaFile]=useState<File|null>(null),[task,setTask]=useState<TranscriptionTask|null>(null),[taskLoaded,setTaskLoaded]=useState(false);
  const [message,notify]=useState(''),[readAttempt,retryRead]=useState(0);
+ const [pollLock,setPollLock]=useState<{taskId:string;message:string}|null>(null);
  const [startFailure,setStartFailure]=useState('');
  const [checkedKey,setCheckedKey]=useState(''),[linkFailed,setLinkFailed]=useState(false),[subtitleState,setSubtitleState]=useState<Lamp>('idle'),[subtitleDetail,setSubtitleDetail]=useState('等待选择已授权字幕文件');
  useEffect(()=>{
@@ -79,8 +80,14 @@ export default function Reading(){
   const poll=async()=>{
    try{
     const res=await fetch('/api/knowledge-reading/transcribe/'+task.id,{cache:'no-store',headers:{'X-LifeOS-Reading':'1'}});
-    const data=await res.json();if(!res.ok)throw Error(data.error||'任务状态读取失败');
+    const data=await res.json();
     if(!active)return;
+    if(res.status===409&&data.error==='任务状态正在更新，请稍后重试。'){
+     setPollLock({taskId:task.id,message:data.error});
+     timer=setTimeout(poll,2000);return;
+    }
+    setPollLock(null);
+    if(!res.ok)throw Error(data.error||'任务状态读取失败');
     const next=data.task as TranscriptionTask;
     if(next.state==='completed'){
      try{
@@ -255,6 +262,7 @@ export default function Reading(){
       {task.progress!==null&&<progress max={100} value={task.progress}/>}
       {task.segments!==undefined&&<p>已保存 {task.segments} 段逐字稿 · {task.model??''} · whisper.cpp {task.engineVersion??''}</p>}
       {task.error&&<p role="alert">{task.error}</p>}
+      {pollLock?.taskId===task.id&&['queued','running'].includes(task.state)&&<p role="status">{pollLock.message}</p>}
       {task.state==='pending-save'&&<><p>识别结果已保留。重试只写入资料库，不会重新运行 Whisper。</p>
        <button type="button" className="btn primary" disabled={busy||transcriptionBusy} onClick={()=>void retrySave()}>{busy?'保存中…':'仅重试保存'}</button></>}
       {task.state==='running'&&<button type="button" className="btn" onClick={()=>void cancelTranscription()}>取消转写</button>}

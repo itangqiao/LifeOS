@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
-import { FilesystemSupervisor,type ActivationSnapshot } from '@/src/supervisor/filesystem';
+import { FilesystemSupervisor,ReadingLifecycleConflict,type ActivationSnapshot } from '@/src/supervisor/filesystem';
 import { decodePackage, packDirectory, LIMITS } from '@/packages/plugin-sdk/src/package';
 import { RequestError, checkLocalRequest, readBoundedBody, parseDecision, parseActivation } from '@/src/supervisor/web-policy';
 import { checkStaticHealth, storeIdentity } from '@/src/supervisor/service-health';
@@ -26,6 +26,7 @@ async function builtinDetails(s:ActivationSnapshot){
 }
 function failure(e:unknown){
  if(e instanceof RequestError)return response({error:e.message},e.status);
+ if(e instanceof ReadingLifecycleConflict)return response({error:e.message},409);
  // Only expose expected domain errors; filesystem details stay in the server log.
  const message=e instanceof Error?e.message:'';
  if(/^(plugin already installed|plugin not installed|missing parent:|missing dependency:|dependent plugins block uninstall:|stale uninstall plan;|retained data requires compatible|unsupported runtime, capability|static HTML entrypoint required|store locked;|second confirmation required|stale activation state;|inactive dependencies:|plugin inactive|plugin has no static page|WebDeck upgrade )/.test(message))

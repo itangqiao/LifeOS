@@ -27,6 +27,10 @@ function snapshot(records:Receipt[]):ActivationSnapshot{
 }
 export type UninstallPlan={id:string; affected:string[]; blockers:string[]; businessData:string[]; token:string};
 type Decision={token:string; data:'keep'|'purge'; confirmPurge?:string};
+export class ReadingLifecycleConflict extends Error{
+  constructor(){super('请先取消知识精读转写，或确认进程停止后恢复任务；若有待保存结果，请先保存。');}
+}
+
 const key=(id:string)=>createHash('sha256').update(id).digest('hex');
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 async function exists(p:string){try{await lstat(p);return true;}catch(e){if(missing(e))return false;throw e;}}
@@ -87,6 +91,19 @@ export class FilesystemSupervisor{
         return fn(root,all);
       });
     });
+  }
+  // Caller holds the same catalog lock as reading task admission. An existing
+  // lock can own a live child, terminal cleanup, or a retained save checkpoint.
+  // Do not wait for finalization here: it also needs the catalog lock.
+  private async assertReadingLifecycleIdle(root:string,id:string){
+    if(id!=='knowledge.reading')return;
+    const base=join(root,'business',key(id));
+    const notes=join(base,'notes'),transcriptions=join(notes,'transcriptions');
+    for(const path of [base,notes,transcriptions]){
+      if(!await exists(path))return;
+      await directory(path);
+    }
+    if(await exists(join(transcriptions,'active.lock')))throw new ReadingLifecycleConflict();
   }
   // Fixed host operation under the same locks as activation and removal.
   withReadingNotes<T>(fn:(directory:string,revision:string)=>Promise<T>){
@@ -172,6 +189,7 @@ export class FilesystemSupervisor{
       if(enabled&&s.blockedBy.length)throw Error('inactive dependencies: '+s.blockedBy.join(', '));
       const activation=planCatalogActivation(all,{id,enabled,revision:r.installation+':'+r.stateVersion});
       if(!enabled){
+        if(r.desiredEnabled)await this.assertReadingLifecycleIdle(root,id);
         const affected=new Set(activation.reconcileOnDisable);
         const managed=all.filter(x=>x.source==='managed'&&affected.has(x.manifest.id));
         if(managed.length){
@@ -334,6 +352,7 @@ export class FilesystemSupervisor{
         const r=records.find(x=>x.manifest.id===id);
         if(!r||r.desiredEnabled)throw Error('disabled static target required: '+id);
         await this.checkRetainedBusiness(root,r.manifest);
+        await this.assertReadingLifecycleIdle(root,id);
       }
     });
   }
@@ -349,6 +368,7 @@ export class FilesystemSupervisor{
       if(plan.blockers.length||plan.affected.length!==1||plan.affected[0]!==id)throw Error('journal static step must remove one unblocked leaf');
       const record=records.find(r=>r.manifest.id===id)!;
       await this.checkRetainedBusiness(root,record.manifest);
+      await this.assertReadingLifecycleIdle(root,id);
       await transact(root,'uninstall',[{area:'installed',key:key(id)}]);
       return {id,retained:plan.businessData};
     });
@@ -381,6 +401,7 @@ export class FilesystemSupervisor{
       if(decision.data==='purge'&&decision.confirmPurge!==id)throw Error('second confirmation required: confirm exact plugin ID');
       const graph=planCatalogWrite(all,{action:'uninstall',id});
       if(graph.affected.length!==plan.affected.length||graph.affected.some(x=>!plan.affected.includes(x)))throw Error('cross-registry uninstall requires coordinated transaction');
+      for(const target of plan.affected)await this.assertReadingLifecycleIdle(root,target);
       await transact(root,'uninstall',[
         ...plan.affected.map(target=>({area:'installed' as const,key:key(target)})),
         ...(decision.data==='purge'?plan.businessData.map(target=>({area:'business' as const,key:key(target)})):[])

@@ -183,8 +183,23 @@ export async function readingSmoke(page,install,openRowMenu){
   const start=dialog.getByRole('button',{name:'开始本机转写'});
   await start.hover();
   assert.equal(await start.evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)','filled primary action text remains visible on hover');
-  await start.click();
-  await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor({timeout:20000});
+  const taskPath=/\/api\/knowledge-reading\/transcribe\/[^/?]+$/;
+  const lockNotice=dialog.getByRole('status').filter({hasText:'任务状态正在更新，请稍后重试。'});
+  let simulatedLock=false;
+  const taskRead=async route=>{
+   if(!simulatedLock&&route.request().method()==='GET'){
+    simulatedLock=true;
+    return route.fulfill({status:409,json:{error:'任务状态正在更新，请稍后重试。'}});
+   }
+   return route.continue();
+  };
+  await page.route(taskPath,taskRead);
+  try{
+   await start.click();
+   await lockNotice.waitFor();
+   await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor({timeout:20000});
+   await lockNotice.waitFor({state:'detached'});
+  }finally{await page.unroute(taskPath,taskRead);}
   assert.equal(await dialog.getByTestId('collection-stage').filter({hasText:'本机 Whisper'}).getAttribute('data-state'),'error');
   const taskPanel=dialog.getByRole('region',{name:'本机转写任务'});
   assert.match(await taskPanel.innerText(),/失败 · sample\.wav/);
