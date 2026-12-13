@@ -252,7 +252,7 @@ export async function listReadingTranscriptions(store:FilesystemSupervisor){
   const rows=await Promise.all(names.map(name=>readTask(dir,name.slice(0,-5))));
   rows.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
   if(!rows.length)return null;
-  let task=await finalizeCommittedTask(dir,revision,rows[0]);
+  let task:Omit<ReadingTranscriptionTask,'state'>&{state:ReadingTranscriptionState}=await finalizeCommittedTask(dir,revision,rows[0]);
   if(!registry.jobs.has(task.id)&&!registry.uploads.has(task.id)&&['uploading','queued','running'].includes(task.state))task={...task,state:'unconfirmed'};
   return task;
  });
@@ -265,7 +265,7 @@ export async function cancelReadingTranscription(id:string){
 export async function recoverReadingTranscription(store:FilesystemSupervisor,id:string,confirmedStopped:boolean){
  if(!confirmedStopped)throw new Error('必须确认本机转写进程已经停止。');
  if(registry.jobs.has(id)||registry.uploads.has(id))throw new ReadingTaskBusy('转写进程或上传仍在运行，请等待结束。');
- return store.withReadingNotes(async(dir)=>{
+ return store.withReadingNotes(async(dir,revision)=>{
   let task=await readTask(dir,id);
   if(!['uploading','queued','running'].includes(task.state))throw new Error('当前任务无需恢复。');
   task=await finalizeCommittedTask(dir,revision,task);

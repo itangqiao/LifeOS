@@ -52,11 +52,16 @@ export default function Reading(){
     const res=await fetch('/api/knowledge-reading/transcribe/'+task.id,{cache:'no-store',headers:{'X-LifeOS-Reading':'1'}});
     const data=await res.json();if(!res.ok)throw Error(data.error||'任务状态读取失败');
     if(!active)return;
-    const next=data.task as TranscriptionTask;setTask(next);
+    const next=data.task as TranscriptionTask;
     if(next.state==='completed'){
-     const updated=await request();
-     if(active){setShelf(updated);select(next.key);toggle(true);notify('本机转写完成，逐字稿已保存。');}
-    }else if(['queued','running'].includes(next.state))timer=setTimeout(poll,1000);
+     try{
+      const updated=await request();
+      if(active){setTask(next);setShelf(updated);select(next.key);toggle(true);notify('本机转写完成，逐字稿已保存。');}
+     }catch(e){if(active){setTask(next);notify(e instanceof Error?'转写已完成，资料库刷新失败：'+e.message:'转写已完成，资料库刷新失败。');}}
+    }else{
+     setTask(next);
+     if(['queued','running'].includes(next.state))timer=setTimeout(poll,1000);
+    }
    }catch(e){if(active){notify(e instanceof Error?e.message:'任务状态读取失败');timer=setTimeout(poll,2000);}}
   };
   void poll();

@@ -19,7 +19,7 @@ async function setup(t:import('node:test').TestContext){
  return {store,root};
 }
 function uploadRequest(bytes:Buffer,declared=bytes.length){
- return new Request('http://localhost/upload',{method:'POST',headers:{'content-type':'application/octet-stream','content-length':String(declared)},body:bytes});
+ return new Request('http://localhost/upload',{method:'POST',headers:{'content-type':'application/octet-stream','content-length':String(declared)},body:new Uint8Array(bytes)});
 }
 test('local transcription upload is bounded, serialized and recoverable after interruption',async t=>{
  const {store}=await setup(t),metadata={sourceUrl,title:'本机转写',fileName:'sample.wav'};
