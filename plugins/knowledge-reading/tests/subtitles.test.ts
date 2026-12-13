@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {formatTranscriptSegments,parseSubtitleFile,validateTranscriptSegments} from '../subtitles.ts';
+import {formatTranscriptSegments,parseSubtitleFile,validateTranscriptSegments} from '../subtitle-import.ts';
 test('parses SRT cues and normalizes timestamp precision',()=>{
   const parsed=parseSubtitleFile('sample.srt','1\n00:00:01,2 --> 00:00:02,450\nHello &amp; world\n\n2\n00:00:02,500 --> 00:00:03,000\nSecond line\n');
   assert.equal(parsed.format,'srt');assert.equal(parsed.segments.length,2);
@@ -24,3 +24,23 @@ test('format is stable for persisted subtitle records',()=>{
 });
 
 test('rejects subtitle payloads above the 8 MiB import limit',()=>{assert.throws(()=>parseSubtitleFile('large.srt','x'.repeat(8*1024*1024+1)),/8 MiB/);});
+
+test('BCC is plain text, including literal tags, comparisons, entities and Unicode',()=>{
+  const text='a < b > c\n<b>🌱</b>  &amp;lt;x&amp;gt; e\u0301';
+  const {segments}=parseSubtitleFile('x.json',JSON.stringify({body:[{from:0,to:1,content:text}]}));
+  assert.equal(segments[0].text,text);
+  assert.deepEqual(validateTranscriptSegments(segments),segments);
+});
+test('timed cues remove known formatting only and decode entities exactly once',()=>{
+  for(const ext of ['srt','vtt']){
+    const {segments}=parseSubtitleFile('sample.'+ext,'00:00:00.000 --> 00:00:01.000\n<i>a < b > c</i>\n<x> &lt;b&gt; &amp;lt; 🌱');
+    assert.equal(segments[0].text,'a < b > c <x> <b> &lt; 🌱');
+    assert.deepEqual(validateTranscriptSegments(segments),segments);
+  }
+});
+test('stored text is validated without lossy cleanup or limit bypass',()=>{
+  const check=(text:string)=>validateTranscriptSegments([{startMs:0,endMs:1,text}])[0].text;
+  const max='🌱'.repeat(5000);
+  assert.equal(check(max),max);
+  for(const invalid of [max+'x',' \n ','a\u0000b','<b>'.repeat(4000)+'x'])assert.throws(()=>check(invalid));
+});
