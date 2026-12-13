@@ -1,49 +1,72 @@
+import {builtinUiDigest,stageBuiltinUi} from '../builtin-ui/stage.ts';
+import {constants} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {lstat,mkdir,readFile,writeFile} from 'node:fs/promises';
+import {lstat,open,readdir,realpath} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
-import {packDirectory} from '../../packages/plugin-sdk/src/package.ts';
+import {decodePackage} from '../../packages/plugin-sdk/src/package.ts';
 import {builtinPipe,stageReadingRuntime} from './builtin-pipe.mjs';
 
-const root=resolve('plugins/knowledge-reading');
 const hash=(data:Buffer)=>createHash('sha256').update(data).digest('hex');
 const markerDigest='758fc3d079fc479ce35cc2a7a521697e1d624d30b7738a0fd371cd2126e3e81f';
 export class ReadingRuntimeUnavailable extends Error {
-  constructor(){super('未找到可验证的知识精读运行包。请保留数据卸载旧版，再从内置目录安装知识精读。');}
+  constructor(){super('无法验证知识精读运行包。请保留现有安装和数据，检查受信构建产物后重试。');}
 }
 
-// Preview binds both the exact static marker and host-pinned executable release.
-// No plugin code, archive metadata or caller-selected path is imported here.
+// Fixed first-party image only. No environment or upload may select a
+// release. A missing or invalid release never falls back to checkout files.
+const shipped=resolve('dist','builtins',builtinPipe.id,'core');
+const ui=join(shipped,'..','ui');
+const runtime=join(shipped,'runtime');
+
+async function checkContents(path:string,names:string[]){
+  const s=await lstat(path);
+  if(!s.isDirectory()||s.uid!==process.getuid?.()||(s.mode&0o077)||await realpath(path)!==path||
+     (await readdir(path)).sort().join('/')!==names.sort().join('/'))throw new ReadingRuntimeUnavailable();
+}
+
+async function pinnedFile(path:string,digest:string){
+  const file=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  try{
+    const s=await file.stat();
+    if(!s.isFile()||s.nlink!==1||s.uid!==process.getuid?.()||(s.mode&0o077)||s.size<1||s.size>256*1024)
+      throw new ReadingRuntimeUnavailable();
+    const bytes=Buffer.alloc(s.size);
+    if((await file.read(bytes,0,s.size,0)).bytesRead!==s.size||
+       (await file.stat()).size!==s.size||hash(bytes)!==digest)throw new ReadingRuntimeUnavailable();
+    return bytes;
+  }finally{await file.close();}
+}
+
+async function inspectShipped(){
+  await checkContents(shipped,['marker.lifeos-plugin','runtime']);
+  const bytes=await pinnedFile(join(shipped,'marker.lifeos-plugin'),markerDigest);
+  const {manifest}=decodePackage(bytes);
+  if(manifest.id!==builtinPipe.id||manifest.version!==builtinPipe.version)throw new ReadingRuntimeUnavailable();
+  await checkContents(runtime,['package.json','release.json','server','subtitles.ts','worker.mjs']);
+  await checkContents(join(runtime,'server'),['transcriber.ts']);
+  // Authenticate the manifest before reading any digest. Paths are fixed.
+  const metadata=JSON.parse((await pinnedFile(join(runtime,'release.json'),builtinPipe.digest)).toString('utf8'));
+  const files=['package.json','server/transcriber.ts','subtitles.ts','worker.mjs'];
+  if(metadata.files.length!==files.length)throw new ReadingRuntimeUnavailable();
+  for(const [i,name] of files.entries()){
+    const item=metadata.files[i];
+    if(item.path!==name||(await pinnedFile(join(runtime,name),item.sha256)).length!==item.bytes)
+      throw new ReadingRuntimeUnavailable();
+  }
+  return {bytes,sha256:hash(Buffer.from(JSON.stringify([markerDigest,builtinPipe.digest,await builtinUiDigest(ui)])))};
+}
+
 export async function readingPackage(){
-  const pkg=await packDirectory(join(root,'host-package'));
-  const bytes=Buffer.from(JSON.stringify(pkg));
-  if(hash(bytes)!==markerDigest||pkg.manifest.id!==builtinPipe.id||pkg.manifest.version!==builtinPipe.version)
-    throw new ReadingRuntimeUnavailable();
-  const sha256=hash(Buffer.from(JSON.stringify([markerDigest,builtinPipe.digest])));
-  return {bytes,sha256};
+  try{return await inspectShipped();}
+  catch{throw new ReadingRuntimeUnavailable();}
 }
 
-async function boundedSource(relative:string){
-  const path=join(root,relative);
-  const stat=await lstat(path);
-  if(!stat.isFile()||stat.nlink!==1||stat.size<1||stat.size>256*1024)throw new ReadingRuntimeUnavailable();
-  const data=await readFile(path);
-  if(data.length!==stat.size)throw new ReadingRuntimeUnavailable();
-  return data;
-}
-
-// Fixed first-party release transport. The supervisor independently checks
-// the signed-off release digest, exact paths and every file before registration.
-export async function stageBuiltinReading(stage:string,staged:string,installation:string){
-  const dist=join(stage,'reading-release');
-  const metadata=await boundedSource('runtime/release.json');
-  if(hash(metadata)!==builtinPipe.digest)throw new ReadingRuntimeUnavailable();
-  await mkdir(dist,{mode:0o700});
-  await mkdir(join(dist,'server'),{mode:0o700});
-  const put=(name:string,data:Buffer)=>writeFile(join(dist,name),data,{flag:'wx',mode:0o600});
-  await put('release.json',metadata);
-  await put('package.json',Buffer.from('{"private":true,"type":"module"}\n'));
-  await put('server/transcriber.ts',await boundedSource('server/transcriber.ts'));
-  await put('subtitles.ts',await boundedSource('subtitles.ts'));
-  await put('worker.mjs',await boundedSource('runtime/worker.mjs'));
-  await stageReadingRuntime(join(staged,'runtime'),installation,dist);
+export async function stageBuiltinReading(_stage:string,staged:string,installation:string){
+  await readingPackage();
+  // Validate the bytes actually copied and bind the new installation UUID.
+  try{
+    await stageReadingRuntime(join(staged,'runtime'),installation,runtime);
+    await stageBuiltinUi(ui,staged);
+  }
+  catch{throw new ReadingRuntimeUnavailable();}
 }

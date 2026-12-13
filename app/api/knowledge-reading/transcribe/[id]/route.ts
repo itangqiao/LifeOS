@@ -1,3 +1,3 @@
-// Temporary first-party adapter: HTTP implementation lives with the plugin.
+import {pluginHttp} from '@/src/server/http/plugin-dispatch';
 export const runtime='nodejs';
-export {GET,DELETE,POST} from '@/plugins/knowledge-reading/server/transcribe-task-http';
+export const {GET,DELETE,POST}=pluginHttp.task;

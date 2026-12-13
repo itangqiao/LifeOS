@@ -3,7 +3,7 @@ import {FilesystemSupervisor,ReadingRuntimeUnavailable} from '@/src/supervisor/f
 import {checkLocalRequest,readBoundedBody,RequestError} from '@/src/supervisor/web-policy';
 import {
  ReadingTaskBusy,ReadingTaskMissing,ReadingTaskUnconfirmed,getReadingTranscription,
- cancelReadingTranscription,recoverReadingTranscription,retryReadingSave
+ requestReadingCancellation,recoverReadingTranscription,retryReadingSave
 } from './transcription';
 
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -32,13 +32,8 @@ export async function GET(req:NextRequest,context:Context){
 export async function DELETE(req:NextRequest,context:Context){
  try{
   guard(req,true);const {id}=await context.params;
-  const accepted=await cancelReadingTranscription(id);
-  if(!accepted){
-   const task=await getReadingTranscription(store(),id);
-   if(task.state==='unconfirmed')throw new ReadingTaskUnconfirmed('任务进程状态未知；请检查活动监视器后执行恢复。');
-   return json({task});
-  }
-  return json({task:await getReadingTranscription(store(),id)},202);
+  const {task,accepted}=await requestReadingCancellation(store(),id);
+  return json({task},accepted?202:200);
  }catch(error){return errorResponse(error);}
 }
 export async function POST(req:NextRequest,context:Context){

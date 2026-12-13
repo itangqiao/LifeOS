@@ -1,3 +1,3 @@
-// Temporary first-party adapter: HTTP implementation lives with the plugin.
+import {pluginHttp} from '@/src/server/http/plugin-dispatch';
 export const runtime='nodejs';
-export {GET,POST} from '@/plugins/knowledge-reading/server/notes-http';
+export const {GET,POST}=pluginHttp.notes;

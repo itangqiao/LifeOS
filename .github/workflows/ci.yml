@@ -37,7 +37,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --experimental-strip-types --test tests/*.test.ts
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
       - run: node --experimental-strip-types scripts/plugin-validate.ts plugins/example/manifest.json
       - name: Plugin CLI smoke
         run: |
@@ -167,6 +169,7 @@ jobs:
           name: dependency-lockfile
           path: pnpm-lock.yaml
           if-no-files-found: error
+      - run: pnpm test:plugin-boundary
       - run: pnpm typecheck
       - run: pnpm build
       - name: Install pinned browser test tool
