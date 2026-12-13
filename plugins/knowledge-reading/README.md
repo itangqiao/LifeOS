@@ -20,3 +20,15 @@ pnpm plugin:pack plugins/knowledge-reading/host-package .lifeos/exports/reading-
 知识精读支持导入用户有权使用的 SRT、WebVTT 和 B 站 BCC JSON 字幕文件。文件在浏览器本地解析，保存为带时间戳的逐字稿，按 BV 号与分 P 去重；字幕档案可以独立于 AI 笔记存在。
 
 当前版本不自动请求 B 站未公开字幕接口，也不自动下载远端视频。用户可以导入合法取得的字幕文件。音视频文件的 whisper.cpp 本地转写适配器仍在 P0 开发中，尚未作为已交付功能。
+
+## 本地 Whisper 转写（P0.2）
+
+本地转写引擎使用用户自行安装的 ffmpeg 与 whisper.cpp。模型由用户自行下载并配置，LifeOS 不自动下载模型，不上传媒体文件，不调用 GPT。当前执行器首版已完成固定参数、权限校验、网络协议限制、3 小时媒体上限、进度解析、超时和取消基础能力；API 任务管理与 UI 尚未交付。
+
+环境变量（配置在本机 .env.local，不提交到仓库）：
+
+- LIFEOS_FFMPEG_BIN：ffmpeg 可执行文件绝对路径。
+- LIFEOS_WHISPER_CLI：whisper-cli 可执行文件绝对路径。
+- LIFEOS_WHISPER_MODEL：ggml 模型文件绝对路径。
+
+用户需要选择自己有权使用的本地媒体文件。LifeOS 不下载 B 站视频，也不访问 B 站未公开字幕接口。

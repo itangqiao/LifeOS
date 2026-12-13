@@ -85,3 +85,8 @@ P0 运行 Foundation 测试与 1440×900 浅色 Chromium 虚构数据脚本，�
 ### P0.1 第四轮 Chromium 断言修复
 
 - CI 49053538955 的实际浏览器日志：字幕文件选择/解析/保存、详情标题及 transcript testid 定位成功；失败仅为 Node assert.match 收到字符串而非 RegExp。两处正文断言改为 `assert.ok(text.includes(...))`，继续验收 reload 后数据持久化。
+## 2026-12-13 · P0.2 Whisper 本地执行器
+
+- 官方 CLI 当前文档确认 --print-progress 通过 stderr 输出 progress = NN%，支持 SRT 输出；README 明确 CLI 输入需要 16-bit WAV，并给出 FFmpeg 转换方案。LifeOS 固定 FFmpeg 将用户本机媒体转换为 16 kHz、单声道、16-bit PCM WAV，再由 whisper-cli 输出 SRT；进度来自真实 CLI 回调，不估算百分比。
+- 执行器固定二进制路径来自本机环境变量，校验 realpath、常规文件、owner、权限、硬链接及模型体积；spawn shell=false，参数由宿主生成，FFmpeg 只允许 file 协议并限制首条音轨与最长 3 小时，进程输出有界、支持进度解析、超时和 AbortSignal 取消。模型不自动下载，媒体不上传云端。
+- 首次 CI 49054247667 发现 whisper metadata 版本正则转义错误、ProcessEnv 类型需要 NODE_ENV，以及漏导入 path.join；均已精确修复。后续还需 API 上传流、持久任务收据、取消/中断恢复、档案保存和 UI 接入。

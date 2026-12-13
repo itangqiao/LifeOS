@@ -323,3 +323,8 @@ b11bbc0 五项 CI 实际成功：Foundation48786194416 470/470、W0 48786194364�
 ### P0.1 第四轮 Chromium 断言修复
 
 - CI 49053538955：core/scope/OCI success；字幕导入、保存、详情标题及正文容器均实际通过。随后测试在 Node assert.match 处失败，原因是传入了字符串而 API 要求 RegExp；改为 assert.ok(text.includes(...))，保留实际中文正文内容断言和 reload 后第二段正文断言。
+## 2026-12-13 · P0.2 本地 Whisper 执行器首版
+
+- 已新增 src/supervisor/knowledge-reading-transcriber.ts：仅从本机环境读取 ffmpeg、whisper-cli 和模型绝对路径；检查真实文件、owner、权限、硬链接和模型大小；固定 FFmpeg 参数并限制 file 协议、单音轨、16 kHz 单声道 PCM WAV、3 小时输入上限；whisper-cli 固定 -l auto -t 4 -osrt -of ... -pp，不使用 shell、不继承完整环境变量、不自动下载模型、不联网调用 AI。
+- 支持本地用户选择的 MP4/MOV/MKV/WebM/AVI 与常见音频文件；上传/API/任务状态及 UI 尚未接入。执行器要求 LIFEOS_FFMPEG_BIN、LIFEOS_WHISPER_CLI、LIFEOS_WHISPER_MODEL，CI 使用 Node 子进程替身验证参数、进度、输出限制、超时与取消。
+- archive.ts 已增加 sourceKind=whisper 与引擎版本/模型元数据的持久化类型。首次 CI 49054247667 定位到版本号校验正则转义错误及执行器的 TypeScript 环境类型/路径导入问题；本提交修正三项。

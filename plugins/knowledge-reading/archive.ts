@@ -20,7 +20,7 @@ function validate(raw:unknown):Omit<ReadingNote,'savedAt'>{
       if(v.sourceKind==='whisper'){
         const meta=v.transcription as Record<string,unknown>|undefined;
         if(!meta||Object.keys(meta).length!==3||meta.engine!=='whisper.cpp'||typeof meta.engineVersion!=='string'||
-           !/^\\d+\\.\\d+(?:\\.\\d+)?(?:[-+][0-9A-Za-z.-]+)?$/.test(meta.engineVersion)||
+           !/^\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$/.test(meta.engineVersion)||
            typeof meta.model!=='string'||!meta.model.trim()||meta.model.length>180||/[\\\\/\\u0000-\\u001f]/.test(meta.model))throw Error();
         return {sourceKind:'whisper',key:source.key,sourceUrl:source.url,title:v.title.trim(),original,segments,fileName:v.fileName,
           transcription:{engine:'whisper.cpp',engineVersion:meta.engineVersion,model:meta.model}};

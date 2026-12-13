@@ -1,7 +1,7 @@
 import {spawn} from 'node:child_process';
 import {constants} from 'node:fs';
 import {lstat,realpath,open,readFile} from 'node:fs/promises';
-import {basename,extname,isAbsolute,resolve,sep} from 'node:path';
+import {basename,extname,isAbsolute,join,resolve,sep} from 'node:path';
 import {parseSubtitleFile,type TranscriptSegment} from '../../plugins/knowledge-reading/subtitles.ts';
 
 const MAX_MEDIA_BYTES=512*1024*1024;
@@ -80,7 +80,7 @@ export function buildWhisperArgs(modelPath:string,audioPath:string,outputBase:st
  return ['-m',modelPath,'-f',audioPath,'-l','auto','-t','4','-osrt','-of',outputBase,'-pp'];
 }
 function childEnvironment(workDir:string):NodeJS.ProcessEnv{
- return {PATH:'/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin',HOME:process.env.HOME??'',TMPDIR:workDir,LANG:'C'};
+ return {PATH:'/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin',HOME:process.env.HOME??'',TMPDIR:workDir,LANG:'C',NODE_ENV:process.env.NODE_ENV??'production'};
 }
 /** Executes only a caller-selected trusted binary with shell=false and bounded output. */
 export function runBoundedProcess(binary:string,args:readonly string[],options:ProcessOptions):Promise<ProcessResult>{
