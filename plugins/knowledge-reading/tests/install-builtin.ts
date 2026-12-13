@@ -1,3 +1,4 @@
+import '../runtime/prepare.mjs';
 import type {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 
 // Exercise the same fixed host-issued admission as a real install. Plain

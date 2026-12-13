@@ -1,0 +1,85 @@
+app/api/family-archive/route.ts load plugins/family-graph/src/resource-port
+app/api/network-task/route.ts load plugins/network-diagnostics/src/product-probe
+components/app-install-guide.tsx literal ['webdeck.bookmarks', 'knowledge.reading']
+components/network-product-workspace.tsx type plugins/network-diagnostics/src/product-probe
+components/network-product.tsx type plugins/network-diagnostics/src/diagnostics
+components/network-product.tsx type plugins/network-diagnostics/src/product-probe
+components/network-region-evidence.tsx type plugins/network-diagnostics/src/asn-evidence
+components/network-region-evidence.tsx type plugins/network-diagnostics/src/diagnostics
+components/network-region-evidence.tsx type plugins/network-diagnostics/src/globalping
+components/network-visuals.tsx type plugins/network-diagnostics/src/diagnostics
+components/network-visuals.tsx type plugins/network-diagnostics/src/product-probe
+components/network-visuals.tsx type plugins/network-diagnostics/src/route-trace
+components/plugin-apps.tsx literal 'knowledge.reading': BookOpen
+components/plugin-center.tsx literal ['webdeck.bookmarks', 'knowledge.reading']
+components/plugin-center.tsx literal r.id === 'knowledge.reading'
+components/webdeck-entry.tsx load plugins/webdeck/ui/NativeWorkspace
+plugins/ai-intelligence/src/refresh.ts load src/supervisor/filesystem.ts
+plugins/family-graph/browser-smoke.mjs load src/supervisor/filesystem.ts
+plugins/family-graph/browser-smoke.mjs load src/supervisor/static-origin.ts
+plugins/knowledge-reading/server/notes-http.ts load src/supervisor/filesystem
+plugins/knowledge-reading/server/notes-http.ts load src/supervisor/web-policy
+plugins/knowledge-reading/server/transcribe-http.ts load src/supervisor/filesystem
+plugins/knowledge-reading/server/transcribe-http.ts load src/supervisor/web-policy
+plugins/knowledge-reading/server/transcribe-task-http.ts load src/supervisor/filesystem
+plugins/knowledge-reading/server/transcribe-task-http.ts load src/supervisor/web-policy
+plugins/knowledge-reading/server/transcription.ts load src/supervisor/builtin-pipe.mjs
+plugins/knowledge-reading/server/transcription.ts load src/supervisor/filesystem.ts
+plugins/knowledge-reading/server/transcription.ts load src/supervisor/web-policy.ts
+plugins/webdeck/runtime/check-deployment.mjs load src/supervisor/shell-port.mjs
+plugins/webdeck/server/http.mjs load src/modules/webdeck-entry.ts
+plugins/webdeck/server/native-runtime.mjs load src/modules/webdeck-entry.ts
+plugins/webdeck/server/native-runtime.mjs load src/supervisor/filesystem.ts
+plugins/webdeck/server/native-runtime.mjs load src/supervisor/https-host.mjs
+plugins/webdeck/server/native-runtime.mjs load src/supervisor/webdeck-control-server.mjs
+plugins/webdeck/server/repository.ts type src/supervisor/database-transaction.ts
+src/builtin-ui/policy.ts literal id: 'knowledge.reading'
+src/features/family/components/family-connections.tsx load plugins/family-graph/src/projection
+src/features/family/components/family-connections.tsx type plugins/family-graph/src/model
+src/features/family/components/family-kinship-calculator.tsx load plugins/family-graph/src/kinship-calculator
+src/features/family/components/family-kinship-calculator.tsx type plugins/family-graph/src/dialect
+src/features/family/components/family-product-workspace.tsx load plugins/family-graph/src/dialect
+src/features/family/components/family-product-workspace.tsx load plugins/family-graph/src/model
+src/features/family/components/family-product-workspace.tsx load plugins/family-graph/src/pedigree
+src/features/family/components/family-product-workspace.tsx load plugins/family-graph/src/relative-entry
+src/features/family/components/family-product-workspace.tsx load plugins/family-graph/vendor/relationship.min.mjs
+src/features/family/components/family-three-graph.tsx load plugins/family-graph/src/g3d-adapter.mjs
+src/features/family/components/family-three-graph.tsx load plugins/family-graph/src/three-projection
+src/features/family/components/family-three-graph.tsx type plugins/family-graph/src/g3d-adapter.mjs
+src/features/family/components/family-three-graph.tsx type plugins/family-graph/src/model
+src/features/family/components/family-three-graph.tsx type plugins/family-graph/src/pedigree
+src/features/family/model/pedigree-groups.ts type plugins/family-graph/src/model.ts
+src/features/family/model/pedigree-groups.ts type plugins/family-graph/src/pedigree.ts
+src/features/intelligence/components/intelligence-product.tsx type plugins/ai-intelligence/src/product-workspace
+src/modules/plugin-apps.ts literal id: 'knowledge.reading'
+src/server/http/plugin-dispatch.ts load plugins/knowledge-reading/server/notes-http
+src/server/http/plugin-dispatch.ts load plugins/knowledge-reading/server/transcribe-http
+src/server/http/plugin-dispatch.ts load plugins/knowledge-reading/server/transcribe-task-http
+src/supervisor/builtin-catalog.ts literal alias: 'knowledge-reading'
+src/supervisor/builtin-pipe.d.mts literal 'knowledge.reading'
+src/supervisor/builtin-pipe.mjs literal id: 'knowledge.reading'
+src/supervisor/family-archive-host.ts load plugins/family-graph/src/archive.ts
+src/supervisor/family-archive-host.ts load plugins/family-graph/src/encrypted-backup.ts
+src/supervisor/family-archive-host.ts load plugins/family-graph/src/model.ts
+src/supervisor/family-archive-host.ts load plugins/family-graph/src/private-files.ts
+src/supervisor/family-archive-host.ts load plugins/family-graph/src/resource-port.ts
+src/supervisor/filesystem.ts literal id !== 'knowledge.reading'
+src/supervisor/filesystem.ts literal r.manifest.id === 'knowledge.reading'
+src/supervisor/intelligence-history-view.ts load plugins/ai-intelligence/src/daily-digest.ts
+src/supervisor/intelligence-history-view.ts load plugins/ai-intelligence/src/membership-history.ts
+src/supervisor/intelligence-history-view.ts load plugins/ai-intelligence/src/product-history.ts
+src/supervisor/intelligence-history-view.ts load plugins/ai-intelligence/src/product-workspace.ts
+src/supervisor/intelligence-history-view.ts load plugins/ai-intelligence/src/review-ledger.ts
+src/supervisor/intelligence-inbox-view.ts load plugins/ai-intelligence/src/local-inbox.ts
+src/supervisor/kernel-intelligence-task.ts load plugins/ai-intelligence/manifest.json
+src/supervisor/kernel-intelligence-task.ts load plugins/ai-intelligence/src/daily-digest.ts
+src/supervisor/kernel-intelligence-task.ts load plugins/ai-intelligence/src/daily-task.ts
+src/supervisor/kernel-intelligence-task.ts load plugins/ai-intelligence/src/full-collection.ts
+src/supervisor/kernel-intelligence-task.ts load plugins/ai-intelligence/src/history-dashboard.ts
+src/supervisor/kernel-intelligence-task.ts load plugins/ai-intelligence/src/membership-integration.ts
+src/supervisor/kernel-intelligence-task.ts load plugins/ai-intelligence/src/membership.ts
+src/supervisor/kernel-intelligence-task.ts load plugins/ai-intelligence/src/refresh.ts
+src/supervisor/kernel-intelligence-task.ts type plugins/ai-intelligence/src/releases.ts
+src/supervisor/kernel-network-task.ts load plugins/network-diagnostics/src/product-probe.ts
+src/supervisor/kernel-schedule-authority.ts type plugins/ai-intelligence/src/releases.ts
+src/supervisor/kernel-scheduled-task.ts type plugins/ai-intelligence/src/releases.ts

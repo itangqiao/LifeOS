@@ -51,3 +51,20 @@ test('activation web input validates boolean, id and snapshot token',()=>{
  const base={id:'demo.notes',enabled:true,token:'a'.repeat(64)},parse=(v:unknown)=>parseActivation(Buffer.from(JSON.stringify(v)));
  assert.deepEqual(parse(base),base);for(const v of [{...base,enabled:'true'},{...base,id:'../x'},{...base,token:'bad'},{...base,extra:1}])assert.throws(()=>parse(v),/启停参数/);
 });
+
+test('activation revision is private to one installation and changes across missed switches',()=>fixture(async(s,r)=>{
+ const id='demo.notes',other='demo.other';
+ const rev=async(store=s)=>(await store.status()).statuses.find(row=>row.manifest.id===id)!.activationRevision!;
+ await s.install(pkg());await toggle(s,id,true);
+ const first=await rev();assert.match(first,/^[a-f0-9]{64}$/);
+ const receipt=JSON.parse(await readFile(join(r,'installed',key(id),'receipt.json'),'utf8'));
+ assert.equal(JSON.stringify((await s.status()).statuses).includes(receipt.installation),false);
+ assert.equal(await rev(new FilesystemSupervisor(r)),first);
+ await s.install(pkg(m(other)));await toggle(s,other,true);await toggle(s,id,true);
+ assert.equal(await rev(),first);
+ await assert.rejects(s.setEnabled(id,false,first),/stale/);
+ assert.equal(await rev(),first);
+ await toggle(s,id,false);await toggle(s,id,true);const second=await rev();assert.notEqual(second,first);
+ await s.uninstall(id,{token:(await s.plan(id)).token,data:'keep'});
+ await s.install(pkg());await toggle(s,id,true);assert.notEqual(await rev(),second);
+}));

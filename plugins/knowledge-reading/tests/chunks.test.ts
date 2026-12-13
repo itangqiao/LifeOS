@@ -89,3 +89,13 @@ test('unsafe cache permissions and symbolic links are rejected without modifying
  await assert.rejects(storeVerifiedChunk(dir,p,0,cue));
  assert.equal(await readFile(outside,'utf8'),'sentinel');
 });
+test('verified cache preserves literal nested entities on reload and identical retry',async t=>{
+ const dir=await setup(t),p=makePlan(id),path=join(dir,chunkKey(p,0)+'.json');
+ const segments=[{...cue[0],text:'A &amp;lt; B'}];
+ await initializeChunkLedger(dir,p);
+ const saved=await storeVerifiedChunk(dir,p,0,segments),before=await readFile(path);
+ assert.deepEqual(await loadVerifiedChunk(dir,p,0),saved);
+ assert.deepEqual(saved.segments,segments);
+ assert.deepEqual(await storeVerifiedChunk(dir,p,0,segments),saved);
+ assert.deepEqual(await readFile(path),before);
+});

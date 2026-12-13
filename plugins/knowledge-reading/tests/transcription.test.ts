@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,rm,stat,writeFile,mkdir,readdir} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,stat,writeFile,mkdir,readdir,rename} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -223,6 +223,20 @@ test('restart reconciles an exact committed checkpoint and preserves conflicting
  await writeFile(pendingPath,JSON.stringify({schema:1,id:task.id,revision:task.revision,note,sha256:createHash('sha256').update(JSON.stringify(note)).digest('hex')}),{mode:0o600});
  await writeFile(receipt,JSON.stringify({...task,state:'pending-save',phase:'saving',progress:100}),{mode:0o600});
  const reopened=new FilesystemSupervisor(root,undefined,undefined,500);
+ // Simulate a restored archive missing only its lock, in this private fixture.
+ const lock=join(dir,'transcriptions','active.lock'),backup=join(root,'fixture-lock');
+ const before=await readFile(pendingPath),priorReceipt=await readFile(receipt);
+ const activation=await reopened.status(),plan=await reopened.plan('knowledge.reading');
+ await rename(lock,backup);
+ const blocked=/待保存.*人工检查/;
+ await assert.rejects(reopened.uninstall('knowledge.reading',{token:plan.token,data:'purge',confirmPurge:'knowledge.reading'}),blocked);
+ await assert.rejects(reopened.uninstall('knowledge.reading',{token:plan.token,data:'keep'}),blocked);
+ await assert.rejects(reopened.setEnabled('knowledge.reading',false,activation.token),blocked);
+ assert.deepEqual(await reopened.status(),activation);
+ assert.deepEqual(await readFile(pendingPath),before);
+ assert.deepEqual(await readFile(receipt),priorReceipt);
+ await assert.rejects(stat(lock),{code:'ENOENT'});
+ await rename(backup,lock);
  // A same-key but different archive row must not satisfy reconciliation.
  await reopened.withReadingNotes((d,rev)=>archive(d,rev,{...note,segments:[{startMs:0,endMs:1,text:'不同内容'}],confirmed:true,revision:rev}));
  assert.equal((await getReadingTranscription(reopened,task.id)).state,'pending-save');
@@ -235,4 +249,9 @@ test('restart reconciles an exact committed checkpoint and preserves conflicting
  assert.equal((await reopened.withReadingNotes((dir,rev)=>archive(dir,rev))).rows.length,1);
  await assert.rejects(stat(reserved.workDir),{code:'ENOENT'});
  await assert.rejects(stat(join(dir,'transcriptions','active.lock')),{code:'ENOENT'});
+ // Completed receipts and harmless residual work must not block deactivation.
+ await mkdir(reserved.workDir,{mode:0o700});
+ await writeFile(join(reserved.workDir,'old.log'),'fixture',{mode:0o600});
+ await reopened.setEnabled('knowledge.reading',false,(await reopened.status()).token);
+ assert.equal((await reopened.status()).statuses[0].effective,false);
 });

@@ -37,6 +37,40 @@ jobs:
       - name: Install fixture generation and browser tools
         run: |
           npm install --prefix plugins/family-graph --no-save --no-package-lock --ignore-scripts relationship.js@1.2.9
+          # Scope both apt calls (including Playwright's) to a temporary source view.
+          # Keep Ubuntu, keys and other vendors intact; never relax signature checks.
+          if [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]; then
+            parts=$(mktemp -d /tmp/lifeos-apt.XXXXXXXX)
+            python3 - "$parts" <<'PY'
+          import pathlib, re, sys
+          target = r"https://packages\.microsoft\.com/ubuntu/24\.04/prod/?"
+          entry = re.compile(r"^[ \t]*deb(?:-src)?[ \t]+(?:\[[^\]\n]*\][ \t]+)?" + target + r"[ \t]+noble[ \t]+main[ \t]*(?:#.*)?$", re.M)
+          root = pathlib.Path("/etc/apt/sources.list.d")
+          for src in root.iterdir():
+              if src.suffix not in (".list", ".sources"):
+                  continue
+              data = src.read_text()
+              if src.suffix == ".list":
+                  data = entry.sub("", data)
+              else:
+                  blocks = re.split(r"(\n[ \t]*\n)", data)
+                  for i, block in enumerate(blocks):
+                      # Leave ambiguous or multi-URI stanzas alone, never drop a peer.
+                      fields = re.sub(r"\n[ \t]+", " ", block)
+                      def values(key):
+                          return [v.strip() for v in re.findall("^" + key + ":(.*)$", fields, re.M | re.I)]
+                      urls = values("URIs")
+                      if (len(urls) == 1 and re.fullmatch(target, urls[0])
+                              and values("Suites") == ["noble"] and values("Components") == ["main"]):
+                          blocks[i] = ""
+                  data = "".join(blocks)
+              (pathlib.Path(sys.argv[1]) / src.name).write_text(data)
+          PY
+            chmod 755 "$parts"
+            conf=$(sudo mktemp /etc/apt/apt.conf.d/99lifeos-XXXXXX)
+            trap 'sudo rm -f -- "$conf"; rm -rf -- "$parts"' EXIT
+            printf 'Dir::Etc::sourceparts "%s";\n' "$parts" | sudo tee "$conf" >/dev/null
+          fi
           sudo apt-get update -qq
           sudo apt-get install -y graphviz fonts-noto-cjk
           npm install --prefix "$RUNNER_TEMP/lifeos-business-browser" --no-save --no-package-lock --ignore-scripts playwright@1.56.1

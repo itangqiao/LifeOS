@@ -2,7 +2,7 @@ import {lstat,readFile,rename,writeFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {parseVideoSource,verifyImportedNote} from './source.ts';
-import {formatTranscriptSegments,validateTranscriptSegments,type TranscriptSegment} from './subtitles.ts';
+import {formatTranscriptSegments,validateTranscriptSegments,type TranscriptSegment} from './subtitle-import.ts';
 export class InvalidImport extends Error {}
 export class Conflict extends Error {}
 export class ArchiveCapacityExceeded extends InvalidImport {}
@@ -36,22 +36,24 @@ export function validateReadingNote(raw:unknown):Omit<ReadingNote,'savedAt'>{
   } catch {throw new InvalidImport();}
 }
 const limit=24*1024*1024;
-async function read(file:string):Promise<ReadingNote[]>{
+async function read(file:string):Promise<{rows:ReadingNote[];source:Buffer}>{
   let stat;
-  try{stat=await lstat(file);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return [];throw e;}
+  try{stat=await lstat(file);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return {rows:[],source:Buffer.from('[]')};throw e;}
   if(!stat.isFile()||stat.nlink!==1||stat.size>limit||(stat.mode&0o077))throw Error('unsafe archive');
-  const rows=JSON.parse(await readFile(file,'utf8'));
+  const source=await readFile(file);
+  const rows=JSON.parse(source.toString('utf8'));
   if(!Array.isArray(rows))throw Error('invalid archive');
-  return rows.map(row=>{
+  const validated=rows.map(row=>{
     const note=row?.sourceKind==='subtitle-file'||row?.sourceKind==='whisper'?validateReadingNote(row):validateReadingNote({...row,sourceKind:'biji',observedUrl:row.sourceUrl,noteUrl:'https://www.biji.com/mine/notes/'+row.providerNoteId});
     if(note.key!==row.key||note.sourceUrl!==row.sourceUrl||new Date(row.savedAt).toISOString()!==row.savedAt)throw Error('invalid record');
     if(note.sourceKind==='biji'&&note.providerNoteId!==row.providerNoteId)throw Error('invalid provider record');
     return {...note,savedAt:row.savedAt};
   });
+  return {rows:validated,source};
 }
 // Only called under the supervisor's exclusive installation lock.
 export async function archive(dir:string,revision:string,input?:unknown){
-  const file=join(dir,'notes-v1.json'),rows=await read(file);
+  const file=join(dir,'notes-v1.json'),{rows,source}=await read(file);
   if(input===undefined)return {revision,rows};
   const body=input as {revision?:string;confirmed?:boolean};
   if(body?.revision!==revision||body.confirmed!==true)throw new Conflict();
@@ -60,7 +62,12 @@ export async function archive(dir:string,revision:string,input?:unknown){
   if(note.sourceKind==='biji')throw new InvalidImport();
   if(rows.some(r=>r.key===note.key))throw new Conflict();
   rows.unshift({...note,savedAt:new Date().toISOString()});
-  const bytes=Buffer.from(JSON.stringify(rows));if(bytes.length>limit)throw new ArchiveCapacityExceeded();
+  // Validated rows are a display projection. Never serialize that projection
+  // over historical data (e.g. an older original that differs from its cues).
+  const start=source.indexOf('[')+1;
+  const entry=Buffer.from(JSON.stringify(rows[0])+(rows.length>1?',':''));
+  if(source.length+entry.length>limit)throw new ArchiveCapacityExceeded();
+  const bytes=Buffer.concat([source.subarray(0,start),entry,source.subarray(start)]);
   const temp=join(dir,randomUUID()+'.tmp');
   try{await writeFile(temp,bytes,{mode:0o600,flag:'wx',flush:true});await rename(temp,file);}
   finally{await rm(temp,{force:true});}

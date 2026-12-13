@@ -1,3 +1,4 @@
+import '../runtime/prepare.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';

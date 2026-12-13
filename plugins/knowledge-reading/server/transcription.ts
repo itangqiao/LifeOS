@@ -455,6 +455,24 @@ async function canReconcile(task:ReadingTranscriptionTask,openRuntime:(revision:
  try{await openRuntime(task.revision);return true;}
  catch(error){if(error instanceof ReadingRuntimeUnavailable)return false;throw error;}
 }
+// HTTP cancellation must authorize the durable receipt before signalling
+// the in-process job. Never await worker shutdown while holding the catalog.
+export async function requestReadingCancellation(store:FilesystemSupervisor,id:string){
+ return store.withReadingNotes(async(dir,revision)=>{
+  const task=await readTask(dir,id);
+  if(task.revision!==revision)throw new ReadingTaskUnconfirmed('安装版本已变更，请刷新后重试。');
+  const job=registry.jobs.get(id);
+  if(job&&(task.state==='queued'||task.state==='running')){
+   await assertReservation(dir,revision,task);
+   if(registry.jobs.get(id)!==job)throw new ReadingTaskUnconfirmed('任务状态已变更，请刷新后重试。');
+   job.controller.abort(userCancellation);
+   return {task,accepted:true};
+  }
+  if(!registry.uploads.has(id)&&['uploading','queued','running'].includes(task.state))
+   throw new ReadingTaskUnconfirmed('任务进程状态未知；请检查活动监视器后执行恢复。');
+  return {task,accepted:false};
+ });
+}
 export async function getReadingTranscription(store:FilesystemSupervisor,id:string){
  return store.withReadingNotes(async(dir,revision,openRuntime)=>{
   let task=await readTask(dir,id);

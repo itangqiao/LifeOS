@@ -3,7 +3,8 @@ import {constants} from 'node:fs';
 import {open,lstat,realpath,link,unlink} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {checkPlan,chunkKey,SAMPLE_RATE,type ChunkPlan} from './plan.ts';
-import {validateTranscriptSegments,type TranscriptSegment} from '../../subtitles.ts';
+import {validateTranscriptSegments} from '../../subtitle-import.ts';
+import type {TranscriptSegment} from '../../subtitles.ts';
 
 const LIMIT=8*1024*1024;
 type Verified=Readonly<{schema:1;key:string;index:number;segments:TranscriptSegment[];sha256:string}>;
