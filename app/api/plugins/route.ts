@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
-import { FilesystemSupervisor,ReadingLifecycleConflict,ReadingRuntimeUnavailable } from '@/src/supervisor/filesystem';
+import {repairDecision} from '@/src/server/http/builtin-ui-repair';
+import { BuiltinUiRepairConflict,FilesystemSupervisor,ReadingLifecycleConflict,ReadingRuntimeUnavailable } from '@/src/supervisor/filesystem';
 import { decodePackage, LIMITS } from '@/packages/plugin-sdk/src/package';
 import { RequestError, checkLocalRequest, readBoundedBody, parseDecision, parseActivation } from '@/src/supervisor/web-policy';
 import { checkStaticHealth, storeIdentity } from '@/src/supervisor/service-health';
@@ -22,8 +23,23 @@ function failure(e:unknown){
  console.error('Plugin management error',e);
  return response({error:'插件操作失败：请检查安装包、事务状态和服务日志。'},400);
 }
+async function repairResponse(req:NextRequest){
+ const input=await repairDecision(req);
+ if(!input)return null;
+ const {id,activationRevision}=input;
+ try{
+   if(req.method==='GET')return response({repairable:await manager().canRepairBuiltinUi(id,activationRevision)});
+   const {repaired}=await manager().repairBuiltinUi(id,activationRevision);
+   return response({repaired});
+ }catch(error){
+   if(error instanceof BuiltinUiRepairConflict)return response({error:error.message},409);
+   if(error instanceof Error&&error.message.startsWith('store locked;'))return response({error:'插件状态正在更新，请刷新后重试。'},409);
+   return response({error:'修复服务暂不可用，请稍后重试。'},503);
+ }
+}
 export async function GET(req:NextRequest){
  try{checkLocalRequest(req.headers,false);
+   const repair=await repairResponse(req);if(repair)return repair;
    if(req.nextUrl.searchParams.get('health')==='static')return response(await checkStaticHealth(await storeIdentity(process.env.LIFEOS_PLUGIN_HOME??resolve('.lifeos/plugin-store'))));
    if(req.nextUrl.searchParams.get('health')==='webdeck')return response(await webdeckControl());
    const builtin=req.nextUrl.searchParams.get('builtin');
@@ -39,6 +55,7 @@ export async function GET(req:NextRequest){
 export async function POST(req:NextRequest){
  try{
    checkLocalRequest(req.headers,true);
+   const repair=await repairResponse(req);if(repair)return repair;
    const action=req.nextUrl.searchParams.get('action');
    if(action==='inspect'||action==='install'){
      const bytes=await readBoundedBody(req,LIMITS.documentBytes,'application/octet-stream');

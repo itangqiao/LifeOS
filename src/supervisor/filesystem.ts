@@ -1,10 +1,15 @@
+import {verifyLegacyInstallation,stageLegacyUi} from '../builtin-ui/legacy-trust.ts';
+import {policy} from '../builtin-ui/policy.ts';
+import {verified} from '../builtin-ui/stage.ts';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { parseManifest, validateManifestSet, type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { decodePackage, safePayloadPath, LIMITS } from '../../packages/plugin-sdk/src/package.ts';
+import {releaseDataBinding} from './data-owner.ts';
 import { recoverTransactions, transact } from './transactions.ts';
-import { withCatalogWriteLock,requireRemovalScope,type RemovalScope } from './catalog-write-lock.ts';
+import { CATALOG_WRITE_LOCK_NAME,withCatalogWriteLock,requireRemovalScope,type RemovalScope } from './catalog-write-lock.ts';
+import {assertNoPendingRemoval} from './catalog-removal-store.ts';
 import { assertJournalRemovalStep } from './catalog-removal-executor-policy.ts';
 import { assertSupportedCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
 import { readManagedCatalogPeer } from './managed-registry.ts';
@@ -17,15 +22,23 @@ import {readingPackage,stageBuiltinReading,ReadingRuntimeUnavailable} from './bu
 export {ReadingRuntimeUnavailable};
 
 type Receipt={manifest:PluginManifest; installation:string; desiredEnabled:boolean; stateVersion:string};
-export type PluginStatus={manifest:PluginManifest; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
+export type PluginStatus={manifest:PluginManifest; activationRevision?:string; desiredEnabled:boolean; effective:boolean; blockedBy:string[]};
 export type ActivationSnapshot={plugins:PluginManifest[]; statuses:PluginStatus[]; token:string};
+export class BuiltinUiRepairConflict extends Error{
+  constructor(message='无法安全补齐插件界面。请保留安装与待保存结果，检查受信安装包和插件状态后重试。'){super(message);}
+}
+function activationKey({manifest,installation,stateVersion}:Receipt){
+ return createHash('sha256').update(JSON.stringify(['activation-v1',manifest.id,installation,stateVersion])).digest('hex');
+}
 function snapshot(records:Receipt[]):ActivationSnapshot{
  const ordered=validateManifestSet(records.map(r=>r.manifest));
  const byId=new Map(records.map(r=>[r.manifest.id,r])),states=new Map<string,PluginStatus>();
  for(const m of ordered){
    const blockedBy=[...(m.parent?[m.parent]:[]),...m.dependencies.map(d=>d.id)].filter(id=>!states.get(id)?.effective);
-   const desiredEnabled=byId.get(m.id)!.desiredEnabled;
-   states.set(m.id,{manifest:m,desiredEnabled,effective:desiredEnabled&&blockedBy.length===0,blockedBy});
+   const record=byId.get(m.id)!,{desiredEnabled}=record;
+   // Equality-only UI key. Never a write token, installation ID or data owner.
+   const activationRevision=activationKey(record);
+   states.set(m.id,{manifest:m,activationRevision,desiredEnabled,effective:desiredEnabled&&blockedBy.length===0,blockedBy});
  }
  return {plugins:records.map(r=>r.manifest),statuses:[...states.values()],token:createHash('sha256').update(JSON.stringify(records)).digest('hex')};
 }
@@ -86,13 +99,13 @@ export class FilesystemSupervisor{
       return await fn(root);
     }finally{await rm(lock,{recursive:true,force:true});}
   }
-  private mutate<T>(fn:(root:string,all:CatalogWriteRecord[])=>Promise<T>){
+  private mutate<T>(fn:(root:string,all:CatalogWriteRecord[],records:Receipt[])=>Promise<T>){
     return withCatalogWriteLock(this.location,async()=>{
       const peer=this.managedRoot===undefined?[]:await readManagedCatalogPeer(this.managedRoot);
       return this.run(async root=>{
-        const all=[...this.project(await this.receipts(root)),...peer];
+        const records=await this.receipts(root),all=[...this.project(records),...peer];
         assertSupportedCatalog(all);
-        return fn(root,all);
+        return fn(root,all,records);
       });
     });
   }
@@ -128,14 +141,14 @@ export class FilesystemSupervisor{
   }
   // Fixed host operation under the same locks as activation and removal.
   withReadingNotes<T>(fn:(directory:string,revision:string,openRuntime:(expectedRevision:string,recovery?:boolean)=>Promise<ReadingRuntimeSnapshot>)=>Promise<T>){
-    return this.mutate(async(root,all)=>{
+    return this.mutate(async(root,all,records)=>{
       const row=all.find(r=>r.source==='static'&&r.manifest.id==='knowledge.reading');
       const m=row?.manifest, resource=m?.resources[0];
       if(!row?.desiredEnabled||!m||m.kind!=='native'||m.version!=='0.1.0'||m.parent||
          m.dependencies.length||m.capabilities.length||m.entrypoints.ui!=='dist/index.html'||
          m.resources.length!==1||resource?.kind!=='file'||resource.key!=='notes'||resource.retention!=='business')
         throw Error('reading installation inactive');
-      await this.checkRetainedBusiness(root,m);
+      await this.checkRetainedBusiness(root,records.find(r=>r.manifest.id===m.id)!);
       const notes=join(root,'business',key(m.id),'notes');
       for(const path of [dirname(dirname(notes)),dirname(notes),notes]){
         await directory(path);
@@ -217,6 +230,7 @@ export class FilesystemSupervisor{
       if(typeof enabled!=='boolean')throw Error('invalid activation state');
       const r=records.find(r=>r.manifest.id===id),s=current.statuses.find(s=>s.manifest.id===id);
       if(!r||!s)throw Error('plugin not installed');
+      if(enabled)await this.checkBinding(root,r);
       if(enabled&&s.blockedBy.length)throw Error('inactive dependencies: '+s.blockedBy.join(', '));
       const activation=planCatalogActivation(all,{id,enabled,revision:r.installation+':'+r.stateVersion});
       if(!enabled){
@@ -325,6 +339,72 @@ export class FilesystemSupervisor{
       return snapshot(records.map(x=>x===r?next:x));
     });
   }
+  // Hint only: do not use run()/status() here. They create store directories,
+  // acquire locks and recover journals. The explicit POST rechecks everything.
+  async canRepairBuiltinUi(id:string,activationRevision:string):Promise<boolean>{
+    try{
+      if(id!==policy.id)return false;
+      const root=await this.uiRepairRoot();
+      const busy=async()=>await exists(join(root,'.lock'))||await exists(join(root,CATALOG_WRITE_LOCK_NAME));
+      if(await busy())return false;
+      await assertNoPendingRemoval(root);
+      const {installed,revision}=await this.uiRepairTarget(root,id,activationRevision);
+      if(await exists(join(installed,'ui')))return false;
+      await verifyLegacyInstallation(installed,revision);
+      await assertNoPendingRemoval(root);
+      return !await busy()&&!await exists(join(installed,'ui'));
+    }catch{return false;}
+  }
+  private async uiRepairRoot(){
+    const stat=await lstat(this.location);
+    if(!stat.isDirectory()||stat.isSymbolicLink())throw new BuiltinUiRepairConflict();
+    return realpath(this.location);
+  }
+  private async uiRepairTarget(root:string,id:string,expected:string){
+    if(id!==policy.id||typeof expected!=='string'||!/^[0-9a-f]{64}$/.test(expected))throw new BuiltinUiRepairConflict();
+    const installed=join(root,'installed',key(id)),transactions=join(root,'transactions');
+    for(const path of [transactions,dirname(installed),installed])await directory(path);
+    if((await readdir(transactions)).length)throw new BuiltinUiRepairConflict();
+    const receipt=await json(join(installed,'receipt.json')) as Receipt;
+    if(receipt.manifest.id!==id||!receipt.desiredEnabled||activationKey(receipt)!==expected)
+      throw new BuiltinUiRepairConflict('插件状态已变化，请刷新页面后重试。');
+    await this.checkBinding(root,receipt);
+    return {installed,revision:receipt.installation+':'+receipt.stateVersion};
+  }
+  async repairBuiltinUi(id:string,activationRevision:string):Promise<{repaired:boolean}>{
+    try{
+      const root=await this.uiRepairRoot();
+      return await withCatalogWriteLock(root,async()=>{
+        const lock=join(root,'.lock');
+        await acquireStaticStoreLock(lock,this.staticLockWaitMs);
+        try{
+          const {installed,revision}=await this.uiRepairTarget(root,id,activationRevision);
+          const ui=join(installed,'ui');
+          if(await exists(ui)){
+            await verifyLegacyInstallation(installed,revision);
+            await directory(ui);
+            if((await readdir(ui)).sort().join('/')!==[policy.style.name,policy.script.name].sort().join('/'))
+              throw new BuiltinUiRepairConflict();
+            for(const asset of [policy.style,policy.script])await verified(ui,asset,true);
+            return {repaired:false};
+          }
+          // A process interruption leaves only a normal, recoverable stage.
+          // No activation, archive, task or worker transition is performed.
+          const stage=join(root,'transactions','stage-'+randomUUID());
+          await mkdir(stage,{mode:0o700});
+          try{
+            await stageLegacyUi(installed,revision,stage);
+            if(await exists(ui))throw new BuiltinUiRepairConflict();
+            await rename(join(stage,'ui'),ui);
+            return {repaired:true};
+          }finally{await rm(stage,{recursive:true,force:true});}
+        }finally{await rmdir(lock);}
+      });
+    }catch(error){
+      if(error instanceof BuiltinUiRepairConflict)throw error;
+      throw new BuiltinUiRepairConflict();
+    }
+  }
   async readingBuiltinDetails(snapshot?:ActivationSnapshot){
     const {sha256}=await readingPackage(),s=snapshot??await this.status();
     return {id:builtinPipe.id,availableVersion:builtinPipe.version,
@@ -351,6 +431,7 @@ export class FilesystemSupervisor{
       const hasData=await exists(data);
       if(hasData){
         await directory(data);
+        await this.assertReadingLifecycleIdle(root,m.id);
         if((await json(join(data,'owner.json')) as {signature?:string}).signature!==signature(m))throw Error('retained data requires compatible manifest/version');
       }
       const createData=!hasData&&business(m).length>0;
@@ -367,7 +448,11 @@ export class FilesystemSupervisor{
         }
         for(const r of m.resources.filter(r=>r.retention==='runtime'))await mkdir(join(staged,'runtime',r.kind,r.key),{recursive:true,mode:0o700});
         const installation=randomUUID();
-        if(builtinReading)await stageBuiltinReading(stage,staged,installation);
+        if(builtinReading){
+          const binding=releaseDataBinding(m,installation,signature(m));
+          await stageBuiltinReading(stage,staged,installation);
+          await writeJson(join(staged,'data-binding.json'),binding);
+        }
         await writeJson(join(staged,'receipt.json'),{manifest:m,installation,desiredEnabled:false,stateVersion:randomUUID()});
         if(createData){
           await mkdir(stagedData,{mode:0o700});
@@ -378,10 +463,21 @@ export class FilesystemSupervisor{
       return {id:m.id,installed:true,execution:false,restoredData:hasData};
     });
   }
+  // An older A installation has no sidecar and retains only its original
+  // exact-version claim. Absence never authorizes a cross-version operation.
+  private async checkBinding(root:string,r:Receipt){
+    if(r.manifest.id!==builtinPipe.id)return;
+    const binding=join(root,'installed',key(r.manifest.id),'data-binding.json');
+    if(!await exists(binding))return;
+    const expected=releaseDataBinding(r.manifest,r.installation,signature(r.manifest));
+    if(JSON.stringify(await json(binding))!==JSON.stringify(expected))throw Error('business data binding mismatch');
+  }
   /** Physical business ownership check. Retained data is never traversed or
    * deleted by the joint keep-data transaction. Missing declared directories
    * or mismatched ownership require repair before removal. */
-  private async checkRetainedBusiness(root:string,m:PluginManifest){
+  private async checkRetainedBusiness(root:string,r:Receipt){
+    await this.checkBinding(root,r);
+    const m=r.manifest;
     const p=join(root,'business',key(m.id)),declared=business(m);
     const present=await exists(p);
     if(!present&&declared.length)throw Error('declared business data directory missing: '+m.id);
@@ -397,7 +493,7 @@ export class FilesystemSupervisor{
       for(const id of ids){
         const r=records.find(x=>x.manifest.id===id);
         if(!r||r.desiredEnabled)throw Error('disabled static target required: '+id);
-        await this.checkRetainedBusiness(root,r.manifest);
+        await this.checkRetainedBusiness(root,r);
         await this.assertReadingLifecycleIdle(root,id);
       }
     });
@@ -413,7 +509,7 @@ export class FilesystemSupervisor{
       const plan=await this.makePlan(root,id,all);
       if(plan.blockers.length||plan.affected.length!==1||plan.affected[0]!==id)throw Error('journal static step must remove one unblocked leaf');
       const record=records.find(r=>r.manifest.id===id)!;
-      await this.checkRetainedBusiness(root,record.manifest);
+      await this.checkRetainedBusiness(root,record);
       await this.assertReadingLifecycleIdle(root,id);
       await transact(root,'uninstall',[{area:'installed',key:key(id)}]);
       return {id,retained:plan.businessData};
@@ -432,6 +528,7 @@ export class FilesystemSupervisor{
     blockers.sort();
     const businessData:string[]=[];
     for(const target of affected){
+      await this.checkBinding(root,records.find(r=>r.manifest.id===target)!);
       const p=join(root,'business',key(target));if(await exists(p)){await directory(p);const m=ordered.find(m=>m.id===target)!;if((await json(join(p,'owner.json')) as {signature?:string}).signature!==signature(m))throw Error('business data ownership mismatch');businessData.push(target);}
     }
     const token=createHash('sha256').update(JSON.stringify({id,affected,blockers,businessData,records})).digest('hex');

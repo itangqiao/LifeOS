@@ -14,7 +14,7 @@
     "./http/transcribe-task": "./server/transcribe-task-http.ts"
   },
   "scripts": {
-    "test": "cd ../.. && node --experimental-strip-types --test plugins/knowledge-reading/tests/*.test.ts",
+    "test": "cd ../.. && pnpm plugins:prepare && node --experimental-strip-types --test plugins/knowledge-reading/tests/*.test.ts",
     "pack:marker": "cd ../.. && mkdir -p .lifeos/exports && node --experimental-strip-types scripts/plugin-package.ts pack plugins/knowledge-reading/host-package .lifeos/exports/knowledge-reading.lifeos-plugin"
   },
   "dependencies": {

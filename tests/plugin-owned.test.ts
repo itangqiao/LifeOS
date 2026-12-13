@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-// Keep the existing dependency-free root CI command. Discover opted-in package tests.
+// Discover opted-in package tests after the reviewed release build.
 const root=process.cwd();
 const pluginRoot=join(root,'plugins');
 const adopted=[] as string[];
@@ -46,7 +46,7 @@ test('knowledge reading owns its feature files; transitional host adapters are e
   ],p);
   assert.ok(declaration.includes("const "+key+"=()=>import('@/plugins/knowledge-reading/server/"+target+"');"),p);
  }
- const allowedImports=new Set([dispatcher,'components/plugin-workspace.tsx','scripts/plugin-browser-smoke.mjs']);
+ const allowedImports=new Set([dispatcher,'scripts/plugin-browser-smoke.mjs']);
  for(const p of files){
   if(p.startsWith(prefix)||p==='tests/plugin-owned.test.ts'||!(/\.[cm]?[jt]sx?$/.test(p)))continue;
   const c=readFileSync(join(root,p),'utf8');

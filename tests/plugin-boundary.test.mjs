@@ -5,7 +5,7 @@ import {posix as path} from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 
-// Foundation's core job has no node_modules. Run after frozen install in application.
+// Foundation runs the boundary check once, after frozen install in application.
 const printer = ts.createPrinter({removeComments:true});
 function moduleSpecifier(node) {
   if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier;
