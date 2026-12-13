@@ -8,6 +8,16 @@ import styles from './reading.module.css';
 
 type Shelf={revision:string;rows:ReadingNote[]};
 type ImportMode='subtitle'|'whisper';
+type EnvironmentStatus='unknown'|'checking'|'configured'|'missing-config'|'invalid-config'|'runtime-unavailable'|'busy'|'unavailable';
+const environmentLabels:Record<EnvironmentStatus,string>={
+ unknown:'尚未检测',checking:'正在检测…',configured:'配置文件与受信程序已校验；实际识别待验证',
+ 'missing-config':'缺少本机转写配置','invalid-config':'配置路径或文件未通过安全检查',
+ 'runtime-unavailable':'受信转写程序不可用，请检查内置安装',
+ busy:'已有转写或待恢复任务',unavailable:'检测未完成，请重试'
+};
+function environmentStatus(value:unknown):EnvironmentStatus{
+ return typeof value==='string'&&['configured','missing-config','invalid-config','runtime-unavailable','busy'].includes(value)?value as EnvironmentStatus:'unknown';
+}
 type Lamp='idle'|'active'|'success'|'error'|'blocked';
 type TaskState='uploading'|'queued'|'running'|'completed'|'failed'|'cancelled'|'interrupted'|'unconfirmed'|'pending-save';
 type TranscriptionTask={id:string;key:string;sourceUrl:string;title:string;createdAt:string;updatedAt:string;fileName:string;state:TaskState;phase:string;progress:number|null;segments?:number;engineVersion?:string;model?:string;error?:string};
@@ -34,8 +44,11 @@ async function request(body?:object):Promise<Shelf>{
  const res=await fetch('/api/knowledge-reading',init),data=await res.json();
  if(!res.ok)throw Error(data.error||'保存失败');return data;
 }
-async function latestTask():Promise<TranscriptionTask|null>{
- const data=await readJson('/api/knowledge-reading/transcribe',{cache:'no-store',headers:{'X-LifeOS-Reading':'1'}});
+async function latestTask(onEnvironment?:(status:EnvironmentStatus)=>void):Promise<TranscriptionTask|null>{
+ const headers:Record<string,string>={'X-LifeOS-Reading':'1'};
+ if(onEnvironment)headers['X-LifeOS-Reading-Environment']='1';
+ const data=await readJson('/api/knowledge-reading/transcribe',{cache:'no-store',headers});
+ if(onEnvironment)onEnvironment(environmentStatus(data.environment?.status));
  return data.task??null;
 }
 const empty={sourceUrl:'',title:'',original:''};
@@ -60,6 +73,8 @@ export default function Reading(){
  const [message,notify]=useState(''),[readAttempt,retryRead]=useState(0);
  const [pollLock,setPollLock]=useState<{taskId:string;message:string}|null>(null);
  const [startFailure,setStartFailure]=useState('');
+ const [environment,setEnvironment]=useState<EnvironmentStatus>('unknown');
+ const [connections,setConnections]=useState(false);
  const [checkedKey,setCheckedKey]=useState(''),[linkFailed,setLinkFailed]=useState(false),[subtitleState,setSubtitleState]=useState<Lamp>('idle'),[subtitleDetail,setSubtitleDetail]=useState('等待选择已授权字幕文件');
  useEffect(()=>{
   let active=true;
@@ -68,7 +83,7 @@ export default function Reading(){
    try{const s=await request();if(active)setShelf(s);}
    catch(e){if(active)setError(e instanceof Error?e.message:'资料库读取失败');return;}
    if(!active)return;
-   try{const t=await latestTask();if(active)setTask(t);}
+   try{const t=await latestTask(status=>{if(active)setEnvironment(status);});if(active)setTask(t);}
    catch(e){if(active)notify(e instanceof Error?e.message:'任务状态读取失败');}
    finally{if(active)setTaskLoaded(true);}
   })();
@@ -112,8 +127,14 @@ export default function Reading(){
  function checkLink(){
   try{const video=parseVideoSource(draft.sourceUrl);if(rows.some(n=>n.key===video.key))throw Error('该视频分集已收录，请直接打开。');
    setCheckedKey(video.key);setLinkFailed(false);setDraft(prev=>({...prev,sourceUrl:video.url}));
-   notify('链接已校验。远程字幕读取授权尚未确认，请导入授权字幕或本地媒体。');
+   notify('地址格式与分集已校验。请导入授权字幕或选择本地媒体。');
   }catch(e){setCheckedKey('');setLinkFailed(true);notify(e instanceof Error&&e.message.includes('收录')?e.message:'请检查完整 B 站视频地址。');}
+ }
+ async function checkEnvironment(){
+  if(environment==='checking')return;
+  setEnvironment('checking');
+  try{await latestTask(setEnvironment);}
+  catch{setEnvironment('unavailable');}
  }
  function openAdd(){
   notify('');
@@ -224,17 +245,30 @@ export default function Reading(){
    </div>}
   <dialog ref={modal} aria-label="导入视频笔记" onCancel={e=>{if(busy||transcriptionBusy)e.preventDefault();}}>
    <form onSubmit={e=>{e.preventDefault();if(mode==='whisper')void startTranscription();else void save();}} autoComplete="off">
-    <h2>添加视频资料</h2>{field('sourceUrl','B 站视频','https://www.bilibili.com/video/BV…')}
-    <button type="button" className="btn" disabled={busy||transcriptionBusy||taskActive} onClick={checkLink}>检查链接</button>
-    <section className={styles.pipeline} aria-label="采集引擎状态">
+    <header className={styles.dialogHead}>
+     <h2>添加视频资料</h2>
+     <button className="btn" type="button" aria-expanded={connections} aria-controls="reading-connections" onClick={()=>setConnections(v=>!v)}>连接与授权</button>
+    </header>
+    <div className={styles.linkRow}>
+     {field('sourceUrl','B 站视频','https://www.bilibili.com/video/BV…')}
+     <button type="button" className="btn" disabled={busy||transcriptionBusy||taskActive} onClick={checkLink}>检查链接</button>
+    </div>
+    <p className={styles.linkHint}>{checked?'地址格式及分集查重已通过':linkFailed?'链接校验失败，请查看提示':'粘贴视频链接；当前支持授权字幕文件和本地媒体。'}</p>
+    {connections&&<section id="reading-connections" className={styles.connections} aria-label="连接与授权">
+     <div><strong>B 站字幕与视频信息</strong><p>平台字幕读取接口尚未接入，账号登录与媒体处理许可需要分别确认。当前没有可用的站内授权入口。</p><a href="https://open.bilibili.com/" target="_blank" rel="noreferrer">B 站开放平台 <ExternalLink size={12}/></a></div>
+     <div><strong>本机 Whisper</strong><p>{environmentLabels[environment]}</p><button type="button" className="btn" disabled={environment==='checking'||busy||transcriptionBusy||taskActive} onClick={()=>void checkEnvironment()}>重新检测环境</button>
+      {environment==='missing-config'||environment==='invalid-config'?<p>在 LifeOS 服务环境中配置 LIFEOS_FFMPEG_BIN、LIFEOS_WHISPER_CLI、LIFEOS_WHISPER_MODEL，重启服务后检测。仅使用已授权媒体。</p>:null}
+     </div>
+     <div><strong>在线转写（Groq）</strong><p>当前关闭。未接通免费账户及外发授权；本版本不发送任何媒体到云端。</p></div>
+    </section>}
+    <details className={styles.pipeline} aria-label="采集引擎状态">
+     <summary>采集详情</summary>
      <CollectionStage name="链接校验" state={checked?'success':linkFailed?'error':'idle'} detail={checked?'已校验完整链接及本机分 P 去重':linkFailed?'链接无效或资料已收录':'等待检查链接'}/>
-     <CollectionStage name="B 站已有字幕" state={checked?'blocked':'idle'} detail={checked?'尚未确认正式字幕读取接口授权；未执行远端探测。可导入授权字幕文件。':'等待链接校验'}/>
-     <CollectionStage name="免费在线转写（Groq）" state={checked?'blocked':'idle'} detail={checked?'待确认免费账户和媒体外发授权，当前未调用云端接口。':'等待前序检查'}/>
      <CollectionStage name="本地字幕文件" state={subtitleState} detail={subtitleDetail}/>
      <CollectionStage name="本机 Whisper" state={transcriptionBusy?'active':!matchingTask?(startFailure?'blocked':'idle'):matchingTask.state==='running'||matchingTask.state==='uploading'?'active':matchingTask.state==='completed'?'success':matchingTask.state==='failed'?'error':['unconfirmed','pending-save'].includes(matchingTask.state)?'blocked':'idle'}
       detail={transcriptionBusy?'正在上传至本机':matchingTask?(matchingTask.error??(phaseLabels[matchingTask.phase]??matchingTask.phase)+' · '+stateLabels[matchingTask.state]):startFailure||'等待用户选择授权媒体并启动'}
       elapsed={matchingTask?elapsed(matchingTask):undefined} progress={matchingTask?.state==='running'?matchingTask.progress:undefined}/>
-    </section>
+    </details>
     <div className={styles.modeTabs}>
      <button type="button" disabled={busy||transcriptionBusy||taskActive} aria-pressed={mode==='subtitle'} onClick={()=>setMode('subtitle')}>字幕文件</button>
      <button type="button" disabled={busy||transcriptionBusy||taskActive} aria-pressed={mode==='whisper'} onClick={()=>setMode('whisper')}>本机转写</button>
@@ -243,16 +277,17 @@ export default function Reading(){
      <label>字幕文件（SRT / WebVTT / BCC JSON）<input type="file" accept=".srt,.vtt,.json" disabled={busy||transcriptionBusy||taskActive} onChange={loadSubtitle}/></label>
      {subtitleFileName&&<p>已解析：{subtitleFileName} · {segments.length} 段</p>}
      {field('title','资料标题','视频标题')}
-     <label>字幕预览<textarea rows={8} readOnly value={draft.original} placeholder="选择字幕文件后显示带时间戳的逐字稿。"/></label>
+     {segments.length>0&&<details className={styles.preview}><summary>字幕预览 · {segments.length} 段</summary><textarea aria-label="字幕预览" rows={5} readOnly value={draft.original}/></details>}
      <p>文件在本机浏览器解析，确认后保存到知识精读私有档案。</p>
-     <button type="button" className="btn" disabled={busy||transcriptionBusy||taskActive} onClick={()=>{setSegments([]);setSubtitleFileName('');setDraft(prev=>({...prev,original:''}));setSubtitleState('idle');setSubtitleDetail('等待选择已授权字幕文件');notify('已清空字幕草稿。');}}>清空字幕草稿</button>
+     {segments.length>0&&<button type="button" className="btn" disabled={busy||transcriptionBusy||taskActive} onClick={()=>{setSegments([]);setSubtitleFileName('');setDraft(prev=>({...prev,original:''}));setSubtitleState('idle');setSubtitleDetail('等待选择已授权字幕文件');notify('已清空字幕草稿。');}}>清空字幕草稿</button>}
     </>:<>
      <label>本地视频 / 音频文件
       <input type="file" accept=".mp4,.mov,.m4v,.mkv,.webm,.avi,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac" disabled={busy||transcriptionBusy||taskActive} onChange={chooseMedia}/>
      </label>
      {mediaFile&&<p>已选择：{mediaFile.name} · {(mediaFile.size/1024/1024).toFixed(1)} MiB</p>}
      {field('title','资料标题','视频标题')}
-     <p>只处理你有权使用的本地文件。媒体仅传入本机 LifeOS，使用本机 FFmpeg 与 whisper.cpp；不下载 B 站视频、不上传第三方、不调用 GPT。单文件上限 512 MiB，音频超过 3 小时将拒绝转写，请先分段。</p>
+     <p>{environmentLabels[environment]} · <button className="btn" type="button" disabled={environment==='checking'||busy||transcriptionBusy||taskActive} onClick={()=>{setConnections(true);void checkEnvironment();}}>检查本机环境</button></p>
+     <p>仅处理有权使用的本地媒体。512 MiB / 3 小时上限；完成后自动归档。</p>
      <button type="button" className="btn primary" disabled={busy||transcriptionBusy||taskActive||!checked||!mediaFile} onClick={()=>void startTranscription()}>
       {transcriptionBusy?'正在上传到本机…':'开始本机转写'}
      </button>
@@ -273,7 +308,7 @@ export default function Reading(){
     </>}
     <div role="status">{message}</div>
     <header><small>仅保存在本机插件目录</small><div><button type="button" className="btn" disabled={busy||transcriptionBusy} onClick={()=>modal.current?.close()}>取消</button>　
-     <button className="btn primary" disabled={busy||transcriptionBusy||taskActive||!checked||!segments.length||mode==='whisper'}>{busy?'保存中…':'确认导入'}</button></div></header>
+     {mode==='subtitle'&&<button className="btn primary" disabled={busy||transcriptionBusy||taskActive||!checked||!segments.length}>{busy?'保存中…':'确认导入'}</button>}</div></header>
    </form>
   </dialog>
  </section>;
