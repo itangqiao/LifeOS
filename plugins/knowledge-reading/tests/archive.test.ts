@@ -119,3 +119,35 @@ test('whisper model basenames survive archive reload; unsafe path names cannot m
   }
   assert.deepEqual((await reopened.withReadingNotes((dir,rev)=>archive(dir,rev))).rows,before);
 });
+
+test('reopen literal historical caption text, preserve old rows and reject duplicates unchanged',async t=>{
+  const {store,access,root,revision}=await setup(t);
+  const first=await access({...localNote,revision});
+  const old={...first.rows[0],segments:[{startMs:0,endMs:1200,text:'<x>'}],original:'[00:00:00.000 - 00:00:01.200] <x>\n'};
+  const file=await store.withReadingNotes(async dir=>join(dir,'notes-v1.json'));
+  const bytes=JSON.stringify([old]);
+  await writeFile(file,bytes);
+  const reopen=()=>new FilesystemSupervisor(root).withReadingNotes((dir,rev)=>archive(dir,rev));
+  assert.deepEqual((await reopen()).rows,[old]);
+  assert.equal(await readFile(file,'utf8'),bytes);
+  const input={...localNote,sourceUrl,revision,segments:[{startMs:0,endMs:1,text:'&amp;lt;x&amp;gt;'}]};
+  const saved=await access(input);
+  assert.deepEqual(saved.rows[1],old);
+  assert.deepEqual(saved.rows[0].segments,input.segments);
+  const after=await readFile(file);
+  await assert.rejects(access(input),Conflict);
+  assert.deepEqual((await reopen()).rows,saved.rows);
+  assert.deepEqual(await readFile(file),after);
+});
+
+test('a later import leaves a differing historical original intact on disk',async t=>{
+  const {store,access,revision}=await setup(t);
+  const {rows}=await access({...localNote,revision});
+  const file=await store.withReadingNotes(async dir=>join(dir,'notes-v1.json'));
+  const old=JSON.stringify({...rows[0],original:'旧版 <原文> &lt;'},null,2);
+  await writeFile(file,' [ '+old+' ]\n');
+  assert.equal((await access()).rows.length,1);
+  await access({...localNote,sourceUrl,revision});
+  assert.ok((await readFile(file,'utf8')).endsWith(', '+old+' ]\n'));
+  assert.equal((await access()).rows.length,2);
+});

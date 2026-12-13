@@ -14,7 +14,7 @@ const key=createHash('sha256').update(id).digest('hex');
 const runtime=resolve(home,'installed',key,'runtime');
 const entries=await readdir('.');
 assert(!entries.includes('plugins')&&!entries.includes('node_modules'));
-const pin='a361db84a15b22aaa7ce69fc354e357a658d05a0456db4dd88c79bcb0059961d';
+const pin='22d3e68634fbbed340bef37415285bd46955907c95a93e25f177b242b8a598f6';
 if(mode==='reject'){
  const empty=new FilesystemSupervisor(resolve('empty'));
  await assert.rejects(previewBuiltin(empty,'knowledge-reading'),ReadingRuntimeUnavailable);
