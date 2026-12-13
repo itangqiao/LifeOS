@@ -1,5 +1,13 @@
 # LifeOS — 当前开发交接
 
+## 2026-12-14 · 大屏高密度工作台 V0.4（源码候选）
+
+- 用户批准 2560×1440 主画布、1440×900 最低桌面兼容，浅色；按实际 CSS 容器宽度适应。同步 AGENTS、UI_GUIDELINES、TESTING、PRODUCT_ACCEPTANCE；外部 Skill 从原 V0.3.0 bundle 恢复完整 Git 历史并增量提交 V0.4.0 `b57dade`，结构校验通过；Mac 实际安装及调用待验。
+- 独立分支 work/reading-large-screen-v04 基于已合并 #177 的 main `984734bb244a67a35cdcac14a461995dac93e063`。知识精读三栏：左资料 224–352px、右详情 256–384px、中间自适应，容器 <=1140px 将详情放在中栏下方，<=740px 保留纵向兼容。32px 分档指针和键盘分隔条，独立折叠/恢复，CSS data attributes 约束宽度（无运行时 inline style），localStorage 仅保存白名单宽度及折叠状态；不保存业务信息。原导入弹窗保留，右侧独立展示归档来源、实际任务/环境状态，连接说明就地展开。无新依赖、API、引擎、业务或历史数据变更。
+- 新增 layout.test.ts 三项 node:test 实际在 Linux Node 22.16 运行 3/3 通过，独立 tsc --noEmit --strict --lib es2022,dom --target es2022 ui/layout.ts 通过；运行文件 Git blob 分别 626eadbe812eb3b21771ba1db9eb9ae63eb87b46、d46fbba86478fb50ccc3e71c7712c99f703ecd8b，与远端候选精确匹配。新增真实 Chromium 测试候选：2560/1440 两尺寸，拖动/键盘/折叠/重载/几何/滚动容器断言及截图，保留既有手动导入、失败收据、待保存保护及卸载断言；未运行完整测试。
+- 已核实主线实际 Foundation CI 49153328100 失败：core 151205002354、application 151205078538；application 日志显示 #177 生成 UI JS 720987 bytes / sha384-ZHOSWcZ31kj7tA9dDrpM7dDVobmGQ+AxwiGIOZyPvyd6xsxxCMPRhVjFmedRZ62K，CSS 4693 bytes / sha384-xb9AoXY8kB7+0lgSBRrl7O56S8R9W3bjTlnhF0cwWkCFfbvG8Hbee1FTbyx2de/3，但 main policy 仍固定旧字节，因此 Invalid UI asset。以上只用于诊断旧版本，绝不能用于本新布局；保持信任策略原样，必须以新候选实际冻结依赖构建登记精确摘要，随后验收兼容安装/回退与数据保护。
+- 当前 Linux x86_64、没有 Mac 工作区，git ls-remote 实际 DNS 失败、缺 pnpm/冻结项目依赖。完整构建、CI、Mac 部署及真实截图尚未通过。下一步仅完成精确新 UI 构建/摘要、既有安装兼容、两视口真实 Chromium、Mac 保留数据更新及真实浏览器验收；禁止覆盖既有受信安装或手工清空数据。未核实 B 站授权，维持原真实未接入状态，不新增无关业务。禁止擅自合并。
+
 ## 2026-12-14 · 知识精读 V3 使用体验与授权 P0（源码候选，禁止部署或合并）
 
 - 分支 `feat/knowledge-reading-v3-ux-p0`，基于 main `042a8791d4e139efb1242d12bd6f597d6e005e80`（#172/#173/#174/#175 已合并）；沿用 #174 评论 7677030747 的实际源码定位，不再重复候选调研。新增用户可见修改仅在知识精读插件：紧凑链接输入、连接与授权设置、折叠真实采集状态、按需显示字幕预览/清空、保留手动字幕与本机媒体入口。移除固定远端授权灯，明确 B 站正式接口未接入、Groq 关闭；开放平台链接只提供官方入口，不视为已连接。旧 Biji 历史只读，不恢复退役写入。
