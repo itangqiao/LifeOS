@@ -21,3 +21,8 @@
 .modeTabs {display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .modeTabs button {padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
 .modeTabs button[aria-pressed=true] {background:var(--accent-soft);border-color:var(--accent-text);color:var(--accent-text)}
+
+.task {display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.task header {display:flex;align-items:center;justify-content:space-between}
+.task p {margin:0;line-height:1.6}
+.task progress {width:100%;height:8px;accent-color:var(--accent)}
