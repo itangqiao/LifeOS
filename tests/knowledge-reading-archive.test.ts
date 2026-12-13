@@ -64,3 +64,18 @@ test('archive refuses links and corrupt records without overwriting',async t=>{
   await assert.rejects(access({...note,revision}));
   assert.equal(await readFile(path,'utf8'),'{');
 });
+
+test('subtitle file records preserve segments and deduplicate against provider notes',async t=>{
+  const {access,revision}=await setup(t);
+  await access({...note,revision});
+  const subtitle={sourceKind:'subtitle-file',sourceUrl:sourceUrl+'?p=2',title:'本地字幕',fileName:'sample.srt',
+    segments:[{startMs:0,endMs:1200,text:'字幕正文'}],confirmed:true};
+  const saved=await access({...subtitle,revision});
+  assert.equal(saved.rows[0].sourceKind,'subtitle-file');
+  assert.equal(saved.rows[0].original,'[00:00:00.000 - 00:00:01.200] 字幕正文\n');
+  assert.deepEqual(saved.rows[0].segments,subtitle.segments);
+  await assert.rejects(access({...subtitle,revision}),Conflict);
+  await assert.rejects(access({...subtitle,revision,sourceUrl}),Conflict);
+  await assert.rejects(access({...subtitle,revision,segments:[{startMs:2,endMs:1,text:'bad'}]}),InvalidImport);
+  assert.equal((await access()).rows.length,2);
+});

@@ -52,6 +52,16 @@ export async function readingSmoke(page,install,openRowMenu){
   await dialog.getByRole('button',{name:'复制规范链接'}).click();
   await dialog.getByText(/已收录/).waitFor();
   await dialog.getByRole('button',{name:'取消'}).click();
+  await add.click();
+  await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
+  await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
+  await dialog.getByLabel('资料标题').fill('本地字幕示例');
+  await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.srt');
+  await dialog.getByText(/已解析：sample.srt · 2 段/).waitFor();
+  await dialog.getByRole('button',{name:'确认导入'}).click();
+  await page.getByText('[00:00:00.000 - 00:00:02.000] 你好，世界。',{exact:true}).waitFor();
+  await page.reload();
+  await page.getByText('[00:00:02.500 - 00:00:04.000] 这是本地字幕导入测试。',{exact:true}).waitFor();
   await page.goto(base+'/plugins');
   await openRowMenu(row);
   await row.getByRole('button',{name:'停用',exact:true}).click();
