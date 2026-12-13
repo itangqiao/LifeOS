@@ -20,4 +20,4 @@
 .reader [role=status] {color:var(--accent-text)}
 .modeTabs {display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .modeTabs button {padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
-.modeTabs button[aria-pressed=true] {background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+.modeTabs button[aria-pressed=true] {background:var(--accent-soft);border-color:var(--accent-text);color:var(--accent-text)}
