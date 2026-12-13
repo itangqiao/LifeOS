@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
-import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
+import {writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 
 // Fault only the exact knowledge-reading endpoints, with no access to user data.
 export async function readingRetrySmoke(page,base){
@@ -60,6 +60,7 @@ export async function readingRetrySmoke(page,base){
 
     await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
     await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
+    await dialog.getByRole('button',{name:'检查链接'}).click();
     await dialog.getByLabel('资料标题').fill('测试标题');
     await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.srt');
     await dialog.getByText(/已解析：sample[.]srt · 2 段/).waitFor();
@@ -91,30 +92,19 @@ export async function readingSmoke(page,install,openRowMenu){
   const openAdd=async()=>{await page.waitForFunction(()=>{const b=Array.from(document.querySelectorAll('button')).find(x=>x.textContent?.includes('添加链接'));return Boolean(b&&!b.disabled);});await add.click();};
   await openAdd();
   const dialog=page.getByRole('dialog',{name:'导入视频笔记'});
-  await dialog.getByLabel('B 站视频').fill(url);
-  await dialog.getByLabel('笔记关联的视频地址').fill(url+'/?p=1');
-  const note={title:'阅读示例',noteUrl:'https://www.biji.com/mine/notes/fixture',original:'[00:00 - 00:10] 虚构原文',summary:'智能总结 · 示例'};
-  // Exact extension bridge in Chromium; no live provider account.
-  const sandbox={document:{querySelector:()=>({})}};
-  runInNewContext(readFileSync('plugins/knowledge-reading/extension/capture.js','utf8'),sandbox);
-  const deliver=(destination,value)=>page.evaluate(sandbox.deliverCapture,{destination,raw:JSON.stringify(value)});
-  assert.equal(await deliver(base+'/wrong',note),false);
-  assert.equal(await deliver(base+'/apps/knowledge.reading',{...note,noteUrl:'https://example.org/note'}),false);
-  assert.equal(await deliver(base+'/apps/knowledge.reading',note),true);
-  await dialog.getByLabel('资料标题').waitFor();
-  assert.equal(await dialog.getByLabel('资料标题').inputValue(),note.title);
-  assert.equal(await deliver(base+'/apps/knowledge.reading',{...note,title:'禁止覆盖'}),false);
-  assert.equal(await dialog.getByLabel('资料标题').inputValue(),note.title);
-  const before=await page.evaluate(async()=>await (await fetch('/api/knowledge-reading',{headers:{'X-LifeOS-Reading':'1'}})).json());
-  assert.equal(before.rows.length,0,'bridge must not write before confirmation');
-  await dialog.getByLabel('笔记关联的视频地址').fill('https://www.bilibili.com/video/BV0987654321');
-  await dialog.getByRole('button',{name:'确认导入'}).click();
-  await dialog.getByText(/请核对来源/).waitFor();
-  assert.equal(await dialog.getByLabel('资料标题').inputValue(),note.title);
-  await dialog.getByLabel('笔记关联的视频地址').fill(url+'/?p=1');
-  await dialog.getByRole('button',{name:'确认导入'}).click();
-  await page.getByText(note.original,{exact:true}).waitFor();
-  assert.equal(await deliver(base+'/apps/knowledge.reading',note),false,'closed dialog must reject');
+  // Seed an isolated pre-upgrade archive, never write through the retired API.
+  const note={key:'BV1234567890:1',sourceUrl:url,title:'阅读示例',providerNoteId:'fixture',original:'[00:00 - 00:10] 虚构原文',summary:'智能总结 · 示例',savedAt:'2026-12-13T00:00:00.000Z'};
+  const archivePath=join(process.env.LIFEOS_PLUGIN_HOME,'business',createHash('sha256').update('knowledge.reading').digest('hex'),'notes','notes-v1.json');
+  writeFileSync(archivePath,JSON.stringify([note]),{mode:0o600,flag:'wx'});
+  assert.equal(await dialog.getByRole('button',{name:'得到大脑',exact:true}).count(),0);
+  assert.equal(await dialog.locator('[data-lifeos-reading-import]').count(),0);
+  const result=await page.evaluate(async ({url,note})=>{
+    const s=await (await fetch('/api/knowledge-reading',{headers:{'X-LifeOS-Reading':'1'}})).json();
+    const response=await fetch('/api/knowledge-reading',{method:'POST',headers:{'X-LifeOS-Reading':'1','Content-Type':'application/json'},body:JSON.stringify({sourceKind:'biji',sourceUrl:url+'?p=2',observedUrl:url+'?p=2',noteUrl:'https://www.biji.com/mine/notes/new-fixture',title:note.title,original:note.original,summary:note.summary,revision:s.revision,confirmed:true})});
+    return response.status;
+  },{url,note});
+  assert.equal(result,400,'retired provider writes must be refused');
+  await dialog.getByRole('button',{name:'取消'}).click();
   await page.reload();
   await page.getByRole('button',{name:'AI 笔记',exact:true}).click();
   await page.getByText(note.summary,{exact:true}).waitFor();
@@ -122,12 +112,18 @@ export async function readingSmoke(page,install,openRowMenu){
   if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading.png')});
   await openAdd();
   await dialog.getByLabel('B 站视频').fill(url+'/?p=1');
-  await dialog.getByRole('button',{name:'复制规范链接'}).click();
-  await dialog.getByText(/已收录/).waitFor();
+  await dialog.getByRole('button',{name:'检查链接'}).click();
+  await dialog.getByRole('status').filter({hasText:'已收录'}).waitFor();
   await dialog.getByRole('button',{name:'取消'}).click();
   await openAdd();
   await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
   await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
+  await dialog.getByRole('button',{name:'检查链接'}).click();
+  const official=dialog.getByTestId('collection-stage').filter({hasText:'B 站已有字幕'});
+  assert.equal(await official.getAttribute('data-state'),'blocked');
+  await official.locator('summary').click();
+  await official.getByText(/未执行远端探测/).waitFor();
+  if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading-pipeline.png')});
   await dialog.getByLabel('资料标题').fill('本地字幕示例');
   await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.srt');
   await dialog.getByText(/已解析：sample.srt · 2 段/).waitFor();
@@ -144,10 +140,13 @@ export async function readingSmoke(page,install,openRowMenu){
   await openAdd();
   await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
   await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567892');
+  await dialog.getByRole('button',{name:'检查链接'}).click();
   await dialog.getByLabel('资料标题').fill('本机转写测试');
   await dialog.locator('input[type=file]').setInputFiles('tests/fixtures/knowledge-reading/sample.wav');
   await dialog.getByRole('button',{name:'开始本机转写'}).click();
-  await dialog.getByText(/本机转写尚未配置/).waitFor({timeout:20000});
+  await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor({timeout:20000});
+  assert.equal(await dialog.getByTestId('collection-stage').filter({hasText:'本机 Whisper'}).getAttribute('data-state'),'error');
+  if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading-pipeline-failure.png')});
   await page.reload();
   await page.waitForFunction(async()=>{
     const response=await fetch('/api/knowledge-reading/transcribe',{headers:{'X-LifeOS-Reading':'1'}});
@@ -156,7 +155,7 @@ export async function readingSmoke(page,install,openRowMenu){
   },null,{timeout:15000});
   await openAdd();
   await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
-  await dialog.getByText(/本机转写尚未配置/).waitFor();
+  await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor();
   await page.goto(base+'/plugins');
   await openRowMenu(row);
   await row.getByRole('button',{name:'停用',exact:true}).click();
@@ -169,5 +168,5 @@ export async function readingSmoke(page,install,openRowMenu){
   await page.getByLabel('输入插件 ID knowledge.reading 以二次确认删除').fill('knowledge.reading');
   await page.getByRole('button',{name:'确认卸载并删除数据',exact:true}).click();
   await page.getByText('暂无已安装插件，请查看内置插件安装引导或选择安装包。').waitFor();
-  console.log('Knowledge reading desktop import, tabs, reload, duplicate guard, disable and purge passed (fictional)');
+  console.log('Knowledge reading desktop legacy read-only, status lamps, import, reload, duplicate guard, disable and purge passed (fictional)');
 }

@@ -55,7 +55,9 @@ export async function archive(dir:string,revision:string,input?:unknown){
   const body=input as {revision?:string;confirmed?:boolean};
   if(body?.revision!==revision||body.confirmed!==true)throw new Conflict();
   const note=validate(input);
-  if(rows.some(r=>r.key===note.key||(note.sourceKind==='biji'&&r.providerNoteId===note.providerNoteId)))throw new Conflict();
+  // Legacy provider records remain readable; all new imports are local sources.
+  if(note.sourceKind==='biji')throw new InvalidImport();
+  if(rows.some(r=>r.key===note.key))throw new Conflict();
   rows.unshift({...note,savedAt:new Date().toISOString()});
   const bytes=Buffer.from(JSON.stringify(rows));if(bytes.length>limit)throw new InvalidImport();
   const temp=join(dir,randomUUID()+'.tmp');

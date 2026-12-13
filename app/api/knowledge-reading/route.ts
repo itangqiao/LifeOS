@@ -18,7 +18,7 @@ async function handle(req:NextRequest,write:boolean){
     return json(await store.withReadingNotes((dir,rev)=>archive(dir,rev,input)),write?201:200);
   }catch(e){
     if(e instanceof RequestError)return json({error:e.message},e.status);
-    if(e instanceof InvalidImport)return json({error:'请核对来源、笔记地址、字幕文件与正文，并检查容量限制。'},400);
+    if(e instanceof InvalidImport)return json({error:'请核对来源、字幕文件与正文，并检查容量限制。历史笔记仅支持读取。'},400);
     if(e instanceof Conflict)return json({error:'资料已存在、插件状态已变更或未确认，请刷新核对。'},409);
     if(e instanceof Error&&e.message==='reading installation inactive')return json({error:'请先启用兼容版本的知识精读。'},403);
     return json({error:'无法访问私有档案，请检查存储权限和文件状态。'},503);

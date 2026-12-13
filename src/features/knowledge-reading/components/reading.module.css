@@ -26,3 +26,20 @@
 .task header {display:flex;align-items:center;justify-content:space-between}
 .task p {margin:0;line-height:1.6}
 .task progress {width:100%;height:8px;accent-color:var(--accent)}
+
+.pipeline {display:grid;gap:4px;border:1px solid var(--line);border-radius:6px;padding:8px}
+.stage {padding:6px 8px;border-bottom:1px solid var(--line)}
+.stage:last-child {border-bottom:0}
+.stage summary {display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}
+.stage summary::after {content:'›';margin-left:4px;color:var(--muted)}
+.stage[open] summary::after {content:'⌄'}
+.stage summary small {margin-left:auto;text-align:right}
+.stage p {margin:7px 0 0 20px;overflow-wrap:anywhere}
+.stage progress {width:100%;height:6px;accent-color:var(--accent)}
+.lamp {width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:#a1a1aa}
+.stage[data-state=active] .lamp,.stage[data-state=success] .lamp {background:#16a34a}
+.stage[data-state=error] .lamp {background:#dc2626}
+.stage[data-state=blocked] .lamp {background:#d97706}
+.stage[data-state=active] .lamp {animation:readingPulse 1.4s ease-in-out infinite}
+@keyframes readingPulse {50% {opacity:.4}}
+@media (prefers-reduced-motion:reduce){.stage[data-state=active] .lamp {animation:none}}
