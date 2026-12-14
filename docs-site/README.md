@@ -1,6 +1,6 @@
 # LifeOS 独立文档站
 
-首轮候选：FumaPress 1.6.0 / Fumadocs 16.16.2（参考 RustFS 同版本），独立 Node 24 与 npm 依赖，默认仅本机访问。源文件清单见 scripts/sync.mjs，构建只生成 content/；原文档仍在仓库原位置。首轮只发布核心资料，不自动包含内部交接记录、运行日志、私有数据或未列入清单的文件。
+已通过 #169 合入：FumaPress 1.6.0 / Fumadocs 16.16.2（参考 RustFS 同版本），独立 Node 24 与 npm 依赖，默认仅本机访问。源文件清单见 scripts/sync.mjs，构建只生成 content/；原文档仍在仓库原位置。首轮只发布核心资料，不自动包含内部交接记录、运行日志、私有数据或未列入清单的文件。
 
 ## 本地验证
 
@@ -13,9 +13,9 @@ npm run build
 npm start
 ```
 
-打开 http://127.0.0.1:3101。修改原 Markdown 后重新构建。桌面验收：主页、侧栏文档、搜索；截图由 CI 归档。现阶段尚未完成 CI、锁文件、截图或 Mac 实机验收。当前执行环境 npm registry DNS EAI_AGAIN，CI 首次解析候选后才可冻结依赖。
+打开 http://127.0.0.1:3101。修改原 Markdown 后重新构建。桌面验收：主页、侧栏文档、搜索；截图由 CI 归档。主线 8fa099c 的 [独立 CI](https://github.com/itangqiao/LifeOS/actions/runs/49211687302) 已通过锁定安装、构建、浏览器及 Docker 验证。下方历次 CI 为历史记录，非当前草稿状态。
 
-## 容器部署（锁文件验收后）
+## 容器部署（仅限本机）
 
 ```sh
 npm run sync
@@ -24,6 +24,9 @@ docker run --rm -p 127.0.0.1:3101:80 lifeos-docs:local
 ```
 
 1Panel 可将同一静态产物 dist/public 部署为独立站点，默认保留私有访问边界；无需业务数据库、业务 API 或迁移。首次候选不进行公网部署。
+
+## 独立回退
+更新前用 `docker tag lifeos-docs:local lifeos-docs:previous` 保留上次验证的镜像。回退时在上方前台文档容器的终端按 Ctrl+C，确认 3101 已释放，执行 `docker run --rm -p 127.0.0.1:3101:80 lifeos-docs:previous`。首次部署没有旧版本时只停止新站。1Panel 静态站则切回上次保留的 dist/public。复核首页、正文链接和搜索，不重启业务宿主，不回退数据库。
 
 ## 首轮实际 CI（2026-12-13）
 
@@ -37,4 +40,4 @@ Run 49022122105：依赖解析、npm ci、静态构建、Chromium 安装均成�
 
 Run 49022822986：精确锁 SHA-256/Git blob 校验、npm ci、静态构建、原 Markdown 相对链接均通过。真实 Chromium 首页、产品页、正文搜索结果截图三张已人工复核（artifact 16637118284，ZIP SHA-256 验证通过），Docker 镜像构建、HTTP 首页及缺失路径 404 均通过。
 
-锁文件原始字节通过已校验 CI 日志转移，Git blob `eda5f3af5f15ac5445add0cf90831cf08cb83d22` 与候选一致，SHA-256 `177f5b49e573ba863dbaf171c4db3645608ce3f7ac22d4ab38db6678ec4eb5c9`。本次正式提交锁文件，删除临时 artifact 下载、base64 日志及 actions:read 权限。最新提交仍需正常 CI；保持 Draft，未合并及未公网部署。Mac/1Panel 实机未验证。
+锁文件原始字节通过已校验 CI 日志转移，Git blob `eda5f3af5f15ac5445add0cf90831cf08cb83d22` 与候选一致，SHA-256 `177f5b49e573ba863dbaf171c4db3645608ce3f7ac22d4ab38db6678ec4eb5c9`。本次正式提交锁文件，删除临时 artifact 下载、base64 日志及 actions:read 权限。本轮当时未合并；后续主线结果见上文。未公网部署。
