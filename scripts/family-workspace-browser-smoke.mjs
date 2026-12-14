@@ -29,7 +29,11 @@ try{
  await manager.install(pkg);installed=true;await enable();
  const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light',acceptDownloads:true}),other=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
  let w=await open(page);await w.getByRole('button',{name:'新建我的家谱'}).waitFor();await capture(page,'family-native-empty-1440-light');
- const calculator=w.getByRole('region',{name:'称谓计算器'});await calculator.getByRole('button',{name:'男',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.getByText('爷爷',{exact:true}).waitFor();await calculator.getByText('孙子',{exact:true}).waitFor();await calculator.getByRole('button',{name:'退一步',exact:true}).click();await calculator.getByText('爸爸',{exact:true}).last().waitFor();await calculator.getByRole('button',{name:'清空计算',exact:true}).click();
+ assert.equal(await w.getByRole('button',{name:'四川泸州',exact:true}).getAttribute('aria-pressed'),'true');
+ const dictionary=w.locator('details[aria-label="泸州默认称谓词库"]');await dictionary.locator('summary').click();await dictionary.getByRole('table').waitFor();assert.equal(await dictionary.locator('tbody tr').count(),159);await dictionary.locator('summary').click();
+ await w.getByRole('button',{name:'标准称谓',exact:true}).click();
+ const calculator=w.getByRole('region',{name:'称谓计算器'});await calculator.getByRole('button',{name:'男',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.getByRole('button',{name:'爸爸',exact:true}).click();await calculator.locator('strong').filter({hasText:/^爷爷$/}).waitFor();await calculator.locator('b').filter({hasText:/^孙子$/}).waitFor();await calculator.getByRole('button',{name:'退一步',exact:true}).click();await calculator.getByText('爸爸',{exact:true}).last().waitFor();await calculator.getByRole('button',{name:'清空计算',exact:true}).click();
+ const preset=calculator.locator('details[aria-label="多级亲属关系预置目录"]');await preset.getByLabel('搜索预置关系').fill('妈妈的姐姐的儿子');await preset.getByRole('button',{name:'选择关系：妈妈的姐姐的儿子',exact:true}).click();await calculator.locator('strong').filter({hasText:/表哥.*表弟/}).waitFor();await calculator.locator('b').filter({hasText:/表哥.*表弟/}).waitFor();await preset.getByLabel('搜索预置关系').fill('爸爸的弟弟的兄弟的儿子');await preset.getByRole('button',{name:'选择关系：爸爸的弟弟的兄弟的儿子',exact:true}).click();await calculator.getByRole('status').filter({hasText:/未指定长幼/}).waitFor();await calculator.getByRole('button',{name:'清空计算',exact:true}).click();await preset.getByLabel('搜索预置关系').fill('');
  assert.equal((await snap(page)).family,null);
  await w.getByRole('button',{name:'新建我的家谱'}).click();await w.locator('[data-person="ego"]').filter({hasText:'小明'}).waitFor();assert.equal((await snap(page)).family.people[0].name,'小明');
  await edit(w,'虚构本人','住在泸州，教师');await save(w);await w.getByText('住在泸州，教师',{exact:true}).waitFor();await w.getByLabel('搜索成员').fill('教师');await w.locator('[data-person="ego"]').waitFor();await w.getByLabel('搜索成员').fill('');
@@ -102,12 +106,12 @@ try{
  await w.getByRole('button',{name:'四川泸州',exact:true}).click();await capture(page,'family-reference-luzhou-1440-light');
  await w.getByRole('button',{name:'重庆永川',exact:true}).click();await capture(page,'family-reference-yongchuan-1440-light');
  await w.locator('[data-person="father"]').click();await w.getByRole('button',{name:'关闭成员详情'}).waitFor();await capture(page,'family-interactive-detail-1440-light');await page.keyboard.press('Escape');
- const calc=w.getByRole('region',{name:'称谓计算器'});await calc.getByRole('button',{name:'男',exact:true}).click();await calc.getByRole('button',{name:'爸爸',exact:true}).click();await calc.getByText(/历史记载/).waitFor();await calc.scrollIntoViewIfNeeded();await capture(page,'family-interactive-calculator-1440-light');
+ const calc=w.getByRole('region',{name:'称谓计算器'});await calc.getByRole('button',{name:'男',exact:true}).click();await calc.getByRole('button',{name:'爸爸',exact:true}).click();await calc.getByText(/^地区候选：.*历史记载/).waitFor();await calc.scrollIntoViewIfNeeded();await capture(page,'family-interactive-calculator-1440-light');
  // Same cards must keep region attribution and follow the active perspective.
  async function checkRegionalCards(fatherView, reversed=false){
   const expected=fatherView
-   ? {pgf:['老汉儿（资料候选）','爹（历史记载）'],pgm:['暂无资料','妈（历史记载）']}
-   : {pgf:['爷（地方候选）','公（历史记载）'],pgm:['婆（地方候选）','婆婆（历史记载）']};
+   ? {pgf:['老汉儿（资料候选） / 爸爸（地方候选）','爹（历史记载）'],pgm:['妈妈（地方候选）','妈（历史记载）']}
+   : {pgf:['爷（地方候选） / 爷爷（地方候选）','公（历史记载）'],pgm:['婆（地方候选） / 奶奶（地方候选）','婆婆（历史记载）']};
   for(const [person,[luzhou,yongchuan]] of Object.entries(expected)){
    const card=w.locator('[data-person="'+person+'"]');
    const labels=await card.locator('small').filter({hasText:/^(四川泸州|重庆永川)：/}).allTextContents();
