@@ -105,3 +105,110 @@ test('two callers publish exactly one UI and preserve the installation',async t=
   assert.deepEqual(await readdir(join(root,'transactions')),[]);
   for(const asset of [policy.style,policy.script])await verified(ui,asset,true);
 });
+
+test('an orphan update directory cannot authorize a repair',async t=>{
+  const {installed,hint,repair}=await fixture(t);
+  await mkdir(join(installed,'ui-v3'),{mode:0o700});
+  assert.equal(await hint(),false);
+  await assert.rejects(repair(),BuiltinUiRepairConflict);
+});
+
+test('reviewed prior UI survives upgrade byte-for-byte for host rollback',
+  {skip:!process.env.LIFEOS_TEST_PREVIOUS_UI},async t=>{
+  const {base,installed,ui,active,store,hint,repair,root}=await fixture(t);
+  await rename(join(base,'binding'),join(installed,'data-binding.json'));
+  await mkdir(ui,{mode:0o700});
+  const {builtinUiResponse}=await import('../src/builtin-ui/delivery.ts');
+  const previousHome=process.env.LIFEOS_PLUGIN_HOME;
+  process.env.LIFEOS_PLUGIN_HOME=root;
+  t.after(()=>{
+    if(previousHome===undefined)delete process.env.LIFEOS_PLUGIN_HOME;
+    else process.env.LIFEOS_PLUGIN_HOME=previousHome;
+  });
+  const getScript=()=>builtinUiResponse(new Request('http://127.0.0.1:43127'+policy.script.url+
+    '?activationRevision='+active.statuses[0].activationRevision,{headers:{
+      host:'127.0.0.1:43127','sec-fetch-site':'same-origin','sec-fetch-dest':'script'}}));
+  const prior=process.env.LIFEOS_TEST_PREVIOUS_UI!;
+  const names=['ui.css','ui.js'];
+  const original=await Promise.all(names.map(name=>readFile(join(prior,name))));
+  for(const [i,name] of names.entries())await writeFile(join(ui,name),original[i],{mode:0o600});
+  const work=join(root,'business',key,'notes','transcriptions','work',randomUUID());
+  await mkdir(work,{recursive:true,mode:0o700});
+  const pending=join(work,'pending-save.json'),data=randomUUID();
+  await writeFile(pending,data,{mode:0o600});
+  assert.equal(await hint(),true);
+  assert.notEqual((await getScript()).status,200);
+  await writeFile(join(ui,names[0]),Buffer.alloc(original[0].length));
+  assert.equal(await hint(),false);
+  await assert.rejects(repair(),BuiltinUiRepairConflict);
+  await writeFile(join(ui,names[0]),original[0]);
+  assert.deepEqual(await repair(),{repaired:true});
+  assert.deepEqual(await repair(),{repaired:false});
+  for(const asset of [policy.style,policy.script])await verified(join(installed,'ui-sidebar'),asset,true);
+  assert.deepEqual(await Promise.all(names.map(name=>readFile(join(ui,name)))),original);
+  assert.deepEqual(await store.status(),active);
+  const response=await getScript();
+  assert.equal(response.status,200);
+  assert.equal('sha384-'+createHash('sha384').update(Buffer.from(await response.arrayBuffer())).digest('base64'),policy.script.integrity);
+  assert.equal(await readFile(pending,'utf8'),data);
+  await writeFile(join(installed,'ui-sidebar','ui.js'),'invalid');
+  assert.notEqual((await getScript()).status,200);
+  await assert.rejects(repair(),BuiltinUiRepairConflict);
+});
+
+// Run from two independent, prepared checkouts. The old process resolves its own
+// release, supervisor and delivery policy, even when the new host is under test.
+test('prior host installs and serves its original pair after an upgrade and return',
+  {skip:!process.env.LIFEOS_TEST_PREVIOUS_HOST},async t=>{
+  const {execFileSync}=await import('node:child_process');
+  const base=await realpath(await mkdtemp(join(tmpdir(),'lifeos-host-return-')));
+  t.after(()=>rm(base,{recursive:true,force:true}));
+  const root=join(base,'store'),store=new FilesystemSupervisor(root);
+  function serve(cwd:string,install=false){
+    return JSON.parse(execFileSync(process.execPath,['--experimental-strip-types','--input-type=module','-e',`
+      import {FilesystemSupervisor} from './src/supervisor/filesystem.ts';
+      import {builtinUiResponse} from './src/builtin-ui/delivery.ts';
+      import {policy} from './src/builtin-ui/policy.ts';
+      import {createHash} from 'node:crypto';
+      const store=new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME);
+      if(process.argv[1]==='install'){
+        const {token,sha256}=await store.readingBuiltinDetails();
+        await store.installBuiltinReading(token,sha256);
+        await store.setEnabled(policy.id,true,(await store.status()).token);
+      }
+      const revision=(await store.status()).statuses[0].activationRevision;
+      const hashes=[];
+      for(const [asset,dest] of [[policy.script,'script'],[policy.style,'style']]){
+        const response=await builtinUiResponse(new Request('http://127.0.0.1:43127'+asset.url+
+          '?activationRevision='+revision,{headers:{host:'127.0.0.1:43127','sec-fetch-site':'same-origin','sec-fetch-dest':dest}}));
+        if(response.status!==200)throw Error('Delivery failed: '+response.status);
+        const digest='sha384-'+createHash('sha384').update(Buffer.from(await response.arrayBuffer())).digest('base64');
+        if(digest!==asset.integrity)throw Error('Unexpected bytes');
+        hashes.push(digest);
+      }
+      console.log(JSON.stringify(hashes));
+    `,install?'install':'read'],{cwd,env:{...process.env,LIFEOS_PLUGIN_HOME:root},encoding:'utf8'}));
+  }
+  const prior=process.env.LIFEOS_TEST_PREVIOUS_HOST!;
+  const before=serve(prior,true),active=await store.status();
+  const revision=active.statuses[0].activationRevision!;
+  const middle=process.env.LIFEOS_TEST_INTERMEDIATE_HOST;
+  if(middle){
+    execFileSync(process.execPath,['--experimental-strip-types','--input-type=module','-e',`
+      import {FilesystemSupervisor} from './src/supervisor/filesystem.ts';
+      const store=new FilesystemSupervisor(process.env.LIFEOS_PLUGIN_HOME);
+      const [row]=(await store.status()).statuses;
+      if(!(await store.repairBuiltinUi('knowledge.reading',row.activationRevision)).repaired)throw Error('No intermediate upgrade');
+    `],{cwd:middle,env:{...process.env,LIFEOS_PLUGIN_HOME:root}});
+  }
+  const intermediatePair=middle?serve(middle):undefined;
+  const now=[policy.script.integrity,policy.style.integrity];
+  assert.notDeepEqual(before,now);
+  assert.deepEqual(await store.repairBuiltinUi(id,revision),{repaired:true});
+  assert.deepEqual(serve(process.cwd()),now);
+  assert.deepEqual(serve(prior),before);
+  if(middle)assert.deepEqual(serve(middle),intermediatePair);
+  assert.deepEqual(await store.repairBuiltinUi(id,revision),{repaired:false});
+  assert.deepEqual(serve(process.cwd()),now);
+  assert.deepEqual(await store.status(),active);
+});

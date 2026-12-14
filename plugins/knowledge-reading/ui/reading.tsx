@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {BookOpen,Plus,ExternalLink} from 'lucide-react';
+import {BookOpen,Plus,ExternalLink,Captions,AudioLines,Plug,ListChecks} from 'lucide-react';
 import {parseVideoSource} from '../source';
 import {parseSubtitleFile,type TranscriptSegment} from '../subtitle-import';
 import type {ReadingNote} from '../archive';
@@ -74,7 +74,8 @@ export default function Reading(){
  const [pollLock,setPollLock]=useState<{taskId:string;message:string}|null>(null);
  const [startFailure,setStartFailure]=useState('');
  const [environment,setEnvironment]=useState<EnvironmentStatus>('unknown');
- const [connections,setConnections]=useState(false);
+ const [aux,setAux]=useState<'connections'|'pipeline'|null>(null);
+ const panel=aux??mode;
  const [checkedKey,setCheckedKey]=useState(''),[linkFailed,setLinkFailed]=useState(false),[subtitleState,setSubtitleState]=useState<Lamp>('idle'),[subtitleDetail,setSubtitleDetail]=useState('等待选择已授权字幕文件');
  useEffect(()=>{
   let active=true;
@@ -137,6 +138,7 @@ export default function Reading(){
   catch{setEnvironment('unavailable');}
  }
  function openAdd(){
+  setAux(null);
   notify('');
   if(task&&(taskActive||(!draft.sourceUrl&&!['completed','cancelled'].includes(task.state)))){
    setDraft({...empty,sourceUrl:task.sourceUrl,title:task.title});setCheckedKey(task.key);setMode('whisper');
@@ -231,7 +233,18 @@ export default function Reading(){
   {error?<div><p role="alert">资料库读取失败：{error}</p>
    <button className="btn" type="button" onClick={()=>{setError('');retryRead(n=>n+1);}}>重试读取资料库</button>
   </div>:!shelf?<p role="status">正在读取资料…</p>:!current?
-   <div className={styles.empty}><BookOpen size={36}/><h2>添加第一篇视频资料</h2><p>粘贴 B 站视频链接，导入授权字幕或转写本地音视频。</p></div>:
+   <div className={styles.empty}>
+    <h2><BookOpen size={18} aria-hidden="true"/>添加第一篇视频资料</h2>
+    <p>准备好 B 站视频链接，按手头的文件选择导入方式。</p>
+    <div className={styles.choices}>
+     <button type="button" disabled={!taskLoaded||busy||transcriptionBusy||taskActive} onClick={()=>{setMode('subtitle');openAdd();}}>
+      <strong>导入授权字幕</strong><small>SRT、WebVTT 或 BCC JSON 文件</small>
+     </button>
+     <button type="button" disabled={!taskLoaded||busy||transcriptionBusy} onClick={()=>{setMode('whisper');openAdd();}}>
+      <strong>{taskActive?'查看转写进度':'转写本地音视频'}</strong><small>使用本机引擎处理视频或音频文件</small>
+     </button>
+    </div>
+   </div>:
    <div className={styles.grid}>
     <nav aria-label="资料列表">{rows.map(row=><button key={row.key} aria-pressed={row===current} onClick={()=>{select(row.key);toggle(true);}}>
      {row.title}<small>{row.key} · {row.sourceKind==='biji'?'历史笔记':row.sourceKind==='whisper'?'本机转写':'本地字幕'} · {new Date(row.savedAt).toLocaleDateString('zh-CN')}</small></button>)}</nav>
@@ -244,35 +257,39 @@ export default function Reading(){
     </article>
    </div>}
   <dialog ref={modal} aria-label="导入视频笔记" onCancel={e=>{if(busy||transcriptionBusy)e.preventDefault();}}>
-   <form onSubmit={e=>{e.preventDefault();if(mode==='whisper')void startTranscription();else void save();}} autoComplete="off">
+   <form onSubmit={e=>{e.preventDefault();if(aux)return;if(mode==='whisper')void startTranscription();else void save();}} autoComplete="off">
     <header className={styles.dialogHead}>
      <h2>添加视频资料</h2>
-     <button className="btn" type="button" aria-expanded={connections} aria-controls="reading-connections" onClick={()=>setConnections(v=>!v)}>连接与授权</button>
     </header>
-    <div className={styles.linkRow}>
-     {field('sourceUrl','B 站视频','https://www.bilibili.com/video/BV…')}
-     <button type="button" className="btn" disabled={busy||transcriptionBusy||taskActive} onClick={checkLink}>检查链接</button>
-    </div>
-    <p className={styles.linkHint}>{checked?'地址格式及分集查重已通过':linkFailed?'链接校验失败，请查看提示':'粘贴视频链接；当前支持授权字幕文件和本地媒体。'}</p>
-    {connections&&<section id="reading-connections" className={styles.connections} aria-label="连接与授权">
+    <div className={styles.importBody}>
+     <nav className={styles.importNav} aria-label="添加资料导航">
+      <small>导入方式</small>
+      <button type="button" disabled={mode!=='subtitle'&&(busy||transcriptionBusy||taskActive)} aria-pressed={panel==='subtitle'} onClick={()=>{setMode('subtitle');setAux(null);}}><Captions size={16} aria-hidden/>字幕文件</button>
+      <button type="button" disabled={mode!=='whisper'&&(busy||transcriptionBusy||taskActive)} aria-pressed={panel==='whisper'} onClick={()=>{setMode('whisper');setAux(null);}}><AudioLines size={16} aria-hidden/>本机转写</button>
+      <small>管理</small>
+      <button type="button" aria-pressed={panel==='connections'} onClick={()=>setAux('connections')}><Plug size={16} aria-hidden/>连接与授权</button>
+      <button type="button" aria-pressed={panel==='pipeline'} onClick={()=>setAux('pipeline')}><ListChecks size={16} aria-hidden/>采集状态</button>
+     </nav>
+     <div className={styles.importPane} key={panel}>
+    {aux==='connections'?<section id="reading-connections" className={styles.connections} aria-label="连接与授权">
      <div><strong>B 站字幕与视频信息</strong><p>平台字幕读取接口尚未接入，账号登录与媒体处理许可需要分别确认。当前没有可用的站内授权入口。</p><a href="https://open.bilibili.com/" target="_blank" rel="noreferrer">B 站开放平台 <ExternalLink size={12}/></a></div>
      <div><strong>本机 Whisper</strong><p>{environmentLabels[environment]}</p><button type="button" className="btn" disabled={environment==='checking'||busy||transcriptionBusy||taskActive} onClick={()=>void checkEnvironment()}>重新检测环境</button>
       {environment==='missing-config'||environment==='invalid-config'?<p>在 LifeOS 服务环境中配置 LIFEOS_FFMPEG_BIN、LIFEOS_WHISPER_CLI、LIFEOS_WHISPER_MODEL，重启服务后检测。仅使用已授权媒体。</p>:null}
      </div>
      <div><strong>在线转写（Groq）</strong><p>当前关闭。未接通免费账户及外发授权；本版本不发送任何媒体到云端。</p></div>
-    </section>}
-    <details className={styles.pipeline} aria-label="采集引擎状态">
-     <summary>采集详情</summary>
+    </section>:
+    aux==='pipeline'?<section className={styles.pipeline} aria-label="采集引擎状态">
      <CollectionStage name="链接校验" state={checked?'success':linkFailed?'error':'idle'} detail={checked?'已校验完整链接及本机分 P 去重':linkFailed?'链接无效或资料已收录':'等待检查链接'}/>
      <CollectionStage name="本地字幕文件" state={subtitleState} detail={subtitleDetail}/>
      <CollectionStage name="本机 Whisper" state={transcriptionBusy?'active':!matchingTask?(startFailure?'blocked':'idle'):matchingTask.state==='running'||matchingTask.state==='uploading'?'active':matchingTask.state==='completed'?'success':matchingTask.state==='failed'?'error':['unconfirmed','pending-save'].includes(matchingTask.state)?'blocked':'idle'}
       detail={transcriptionBusy?'正在上传至本机':matchingTask?(matchingTask.error??(phaseLabels[matchingTask.phase]??matchingTask.phase)+' · '+stateLabels[matchingTask.state]):startFailure||'等待用户选择授权媒体并启动'}
       elapsed={matchingTask?elapsed(matchingTask):undefined} progress={matchingTask?.state==='running'?matchingTask.progress:undefined}/>
-    </details>
-    <div className={styles.modeTabs}>
-     <button type="button" disabled={busy||transcriptionBusy||taskActive} aria-pressed={mode==='subtitle'} onClick={()=>setMode('subtitle')}>字幕文件</button>
-     <button type="button" disabled={busy||transcriptionBusy||taskActive} aria-pressed={mode==='whisper'} onClick={()=>setMode('whisper')}>本机转写</button>
+    </section>:<>
+    <div className={styles.linkRow}>
+     {field('sourceUrl','B 站视频','https://www.bilibili.com/video/BV…')}
+     <button type="button" className="btn" disabled={busy||transcriptionBusy||taskActive} onClick={checkLink}>检查链接</button>
     </div>
+    <p className={styles.linkHint}>{checked?'地址格式及分集查重已通过':linkFailed?'链接校验失败，请查看提示':'粘贴视频链接；当前支持授权字幕文件和本地媒体。'}</p>
     {mode==='subtitle'?<>
      <label>字幕文件（SRT / WebVTT / BCC JSON）<input type="file" accept=".srt,.vtt,.json" disabled={busy||transcriptionBusy||taskActive} onChange={loadSubtitle}/></label>
      {subtitleFileName&&<p>已解析：{subtitleFileName} · {segments.length} 段</p>}
@@ -286,7 +303,7 @@ export default function Reading(){
      </label>
      {mediaFile&&<p>已选择：{mediaFile.name} · {(mediaFile.size/1024/1024).toFixed(1)} MiB</p>}
      {field('title','资料标题','视频标题')}
-     <p>{environmentLabels[environment]} · <button className="btn" type="button" disabled={environment==='checking'||busy||transcriptionBusy||taskActive} onClick={()=>{setConnections(true);void checkEnvironment();}}>检查本机环境</button></p>
+     <p>{environmentLabels[environment]} · <button className="btn" type="button" disabled={environment==='checking'||busy||transcriptionBusy||taskActive} onClick={()=>{void checkEnvironment();}}>检查本机环境</button></p>
      <p>仅处理有权使用的本地媒体。512 MiB / 3 小时上限；完成后自动归档。</p>
      <button type="button" className="btn primary" disabled={busy||transcriptionBusy||taskActive||!checked||!mediaFile} onClick={()=>void startTranscription()}>
       {transcriptionBusy?'正在上传到本机…':'开始本机转写'}
@@ -306,9 +323,12 @@ export default function Reading(){
       {task.state==='interrupted'&&<p>残留文件已清理，任务记录已保留。可以重新发起转写。</p>}
      </section>}
     </>}
+    </>}
+     </div>
+    </div>
     <div role="status">{message}</div>
     <header><small>仅保存在本机插件目录</small><div><button type="button" className="btn" disabled={busy||transcriptionBusy} onClick={()=>modal.current?.close()}>取消</button>　
-     {mode==='subtitle'&&<button className="btn primary" disabled={busy||transcriptionBusy||taskActive||!checked||!segments.length}>{busy?'保存中…':'确认导入'}</button>}</div></header>
+     {panel==='subtitle'&&<button className="btn primary" disabled={busy||transcriptionBusy||taskActive||!checked||!segments.length}>{busy?'保存中…':'确认导入'}</button>}</div></header>
    </form>
   </dialog>
  </section>;

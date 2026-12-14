@@ -1,6 +1,5 @@
-import {verifyLegacyInstallation,stageLegacyUi} from '../builtin-ui/legacy-trust.ts';
+import {verifyLegacyInstallation,stageLegacyUi,uiTarget} from '../builtin-ui/legacy-trust.ts';
 import {policy} from '../builtin-ui/policy.ts';
-import {verified} from '../builtin-ui/stage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
@@ -349,10 +348,9 @@ export class FilesystemSupervisor{
       if(await busy())return false;
       await assertNoPendingRemoval(root);
       const {installed,revision}=await this.uiRepairTarget(root,id,activationRevision);
-      if(await exists(join(installed,'ui')))return false;
       await verifyLegacyInstallation(installed,revision);
       await assertNoPendingRemoval(root);
-      return !await busy()&&!await exists(join(installed,'ui'));
+      return !(await uiTarget(installed)).ready&&!await busy();
     }catch{return false;}
   }
   private async uiRepairRoot(){
@@ -379,15 +377,9 @@ export class FilesystemSupervisor{
         await acquireStaticStoreLock(lock,this.staticLockWaitMs);
         try{
           const {installed,revision}=await this.uiRepairTarget(root,id,activationRevision);
-          const ui=join(installed,'ui');
-          if(await exists(ui)){
-            await verifyLegacyInstallation(installed,revision);
-            await directory(ui);
-            if((await readdir(ui)).sort().join('/')!==[policy.style.name,policy.script.name].sort().join('/'))
-              throw new BuiltinUiRepairConflict();
-            for(const asset of [policy.style,policy.script])await verified(ui,asset,true);
-            return {repaired:false};
-          }
+          await verifyLegacyInstallation(installed,revision);
+          const {path:ui,ready}=await uiTarget(installed);
+          if(ready)return {repaired:false};
           // A process interruption leaves only a normal, recoverable stage.
           // No activation, archive, task or worker transition is performed.
           const stage=join(root,'transactions','stage-'+randomUUID());

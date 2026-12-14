@@ -52,7 +52,7 @@ export function BuiltinUi({activationRevision}:{activationRevision?:string}){
     <div ref={host}/>
     {state!=='loading'&&<section className="panel" role="alert">
       {state==='available'||state==='repairing'?<>
-        <p>旧版安装缺少界面文件。补齐后可继续保存转写结果，不会重跑转写或删除历史资料。</p>
+        <p>当前安装需要补齐或更新界面文件。补齐后可继续保存转写结果，不会重跑转写或删除历史资料。</p>
         <button className="btn primary" type="button" disabled={state==='repairing'} onClick={repair}>
           {state==='repairing'?'正在补齐界面…':'补齐界面文件'}
         </button>

@@ -4,7 +4,7 @@ import {lstat,mkdir,open,realpath,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {policy} from './policy.ts';
 
-export async function verified(dir:string,asset:typeof policy.style|typeof policy.script,privateCopy:boolean){
+export async function verified(dir:string,asset:Readonly<{name:string;bytes:number;integrity:string}>,privateCopy:boolean){
   const folder=await lstat(dir);
   if(!folder.isDirectory()||await realpath(dir)!==dir||
     (privateCopy&&(folder.uid!==process.getuid!()||(folder.mode&0o077))))throw Error('Invalid UI directory');
