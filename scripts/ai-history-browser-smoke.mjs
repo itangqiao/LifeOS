@@ -5,7 +5,7 @@ import {readFile,mkdir,rmdir} from 'node:fs/promises';
 if(process.env.GITHUB_ACTIONS!=='true'||!process.env.LIFEOS_BROWSER_TOOLS||!process.env.LIFEOS_PLUGIN_HOME||!process.argv[2])throw Error('CI only');
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const dates=JSON.parse(await readFile(process.argv[2],'utf8'));
-const base='http://127.0.0.1:3000',api=base+'/api/intelligence-history',path=base+'/apps/ai.intelligence/history';
+const base='http://127.0.0.1:43127',api=base+'/api/intelligence-history',path=base+'/apps/ai.intelligence/history';
 const browser=await chromium.launch({headless:true});
 async function newLightDesktopPage(){
  const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});

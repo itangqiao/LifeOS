@@ -53,7 +53,7 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
           for i in $(seq 1 45); do
-            if curl -fsS http://127.0.0.1:3001/health && curl -fsS http://127.0.0.1:3000/api/plugins >/dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:3001/health && curl -fsS http://127.0.0.1:43127/api/plugins >/dev/null; then break; fi
             sleep 1
           done
           node scripts/ai-history-browser-smoke.mjs "$LIFEOS_DATA_DIR/dates.json"

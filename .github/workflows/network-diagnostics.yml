@@ -44,7 +44,7 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:3001/health && curl -fsS http://127.0.0.1:3000/api/modules > /dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:3001/health && curl -fsS http://127.0.0.1:43127/api/modules > /dev/null; then break; fi
             sleep 1
           done
           LIFEOS_BROWSER_TOOLS="$RUNNER_TEMP/lifeos-browser" node plugins/network-diagnostics/tests/browser-smoke.mjs "$LIFEOS_DATA_DIR/network.lifeos-plugin"
@@ -66,7 +66,7 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$LIFEOS_DATA_DIR"' EXIT
           for i in $(seq 1 45); do
-            if curl -fsS http://127.0.0.1:3000/api/modules >/dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:43127/api/modules >/dev/null; then break; fi
             sleep 1
           done
           node --experimental-strip-types plugins/network-diagnostics/tests/live-product-http.mjs "$LIFEOS_DATA_DIR/network.lifeos-plugin"

@@ -105,7 +105,7 @@ export async function readingRetrySmoke(page,base){
 }
 
 export async function readingSmoke(page){
-  const base='http://127.0.0.1:3000';
+  const base='http://127.0.0.1:43127';
   await page.goto(base+'/plugins');
   const plan=await (await fetch(base+'/api/plugins?builtin=knowledge-reading')).json();
   assert.equal(plan.id,'knowledge.reading');
