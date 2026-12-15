@@ -10,7 +10,7 @@
 
 | 区域 | 基线证据 | 候选与决策 | 验收/触发条件 |
 |---|---|---|---|
-| Shell/UI | package.json 运行依赖仅 Next/React/React DOM/Lucide；components/plugin-center.tsx、workbench.tsx 自有状态与组件 | shadcn/ui 增量接入，TanStack Table 仅复杂表格；保留视觉与交互设计 | 先单个 Tab/对话框/表格，React19/Tailwind4/Next16 构建、键盘/移动端/焦点、二次确认回归；#78 合并后再改共享组件 |
+| Shell/UI | package.json 运行依赖仅 Next/React/React DOM/Lucide；src/features/plugin-management/components/plugin-center.tsx、src/features/home/components/workbench.tsx 自有状态与组件 | shadcn/ui 增量接入，TanStack Table 仅复杂表格；保留视觉与交互设计 | 先单个 Tab/对话框/表格，React19/Tailwind4/Next16 构建、键盘/移动端/焦点、二次确认回归；#78 合并后再改共享组件 |
 | Kernel/任务 | plugins/ai-intelligence/src/daily-task.ts 三阶段；#78 head 02f4af4 的 kernel-intelligence-task.ts 已有 receipt、计划、观察、取消、恢复和执行入口 | 保留 #78；pg-boss 是 PostgreSQL 上的调度/队列首选，避免另造调度系统；Graphile Worker 仅备选 | 先真实单次任务通过；选定稳定版本后隔离 PG 测试 cron、重试、重复投递、宕机恢复、取消信号与业务幂等；同一任务权威状态与授权，不建并行任务中心 |
 | Kernel/身份 | src/supervisor/kernel-resource-grants.ts 绑定资源授权；web-policy.ts 本机边界 | Better Auth 为认证候选，比较 Next/Drizzle 适配；认证会话仅提供主体 | 单用户引导、禁开放注册、会话撤销、CSRF/Origin、防越权；每次执行仍校验真实安装实例、revision、授权、drain、任务状态 |
 | Kernel/数据库 | database-transaction.ts 使用固定连接与受信事务；database-namespace.ts、database-archive.ts 和 grant 已实测 PG | PostgreSQL 保留；优先评估 pg 驱动及 Drizzle 对普通业务 schema/迁移的适配；受信 Broker、CAS、审计和授权 SQL 保留 | 真实 PG 隔离测试、固定客户端、独立角色、回滚/提交未知、迁移备份；ORM 不代替权限检查，#60 暂停独立 SQL |

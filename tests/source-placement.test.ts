@@ -29,8 +29,13 @@ test('feature source sits under a real role; React hooks use use-*.ts',()=>{
 });
 
 test('root components cannot grow outside known compatibility or active migration files',()=>{
- const pending=new Set(`app-install-guide intelligence-inbox intelligence-product family-product-workspace kernel-schedule-settings kernel-tasks managed-tools network-product-workspace network-product network-visuals network-region-evidence plugin-apps plugin-center plugin-delivery-center plugin-lifecycle-details plugin-workspace product-shell product-ui removal-status runtime-approvals runtime-runs unified-catalog webdeck-entry webdeck-readiness webdeck-service-controls`.split(' ').map(x=>x+'.tsx'));
- for(const css of ['network-visuals','plugin-delivery-center','plugin-lifecycle','plugin-workspace'])pending.add(css+'.module.css');
+ const pending=new Set([
+  'family-product-workspace.tsx',
+  'intelligence-inbox.tsx', 'intelligence-product.tsx',
+  'network-product-workspace.tsx', 'network-product.tsx', 'network-visuals.tsx',
+  'network-region-evidence.tsx', 'network-visuals.module.css',
+  'webdeck-entry.tsx', 'webdeck-readiness.tsx', 'webdeck-service-controls.tsx',
+ ]);
  assert.deepEqual(files(path('components')).map(file=>relative(path('components'),file)).filter(file=>!pending.has(file)),[]);
 });
 

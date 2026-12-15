@@ -1,7 +1,7 @@
 'use client';
-import {WebdeckLaunch} from './webdeck-readiness';
+import {WebdeckLaunch} from '@/components/webdeck-readiness';
 import {useEffect,useState} from 'react';
-import {WebdeckServiceControls} from './webdeck-service-controls';
+import {WebdeckServiceControls} from '@/components/webdeck-service-controls';
 import Link from 'next/link';
 import {Copy,Package,Terminal} from 'lucide-react';
 import {businessAppRecipes,businessAppState,pluginAppHref} from '@/src/modules/plugin-apps';

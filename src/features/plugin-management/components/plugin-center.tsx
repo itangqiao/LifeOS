@@ -1,10 +1,10 @@
 'use client';
 import { useEffect,useState,useRef } from 'react';
 import Link from 'next/link';
-import {ProductSidebar} from './product-shell';
-import {ProductSkeleton,ProductStatus,ProductTabs} from './product-ui';
+import {ProductSidebar} from '@/src/shell/components/product-shell';
+import {ProductSkeleton,ProductStatus,ProductTabs} from '@/src/components/product-ui';
 import {AppInstallGuide} from './app-install-guide';
-import {useStaticServiceHealth} from '@/src/features/plugin-management/hooks/use-static-service-health';
+import {useStaticServiceHealth} from '../hooks/use-static-service-health';
 import UnifiedCatalog from './unified-catalog';
 import { Blocks, Package, RefreshCw, Search, Upload, ChevronRight, ArrowLeft } from 'lucide-react';
 import type { PluginManifest } from '@/packages/plugin-sdk/src/index';

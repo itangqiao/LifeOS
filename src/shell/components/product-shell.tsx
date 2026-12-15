@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {createContext,useContext,useEffect,useState,useRef,type RefObject,type ReactNode} from 'react';
 import styles from "./mobile-navigation.module.css";
 import {Menu,X,Blocks,LayoutDashboard,Package,History,Settings,Sun,Moon,Monitor} from 'lucide-react';
-import {PluginAppLinks} from '@/components/plugin-apps';
+import {PluginAppLinks} from '@/src/features/plugin-management/components/plugin-apps';
 import type {ActivationSnapshot} from '@/src/supervisor/filesystem';
 type Theme='dark'|'light'|'system';
 const ShellContext=createContext<{snapshot:ActivationSnapshot|null;setSnapshot:(s:ActivationSnapshot|null)=>void;theme:Theme;changeTheme:(t:Theme)=>void;openDrawer:RefObject<(()=>void)|null>;collapsed:boolean;toggleCollapsed:()=>void}|null>(null);
