@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {ProductSidebar,useProductShell} from '@/src/shell/components/product-shell';
-import {usePluginWorkspace} from '@/components/plugin-apps';
+import { usePluginWorkspace } from '@/src/features/plugin-management/hooks/use-plugin-workspace';
 import {enabledPluginApps} from '@/src/modules/plugin-apps';
 import TimeProgressPanel from './time-progress-panel';
 import {PluginSettingsTools,PluginAuditTools} from '@/src/features/plugin-management/components/plugin-admin-tools';

@@ -4,8 +4,11 @@ import {join} from 'node:path';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const browser=await chromium.launch({headless:true,executablePath:process.env.LIFEOS_CHROMIUM_PATH});
 try{
- for(const width of [1280,390]){
-  const page=await browser.newPage({viewport:{width,height:860}});
+ const viewports = process.env.LIFEOS_LEGACY_VIEWPORTS === '1'
+   ? [[1280,860],[390,860]]
+   : [[1440,900],[2560,1440]];
+ for(const [width,height] of viewports){
+  const page=await browser.newPage({viewport:{width,height}});
   page.setDefaultTimeout(7500);
   let writes=0;
   page.on('request',request=>{if(!['GET','HEAD'].includes(request.method()))writes++;});
@@ -35,6 +38,10 @@ try{
   assert.equal(await hint.count(),0);
   assert.equal(await pending.isDisabled(),true);
   assert.equal(await page.getByRole('button',{name:'刷新',exact:true}).isDisabled(),true);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+  });
   release();
   await pending.waitFor({state:'detached'});
   assert.equal(requests,before+1);
@@ -46,7 +53,13 @@ try{
   await nav.getByRole('link',{name:'AI 产品情报'}).waitFor();
   assert.equal(await retry.count(),0);
   assert.equal(await hint.count(),0);
+  // Losing eligibility on a status failure must remove the previous app link.
+  mode='fail';
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await retry.waitFor();
+  assert.equal(await nav.getByRole('link',{name:'AI 产品情报'}).count(),0);
   mode='empty';
+  await hint.waitFor(); // the next scheduled poll recovers without user input
   await page.reload();
   await hint.waitFor();
   assert.ok(await hint.evaluate(e=>e.getBoundingClientRect().right<=innerWidth));
@@ -58,7 +71,9 @@ try{
   await page.unroute('**/api/plugins');
   await hint.click();
   await page.waitForURL('**/plugins');
-  await page.getByRole('heading',{name:'插件管理',exact:true}).waitFor();
+  const tabs = page.getByRole('group', {name:'插件管理分类'});
+  await tabs.waitFor();
+  assert.deepEqual(await tabs.getByRole('button').allTextContents(), ['已安装','插件目录','可用更新']);
   assert.equal(writes,0);
   console.log(width,'failed, pending, empty, enabled, settings and plugin navigation passed; zero writes');
   await page.close();

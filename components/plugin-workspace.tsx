@@ -13,7 +13,7 @@ import {WEBDECK_ID} from '@/src/modules/webdeck-entry';
 import FamilyProductWorkspace from './family-product-workspace';
 import {Blocks,LayoutDashboard,Package,RefreshCw,ChevronRight,ExternalLink} from 'lucide-react';
 import {enabledPluginApps,staticPluginHref} from '@/src/modules/plugin-apps';
-import {PluginAppLinks,usePluginWorkspace} from './plugin-apps';
+import { usePluginWorkspace } from '@/src/features/plugin-management/hooks/use-plugin-workspace';
 export default function PluginWorkspace({id}:{id:string}){
  const state=usePluginWorkspace();
  const [view,setView]=useState<'report'|'tasks'|'inbox'|'diagnose'|'history'|'family'>(id==='family.graph'?'family':id==='network.diagnostics'?'diagnose':'report');
