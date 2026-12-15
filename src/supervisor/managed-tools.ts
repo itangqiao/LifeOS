@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir,lstat,realpath,readFile,writeFile,rename,rm } from 'node:fs/promises';
+import { mkdir,lstat,realpath,writeFile,rename,rm } from 'node:fs/promises';
 import { resolve,join } from 'node:path';
 import { type PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 import { type RuntimeApproval } from './runtime-policy.ts';
@@ -7,7 +7,7 @@ import { localApprovals,type ApprovalRecord,type RuntimeApprovals } from './runt
 import { FilesystemSupervisor } from './filesystem.ts';
 import { withCatalogWriteLock,requireRemovalScope,type RemovalScope } from './catalog-write-lock.ts';
 import { assertJournalRemovalStep } from './catalog-removal-executor-policy.ts';
-import { admitManagedTool,validateManagedReceipt,managedReceiptKey,readManagedRecords,managedCatalogRecords,type ManagedTool } from './managed-registry.ts';
+import { admitManagedTool,requireManagedRecord,managedReceiptKey,readManagedRecords,managedCatalogRecords,managedRevision,type ManagedTool } from './managed-registry.ts';
 import { assertSupportedCatalog,planCatalogWrite,type CatalogWriteRecord } from './catalog-write-plan.ts';
 import { planCatalogActivation } from './catalog-activation.ts';
 import { assertManagedCatalogAdmission } from './catalog-admission.ts';
@@ -23,6 +23,7 @@ type Dependencies={
  startService?:(manifest:PluginManifest,approval:RuntimeApproval,approvalId:string,binding:Pick<ServiceRunBinding,'installationId'|'stateVersion'>)=>Promise<ResidentServiceResult>;
  assertNoUnresolved:(id:string)=>Promise<void>;
  observeRuns?:()=>Promise<{records:readonly RunReceipt[];locked:boolean}>;
+ // Additional collision guard for embedders outside the paired local catalog.
  assertNoStaticCollision?:(id:string)=>Promise<void>;
  // Explicit for isolated test/embedding stores; local factory always configures it.
  coordinationRoot?:string;
@@ -47,14 +48,6 @@ export class ManagedTools{
   const peer=this.deps.coordinationRoot===undefined?[]:await new FilesystemSupervisor(this.deps.coordinationRoot).catalogWriteRecords();
   const all=[...peer,...own];assertSupportedCatalog(all);return all;
  }
- private async read(root:string,id:string){
-  const p=join(root,managedReceiptKey(id)+'.json');let s;try{s=await lstat(p);}catch(e){if(missing(e))return null;throw e;}
-  if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>65536)throw Error('unsafe managed receipt');
-  const r=validateManagedReceipt(JSON.parse(await readFile(p,'utf8')));if(r.manifest.id!==id)throw Error('managed owner mismatch');return r;
- }
- private async required(root:string,id:string){
-  const r=await this.read(root,id);if(!r)throw Error('managed tool not installed');return r;
- }
  private async write(root:string,r:ManagedTool){
   const tmp=join(root,'.tmp-'+randomUUID());
   try{await writeFile(tmp,JSON.stringify(r),{flag:'wx',mode:0o600});await rename(tmp,join(root,managedReceiptKey(r.manifest.id)+'.json'));}finally{await rm(tmp,{force:true});}
@@ -72,23 +65,23 @@ export class ManagedTools{
  /** Request a drain even during an active writer. A stale revision can never
   * block a different installation/revision. No process-stop claim is made. */
  async requestDrain(id:string,token:string){
-  const root=await this.observedRoot(),r=await this.required(root,id);
+  const root=await this.observedRoot(),r=await requireManagedRecord(root,id);
   if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
   if(!r.enabled)throw Error('managed tool already disabled');
   await requestDrainMarker(root,r);
-  const current=await this.required(root,id);
+  const current=await requireManagedRecord(root,id);
   if(current.installationId!==r.installationId||current.stateVersion!==token)throw Error('stale managed drain request; refresh list');
   return {id,stateVersion:token,requested:true,stopped:false};
  }
  /** Advisory observation only. A clear snapshot never authorizes finalization. */
  async drainStatus(id:string){
-  const root=await this.observedRoot(),r=await this.required(root,id);
+  const root=await this.observedRoot(),r=await requireManagedRecord(root,id);
   const requested=await hasDrainRequest(root,r);
   let managedLocked=false;
   try{const l=await lstat(join(root,'.lock'));if(!l.isDirectory()||l.isSymbolicLink())throw Error('unsafe managed lock');managedLocked=true;}catch(e){if(!missing(e))throw e;}
   const observed=await this.deps.observeRuns?.();
   const unresolvedRuns=(observed?.records??[]).filter(x=>x.pluginId===id&&x.state!=='cleaned').map(x=>({runId:x.runId,version:x.version,state:x.state}));
-  const current=await this.required(root,id);
+  const current=await requireManagedRecord(root,id);
   if(current.installationId!==r.installationId||current.stateVersion!==r.stateVersion)throw Error('stale managed drain observation; refresh state');
   return {id,stateVersion:r.stateVersion,enabled:r.enabled,requested,managedLocked,
    runtimeLocked:observed?.locked??null,
@@ -100,23 +93,38 @@ export class ManagedTools{
   * before committing disabled intent. Clean the marker only after commit. */
  async finishDrain(id:string,token:string){
   return this.mutate(async root=>{
-   const r=await this.required(root,id);
+   const r=await requireManagedRecord(root,id);
    if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
    if(!r.enabled||!await hasDrainRequest(root,r))throw Error('managed drain request required');
-   planCatalogActivation(await this.catalog(root),{id,enabled:false,revision:r.installationId+':'+r.stateVersion});
+   planCatalogActivation(await this.catalog(root),{id,enabled:false,revision:managedRevision(r)});
    await this.deps.assertNoUnresolved(id);
    const record=await this.saveEnabled(root,r,false);
    await clearDrainMarker(root,r);
    return {record,receiptsClear:true};
   });
  }
- private match(r:ManagedTool,a:ApprovalRecord){if(r.approvalId!==a.approvalId)throw Error('managed installation approval changed; reinstall required');}
+ // Caller holds the registry and approval locks. Never trust an advisory snapshot.
+ private async checkAdmission(catalog:readonly CatalogWriteRecord[],r:ManagedTool,a:ApprovalRecord){
+  if(r.approvalId!==a.approvalId)throw Error('managed installation approval changed; reinstall required');
+  await this.deps.assertNoUnresolved(r.manifest.id);
+  assertManagedCatalogAdmission(catalog,r,a);
+ }
+ private async admitExecution(root:string,r:ManagedTool){
+  await assertNoDrainRequest(root,r);
+  const catalog=await this.catalog(root);
+  // The adapter reacquires approval and receipt locks before starting.
+  await this.deps.approvals.withApproved(r.manifest,r.approval,a=>this.checkAdmission(catalog,r,a));
+  // A drain requested after this point treats the invocation as in-flight.
+  await assertNoDrainRequest(root,r);
+ }
  async install(manifest:unknown,approval:unknown){
   const input=admitManagedTool(manifest,approval);
   return this.mutate(async root=>{
-   if(await this.read(root,input.manifest.id))throw Error('managed tool already installed');
-   await this.deps.assertNoStaticCollision?.(input.manifest.id);
+   // One authoritative read under the existing locks covers both registries.
    const catalog=await this.catalog(root);
+   const existing=catalog.find(record=>record.manifest.id===input.manifest.id);
+   if(existing)throw Error(existing.source==='managed'?'managed tool already installed':'existing static plugin ID conflicts with managed installation');
+   await this.deps.assertNoStaticCollision?.(input.manifest.id);
    planCatalogWrite(catalog,{action:'install',source:'managed',manifest:input.manifest});
    // Prospective graph must satisfy the currently supported mixed profile.
    assertSupportedCatalog([...catalog,{manifest:input.manifest,source:'managed',revision:'prospective',desiredEnabled:false}]);
@@ -140,10 +148,10 @@ export class ManagedTools{
  }
  async setEnabled(id:string,enabled:boolean,token:string){
   return this.mutate(async root=>{
-   const r=await this.required(root,id);if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
+   const r=await requireManagedRecord(root,id);if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
    if(typeof enabled!=='boolean')throw Error('invalid managed state');
    const catalog=await this.catalog(root);
-   const revision=r.installationId+':'+r.stateVersion;
+   const revision=managedRevision(r);
    const save=()=>this.saveEnabled(root,r,enabled);
    if(!enabled){
     planCatalogActivation(catalog,{id,enabled:false,revision});
@@ -154,8 +162,7 @@ export class ManagedTools{
    }
    await assertNoDrainRequest(root,r);
    return this.deps.approvals.withApproved(r.manifest,r.approval,async a=>{
-    this.match(r,a);await this.deps.assertNoUnresolved(id);
-    assertManagedCatalogAdmission(catalog,r,a);
+    await this.checkAdmission(catalog,r,a);
     await assertNoDrainRequest(root,r);
     return save();
    });
@@ -163,19 +170,8 @@ export class ManagedTools{
  }
  async run(id:string){
   return this.mutate(async root=>{
-   const r=await this.required(root,id);if(!r.enabled)throw Error('managed tool disabled');
-   await assertNoDrainRequest(root,r);
-   const catalog=await this.catalog(root);
-   // The shared catalog lock freezes registry intent. Approval is independently
-   // mutable, so the real adapter must reacquire and recheck before starting.
-   await this.deps.approvals.withApproved(r.manifest,r.approval,async a=>{
-    this.match(r,a);await this.deps.assertNoUnresolved(id);
-    assertManagedCatalogAdmission(catalog,r,a);
-   });
-   // The final barrier check is the admission point. A later request treats
-   // this invocation as in-flight; finishDrain cannot pass its writer lock.
-   await assertNoDrainRequest(root,r);
-   // Real execution reacquires approval and receipts, verifies daemon baseline.
+   const r=await requireManagedRecord(root,id);if(!r.enabled)throw Error('managed tool disabled');
+   await this.admitExecution(root,r);
    return this.deps.run(r.manifest,r.approval,r.approvalId,r.approval.profile==='offline-service-v1'?{installationId:r.installationId,stateVersion:r.stateVersion}:undefined);
   });
  }
@@ -183,17 +179,11 @@ export class ManagedTools{
   * creation. Adapter owns a durable pending receipt before releasing locks. */
  async startService(id:string,token:string){
   return this.mutate(async root=>{
-   const r=await this.required(root,id);
+   const r=await requireManagedRecord(root,id);
    if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
    if(r.approval.profile!=='offline-service-v1'||!this.deps.startService)throw Error('resident service adapter required');
    if(!r.enabled)throw Error('managed service disabled');
-   await assertNoDrainRequest(root,r);
-   const catalog=await this.catalog(root);
-   await this.deps.approvals.withApproved(r.manifest,r.approval,async a=>{
-    this.match(r,a);await this.deps.assertNoUnresolved(id);
-    assertManagedCatalogAdmission(catalog,r,a);
-   });
-   await assertNoDrainRequest(root,r);
+   await this.admitExecution(root,r);
    return this.deps.startService(r.manifest,r.approval,r.approvalId,{installationId:r.installationId,stateVersion:r.stateVersion});
   });
  }
@@ -204,7 +194,7 @@ export class ManagedTools{
   await requireRemovalScope(this.deps.coordinationRoot,scope);
   return this.locked(async root=>{
    for(const id of ids){
-    const r=await this.required(root,id);
+    const r=await requireManagedRecord(root,id);
     if(r.enabled)throw Error('disabled managed target required: '+id);
     await this.deps.approvals.withRevokedOrMissing(id,()=>this.deps.assertNoUnresolved(id));
    }
@@ -214,7 +204,7 @@ export class ManagedTools{
   if(!this.deps.coordinationRoot)throw Error('paired managed registry required');
   const store=await requireRemovalScope(this.deps.coordinationRoot,scope);
   return this.locked(async root=>{
-   const r=await this.required(root,id);
+   const r=await requireManagedRecord(root,id);
    assertJournalRemovalStep(await store.current(),planHash,await this.catalog(root),id,'managed');
    if(r.enabled)throw Error('disable managed tool before uninstall');
    return this.deps.approvals.withRevokedOrMissing(id,async()=>{
@@ -226,7 +216,7 @@ export class ManagedTools{
  }
  async uninstall(id:string,token:string){
   return this.mutate(async root=>{
-   const r=await this.required(root,id);if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
+   const r=await requireManagedRecord(root,id);if(r.stateVersion!==token)throw Error('stale managed state; refresh list');
    if(r.enabled)throw Error('disable managed tool before uninstall');
    const plan=planCatalogWrite(await this.catalog(root),{action:'uninstall',id});
    if(plan.affected.length!==1||plan.affected[0]!==id)throw Error('cross-registry uninstall requires coordinated transaction');
@@ -245,7 +235,6 @@ export const localManagedTools=()=>{
  approvals:localApprovals(),preflight:preflightManagedImage,run:(m,a,id,binding)=>runManagedOffline(m,a,id,binding?60000:15000,binding),
  startService:startManagedResidentService,
  observeRuns:()=>new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs')).snapshot(),
- assertNoStaticCollision:async id=>{const plugins=await new FilesystemSupervisor(staticRoot).list();if(plugins.some(p=>p.id===id))throw Error('existing static plugin ID conflicts with managed installation');},
  assertNoUnresolved:async id=>{
   const store=new RunReceipts(process.env.LIFEOS_RUNTIME_HOME??resolve('.lifeos/runtime-runs'));
   await store.locked(async root=>{

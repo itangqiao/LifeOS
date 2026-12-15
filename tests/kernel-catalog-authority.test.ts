@@ -49,10 +49,12 @@ test('paired static store preflights authoritative peer, preserves old token and
 test('legacy cross-registry duplicate prevents both writes without deleting records',async()=>{
  const home=await mkdtemp(join(tmpdir(),'lifeos-paired-')),root=join(home,'static'),peer=join(home,'managed');
  try{
-  const {record,path}=await seedManaged(peer);await seedLegacyStatic(root);
+  await seedLegacyStatic(root);
   const s=new FilesystemSupervisor(root,peer);
   const deps={coordinationRoot:root,approvals:{withApproved:async()=>{throw Error('unexpected approval');},withRevokedOrMissing:async()=>{throw Error('unexpected approval');}},preflight:async()=>{throw Error('unexpected docker');},run:async()=>{throw Error('unexpected run');},assertNoUnresolved:async()=>{}};
   const m=new ManagedTools(peer,deps);
+  await assert.rejects(m.install(tool,approval),/existing static plugin ID conflicts/);
+  const {record,path}=await seedManaged(peer);
   const before=await readFile(path,'utf8'),state=await s.status();
   await assert.rejects(s.setEnabled(tool.id,true,state.token),/duplicate plugin ID/);
   await assert.rejects(m.setEnabled(tool.id,true,record.stateVersion),/duplicate plugin ID/);

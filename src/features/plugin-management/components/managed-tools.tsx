@@ -17,6 +17,6 @@ export default function ManagedTools(){
  {error&&<p role="alert">{error}{data?'；下方为上次快照。':''}</p>}
  {data&&<p className="muted">共 {data.total} 项，最多展示 100 项 · {new Date(data.checkedAt).toLocaleString('zh-CN')}{data.locked?' · 注册表锁存在，可能有活动操作或遗留锁':''}</p>}
  {loading&&!data?<div aria-busy="true" className="plugin-skeleton">{[0,1,2].map(i=><div key={i}/>)}</div>:<div className="table-scroll"><table className="plugin-table"><thead><tr><th>工具</th><th>版本</th><th>启用设置</th><th>当前审批</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td><strong>{r.name}</strong><small>{r.id}</small></td><td>{r.version}</td><td>{r.enabled?'已启用':'已停用'}</td><td>{labels[r.approval]}</td></tr>)}</tbody></table>{!rows.length&&!error&&<p className="empty">暂无匹配动态工具</p>}</div>}
- <p className="muted">启用设置与审批 ID 匹配仅为记录摘要，实际执行仍需 CLI 验证镜像、daemon 和未决运行记录。安装、运行与卸载由本机操作者完成。</p>
+ <p className="muted">审批匹配会核对审批 ID、插件清单、版本、镜像和运行配置，不代表可直接运行。执行前仍会检查本机环境和未完成的运行记录。</p>
  </section>;
 }
