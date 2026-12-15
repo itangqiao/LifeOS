@@ -17,14 +17,21 @@ test('workspace reads fresh status and health with the same cancellation signal'
   assert.deepEqual(urls.sort(), ['/api/plugins', '/api/plugins?health=static']);
 });
 
-test('invalid status or failed health rejects the whole workspace snapshot', async (t) => {
-  let invalid = true;
-  t.mock.method(globalThis, 'fetch', async (url: string) => {
-    if (url === '/api/plugins') return Response.json(invalid ? {} : { statuses: [] });
-    return Response.json({}, { status: invalid ? 200 : 503 });
-  });
+test('invalid or unavailable activation status rejects the workspace', async (t) => {
+  let status = 200;
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url === '/api/plugins' ? Response.json({}, { status }) : Response.json({ state: 'ready' }),
+  );
   const { signal } = new AbortController();
   await assert.rejects(readWorkspace(signal), /invalid workspace response/);
-  invalid = false;
+  status = 503;
   await assert.rejects(readWorkspace(signal), /workspace unavailable/);
+});
+
+test('static service failure preserves eligibility for native views', async (t) => {
+  const snapshot = { statuses: [{ effective: true }], token: 'current' };
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url === '/api/plugins' ? Response.json(snapshot) : Response.json({}, { status: 503 }),
+  );
+  assert.deepEqual(await readWorkspace(new AbortController().signal), { snapshot, health: null });
 });

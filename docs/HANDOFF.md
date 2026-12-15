@@ -4,7 +4,8 @@
 
 - #182 已合入 af00101，GitHub 三条工作流通过，核心 597/597，真实 Chromium、OCI 已验。
 - 工作台请求、3 秒轮询及失败清空迁至 src/features/plugin-management/api 和 hooks。15 秒服务健康检查复用请求函数。旧入口保留导航与 Hook 转出。全仓无调用的 PluginAppOverview、PluginSetupOverview 和专用情报轮询已移除，保留在用安装引导。
-- 验证通过：12 项专项、typecheck、生产构建。隔离 Chromium 运行 scripts/workbench-retry-browser-smoke.mjs，1440×900 和 2560×1440 下验证重试、聚焦防重、失败隐藏链接、轮询恢复和插件管理三个分类，模拟状态接口，零写入。
+- 验证通过：13 项专项、typecheck、生产构建。隔离 Chromium 运行 scripts/workbench-retry-browser-smoke.mjs，1440×900 和 2560×1440 下验证重试、聚焦防重、失败隐藏链接、轮询恢复和插件管理三个分类，模拟状态接口，零写入。
+- 首轮业务 CI 在静态健康检查 503 时发现原生任务页消失。已恢复主线的独立降级，仅插件状态失败清空入口，补充两类失败的回归。
 - 待核对本批 CI、跨标签页停用及 Mac 43127。Mac 连接返回 429，未修改本机。并行知识精读保持独立。
 
 ## 2026-12-14 · 家谱 #178（Draft）

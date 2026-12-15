@@ -14,7 +14,8 @@ export function readStaticHealth(signal: AbortSignal) {
 export async function readWorkspace(signal: AbortSignal) {
   const [snapshot, health] = await Promise.all([
     read<ActivationSnapshot>('/api/plugins', signal),
-    readStaticHealth(signal),
+    // Native views remain usable when only the static report service is down.
+    readStaticHealth(signal).catch(() => null),
   ]);
   if (!Array.isArray(snapshot?.statuses)) throw new Error('invalid workspace response');
   return { snapshot, health };
