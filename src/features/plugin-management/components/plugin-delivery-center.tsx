@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {ProductSkeleton,ProductStatus,ProductTabs} from './product-ui';
+import {ProductSkeleton,ProductStatus,ProductTabs} from '@/src/components/product-ui';
 import {businessAppRecipes,businessAppState} from '@/src/modules/plugin-apps';
 import {deliveryConflicts,deliveryPriorities,deliveryStates,acceptanceStates,type DeliveryInput,type DeliveryRow,type DeliverySnapshot,type GithubDelivery} from '@/src/modules/plugin-delivery';
 import type {ActivationSnapshot} from '@/src/supervisor/filesystem';

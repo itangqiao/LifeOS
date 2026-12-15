@@ -1,19 +1,19 @@
 'use client';
 import {BuiltinUi,hasBuiltinUi} from '@/src/builtin-ui/host';
 import Link from 'next/link';
-import {ProductSidebar} from './product-shell';
+import {ProductSidebar} from '@/src/shell/components/product-shell';
 import {useState} from 'react';
 import styles from './plugin-workspace.module.css';
 import KernelTasks from './kernel-tasks';
-import IntelligenceInbox from './intelligence-inbox';
-import IntelligenceProduct from './intelligence-product';
-import NetworkProductWorkspace from './network-product-workspace';
-import WebDeckEntry from './webdeck-entry';
+import IntelligenceInbox from '@/components/intelligence-inbox';
+import IntelligenceProduct from '@/components/intelligence-product';
+import NetworkProductWorkspace from '@/components/network-product-workspace';
+import WebDeckEntry from '@/components/webdeck-entry';
 import {WEBDECK_ID} from '@/src/modules/webdeck-entry';
-import FamilyProductWorkspace from './family-product-workspace';
+import FamilyProductWorkspace from '@/components/family-product-workspace';
 import {Blocks,LayoutDashboard,Package,RefreshCw,ChevronRight,ExternalLink} from 'lucide-react';
 import {enabledPluginApps,staticPluginHref} from '@/src/modules/plugin-apps';
-import { usePluginWorkspace } from '@/src/features/plugin-management/hooks/use-plugin-workspace';
+import { usePluginWorkspace } from '../hooks/use-plugin-workspace';
 export default function PluginWorkspace({id}:{id:string}){
  const state=usePluginWorkspace();
  const [view,setView]=useState<'report'|'tasks'|'inbox'|'diagnose'|'history'|'family'>(id==='family.graph'?'family':id==='network.diagnostics'?'diagnose':'report');

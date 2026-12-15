@@ -1,5 +1,5 @@
 import {notFound} from 'next/navigation';
-import PluginWorkspace from '@/components/plugin-workspace';
+import PluginWorkspace from '@/src/features/plugin-management/components/plugin-workspace';
 import {isPluginAppId} from '@/src/modules/plugin-apps';
 export const dynamic='force-dynamic';
 export default async function AppPage({params}:{params:Promise<{id:string}>}){

@@ -5,11 +5,6 @@ import type { ActivationSnapshot } from '@/src/supervisor/filesystem';
 import { WEBDECK_ID } from '@/src/modules/webdeck-entry';
 import { enabledPluginApps, pluginAppHref } from '@/src/modules/plugin-apps';
 
-export {
-  usePluginWorkspace,
-  type AppWorkspaceState,
-} from '@/src/features/plugin-management/hooks/use-plugin-workspace';
-
 export function PluginAppLinks({
   snapshot,
   currentId,

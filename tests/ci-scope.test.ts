@@ -4,7 +4,7 @@ import {classifyChanges,detectScope} from '../scripts/ci-scope.mjs';
 const cases=[[[["M","docs/UI_GUIDELINES.md"]],"L1","docs"],[[["M","app/globals.css"]],"L1","visual"],[[["M","components/network-visuals.tsx"],["M","docs/HANDOFF.md"]],"L2","display"],[[["M","src/supervisor/filesystem.ts"]],"L3","full"],[[["M","app/globals.css"],["M","app/api/plugins/route.ts"]],"L3","full"],[[["D","app/globals.css"]],"L3","full"],[[["R100","components/network-visuals.tsx"]],"L3","full"],[[],"L3","full"],[[["M","new/file.tsx"]],"L3","full"],[[["M",".github/workflows/ci.yml"]],"L3","full"],[[["M","pnpm-lock.yaml"]],"L3","full"],[[["M","tests/webdeck-model.test.ts"]],"L3","full"]] as const;
 for(const [entries,level,kind] of cases)test('CI scope '+JSON.stringify(entries),()=>{const result=classifyChanges(entries);assert.equal(result.level,level);assert.equal(result.kind,kind);});
 test('manual, absent base and new branch use full CI',()=>{for(const [base,event] of [['','pull_request'],['0'.repeat(40),'push'],['a'.repeat(40),'workflow_dispatch']])assert.equal(detectScope(base,event).level,'L3');});
-test('delivery live checks are scoped separately',()=>{assert.equal(classifyChanges([['M','docs/HANDOFF.md']]).delivery,false);assert.equal(classifyChanges([['M','components/plugin-delivery-center.tsx']]).delivery,true);});
+test('delivery live checks are scoped separately',()=>{assert.equal(classifyChanges([['M','docs/HANDOFF.md']]).delivery,false);assert.equal(classifyChanges([['M','src/features/plugin-management/components/plugin-delivery-center.tsx']]).delivery,true);});
 
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
@@ -24,4 +24,12 @@ test('real git diff and workflow output cover L1/L2/L3 without remote writes',()
   for(const [path,level,kind] of cases){git('reset','--hard',base);write(path,'changed');git('add',path);git('commit','-qm','change');check(level,kind);check('L3','full','workflow_dispatch');}
   git('reset','--hard',base);git('rm','app/globals.css');git('commit','-qm','delete');check('L3','full');check('L3','full','pull_request','f'.repeat(40));
  }finally{rmSync(cwd,{recursive:true,force:true});}
+});
+
+test('migrated plugin styles retain visual checks and retired paths fall back to full CI',()=>{
+ for(const name of ['plugin-delivery-center','plugin-lifecycle','plugin-workspace']){
+  const css=name+'.module.css';
+  assert.equal(classifyChanges([['M','src/features/plugin-management/components/'+css]]).kind,'visual');
+  assert.equal(classifyChanges([['M','components/'+css]]).level,'L3');
+ }
 });

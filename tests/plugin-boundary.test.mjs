@@ -50,7 +50,7 @@ test('host bridges and legacy edges match the reviewed migration ledger', () => 
   const files = execFileSync('git', ['ls-files','-z','--','app','components','src','packages','plugins'],
     {encoding:'utf8'}).split('\0').filter(p => /\.[cm]?[jt]sx?$/.test(p) &&
       !/(^|\/)(tests|fixtures)\/|\.test\./.test(p));
-  assert.ok(files.includes('components/plugin-workspace.tsx'));
+  assert.ok(files.includes('src/features/plugin-management/components/plugin-workspace.tsx'));
   const actual = files.flatMap(file => boundaries(file, readFileSync(file,'utf8'))).sort();
   // Remove corresponding lines when migrating. Do not auto-regenerate on failure.
   const approved = readFileSync('tests/plugin-boundary-baseline.txt','utf8').trimEnd().split('\n');
@@ -58,13 +58,13 @@ test('host bridges and legacy edges match the reviewed migration ledger', () => 
 });
 
 test('static edge and routing regressions are detected, not comments or own modules', () => {
-  const host = 'components/plugin-workspace.tsx';
+  const host = 'src/features/plugin-management/components/plugin-workspace.tsx';
   for (const code of [
     "import Private from '@/plugins/example/ui/private';",
-    "export * from '../plugins/example/src/inside';",
+    "export * from '../../../../plugins/example/src/inside';",
     "type Data = import('@lifeos/plugin-knowledge-reading/server').Data;",
-    "require('../plugins/example/private')",
-    "import(\x60../plugins/example/private\x60)",
+    "require('../../../../plugins/example/private')",
+    "import(\x60../../../../plugins/example/private\x60)",
     "if (id === 'knowledge.reading') return false;",
     "switch (id) {case 'knowledge-reading': break;}",
     "fetch(\x60/api/knowledge-reading/\x24{id}\x60)",

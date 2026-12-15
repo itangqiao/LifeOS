@@ -34,7 +34,9 @@
 
 例如：`app/page.tsx` → `src/features/home/components/workbench.tsx` → 仪表盘；便签、本地待办持久化在 `home/hooks/use-home-dashboard-storage.ts`，天气请求在 `home/api/weather.ts`，日期及持久化数据校验在 `home/model/dashboard.ts`。不创空目录、万能 `utils` 或没有复用价值的全局 store。
 
-新增功能不要写进旧的根 `components/`。它暂存插件管理、网络诊断、WebDeck 的在途实现与少数转接入口，为 #161 / #162 和插件 UI 并行窗口避免重叠搬迁；它们结束后分域迁移并缩减名单，不借此重写页面或改运行上游。现存 Host 和插件包职责独立，不能把插件业务本体变为宿主 UI 依赖。根 `.gitignore` 已覆盖各层 `.DS_Store`，目录测试阻止它进入 Git index；Finder 仍可能本地生成该文件。
+插件管理页面、应用导航、安装引导、任务和审计视图归入 `src/features/plugin-management/components/`，同域请求和状态分别从 `api/` 和 `hooks/` 导入。公共 UI 直接引用 `src/components/product-ui.tsx`，宿主外壳直接引用 `src/shell/components/product-shell.tsx`。
+
+根 `components/` 只保留情报、家谱、网络诊断和 WebDeck 的 11 个在迁文件。新增业务实现归属对应插件。迁移后同步缩减 `tests/source-placement.test.ts` 的名单，检查插件边界、样式和 CI 路径。根 `.gitignore` 已覆盖各层 `.DS_Store`，目录测试阻止它进入 Git index；Finder 仍可能本地生成该文件。
 
 `pnpm test` 会验证 App Router 目录、业务特性分层、共享 UI 边界、遗留清单和 Finder 元数据；业务 CI 的路径过滤包含新目录。移动现有代码时须同时核对 URL、权限、测试/CI 路径以及部署脚本，不能只检查 import 通过。
 
