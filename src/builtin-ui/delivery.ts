@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {verified} from './stage.ts';
+import {uiTarget} from './legacy-trust.ts';
 import {lstat,realpath} from 'node:fs/promises';
 import {join} from 'node:path';
 import {checkLocalRequest} from '../supervisor/web-policy.ts';
@@ -63,7 +63,9 @@ export async function builtinUiResponse(request:Request){
       const installation=join(await realpath(base),'installed',key);
       // Revalidate the actual host-pinned worker and installation UUID. No launch, recovery or archive access.
       await openReadingRuntime(join(installation,'runtime'),row.revision);
-      const bytes=await verified(join(installation,'ui'),asset,true);
+      const target=await uiTarget(installation);
+      if(!target.ready)return deny(409);
+      const bytes=asset===policy.script?target.assets.script:target.assets.style;
       return new Response(new Uint8Array(bytes),{headers:{...headers,'Content-Type':
         asset===policy.script?'text/javascript; charset=utf-8':'text/css; charset=utf-8'}});
   });

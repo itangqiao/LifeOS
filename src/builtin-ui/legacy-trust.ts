@@ -50,12 +50,58 @@ export async function verifyLegacyInstallation(installed:string,revision:string)
   await openReadingRuntime(join(installed,'runtime'),revision);
 }
 
+// Host-reviewed first-party code only. Never derive script URLs or hashes from an upload.
+const previous = Object.freeze({
+  script:Object.freeze({name:policy.script.name, bytes:717085,
+    integrity:'sha384-QCa2EjaMT+S4Xsxkr5nH9SEL06kuaMJkb/zDI2rITbg8FKUjEOMewmEzUEIAeFq+'}),
+  style:Object.freeze({name:policy.style.name, bytes:3748,
+    integrity:'sha384-Tw09cHhoXeJFA0a8h4h/ZyyYewkThBlMYXo+9IXokPB1/zE251ksqRSLAtQNGktF'}),
+});
+
+// Host-reviewed first-party code only. Never derive script URLs or hashes from an upload.
+const intermediate = Object.freeze({
+  script:Object.freeze({name:policy.script.name, bytes:720987,
+    integrity:'sha384-ZHOSWcZ31kj7tA9dDrpM7dDVobmGQ+AxwiGIOZyPvyd6xsxxCMPRhVjFmedRZ62K'}),
+  style:Object.freeze({name:policy.style.name, bytes:4693,
+    integrity:'sha384-xb9AoXY8kB7+0lgSBRrl7O56S8R9W3bjTlnhF0cwWkCFfbvG8Hbee1FTbyx2de/3'}),
+});
+
+// Keep the prior pair at its original path for a host rollback. Never serve it to the new host.
+export async function uiTarget(installed:string){
+  const original=join(installed,'ui'),upgrade=join(installed,'ui-v3');
+  const entries=await readdir(installed);
+  const check=async(dir:string,pins:typeof policy|typeof previous|typeof intermediate)=>{
+    await privateDir(dir);
+    if((await readdir(dir)).sort().join('/')!=='ui.css/ui.js')throw Error('Unexpected UI contents');
+    const style=await verified(dir,pins.style,true);
+    const script=await verified(dir,pins.script,true);
+    return {style,script};
+  };
+  const sidebar=join(installed,'ui-sidebar');
+  if(!entries.includes('ui')){
+    if(entries.includes('ui-v3')||entries.includes('ui-sidebar'))throw Error('Missing prior UI');
+    return {path:original,ready:false as const};
+  }
+  if(entries.includes('ui-v3')){
+    // Only the original -> intermediate migration can create this pair.
+    await check(original,previous);
+    await check(upgrade,intermediate);
+  }else{
+    if(!entries.includes('ui-sidebar')){
+      try{return {path:original,ready:true as const,assets:await check(original,policy)};}
+      catch{/* Require one complete, reviewed predecessor pair below. */}
+    }
+    try{await check(original,intermediate);}
+    catch{await check(original,previous);}
+  }
+  if(!entries.includes('ui-sidebar'))return {path:sidebar,ready:false as const};
+  return {path:sidebar,ready:true as const,assets:await check(sidebar,policy)};
+}
+
 export async function stageLegacyUi(installed:string,revision:string,staged:string){
   await verifyLegacyInstallation(installed,revision);
-  try{
-    await lstat(join(installed,'ui'));
-    throw Error('Existing UI cannot be replaced');
-  }catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
+  const target=await uiTarget(installed).catch(()=>{throw Error('Existing UI failed validation');});
+  if(target.ready)throw Error('Existing UI cannot be replaced');
   await privateDir(staged);
   if((await readdir(staged)).length)throw Error('Expected empty UI stage');
   await stageBuiltinUi(resolve('dist','builtins',builtinPipe.id,'ui'),staged);

@@ -71,7 +71,7 @@ export async function readingRetrySmoke(page,base){
     await connection.getByText('缺少本机转写配置',{exact:true}).waitFor();
     assert.match(await connection.innerText(),/平台字幕读取接口尚未接入/);
     assert.match(await connection.innerText(),/本版本不发送任何媒体到云端/);
-    await dialog.getByRole('button',{name:'连接与授权',exact:true}).click();
+    await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
     assert.equal(await connection.count(),0);
     assert.equal(await dialog.getByLabel('字幕预览').count(),0,'empty subtitle preview must not occupy the import form');
 
@@ -171,6 +171,11 @@ export async function readingSmoke(page){
   await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
   await dialog.getByLabel('B 站视频').fill('https://www.bilibili.com/video/BV1234567891');
   await dialog.getByRole('button',{name:'检查链接'}).click();
+  const nav=dialog.getByRole('navigation',{name:'添加资料导航'});
+  assert.equal(await nav.getByRole('button').count(),4);
+  await nav.getByRole('button',{name:'采集状态'}).press('Enter');
+  assert.equal(await dialog.getByLabel('B 站视频').isVisible(),false);
+  assert.equal(await dialog.getByTestId('collection-stage').count(),3);
   assert.equal(await dialog.getByTestId('collection-stage').filter({hasText:'B 站已有字幕'}).count(),0,'no fabricated remote provider probe');
   await dialog.getByRole('button',{name:'连接与授权',exact:true}).click();
   const connection=dialog.getByRole('region',{name:'连接与授权'});
@@ -185,11 +190,15 @@ export async function readingSmoke(page){
   assert.equal(preflight.status,200);
   assert.deepEqual(preflight.explicit.environment,{status:'missing-config'});
   assert.equal(Object.hasOwn(preflight.plain,'environment'),false);
-  await dialog.getByRole('button',{name:'连接与授权',exact:true}).click();
+  await dialog.getByRole('button',{name:'字幕文件',exact:true}).click();
   if(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR)await page.screenshot({path:join(process.env.LIFEOS_PLUGIN_UI_VISUAL_DIR,'knowledge-reading-pipeline.png')});
   await dialog.getByLabel('资料标题').fill('本地字幕示例');
   await dialog.locator('input[type=file]').setInputFiles('plugins/knowledge-reading/tests/fixtures/sample.srt');
   await dialog.getByText(/已解析：sample.srt · 2 段/).waitFor();
+  await nav.getByRole('button',{name:'连接与授权'}).click();
+  assert.equal(await dialog.getByRole('button',{name:'确认导入'}).count(),0);
+  await nav.getByRole('button',{name:'字幕文件'}).click();
+  assert.equal(await dialog.getByLabel('资料标题').inputValue(),'本地字幕示例');
   await dialog.getByText('字幕预览 · 2 段',{exact:true}).click();
   assert.match(await dialog.getByLabel('字幕预览').inputValue(),/你好，世界。/);
   await dialog.getByRole('button',{name:'确认导入'}).click();
@@ -228,8 +237,9 @@ export async function readingSmoke(page){
    await dialog.getByRole('alert').filter({hasText:'本机转写尚未配置'}).waitFor({timeout:20000});
    await lockNotice.waitFor({state:'detached'});
   }finally{await page.unroute(taskPath,taskRead);}
-  await dialog.getByText('采集详情',{exact:true}).click();
+  await dialog.getByRole('button',{name:'采集状态',exact:true}).click();
   assert.equal(await dialog.getByTestId('collection-stage').filter({hasText:'本机 Whisper'}).getAttribute('data-state'),'error');
+  await dialog.getByRole('button',{name:'本机转写',exact:true}).click();
   const taskPanel=dialog.getByRole('region',{name:'本机转写任务'});
   assert.match(await taskPanel.innerText(),/失败 · sample\.wav/);
   assert.doesNotMatch(await taskPanel.innerText(),/已完成 · sample\.wav/);

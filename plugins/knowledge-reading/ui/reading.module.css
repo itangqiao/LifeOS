@@ -3,7 +3,14 @@
 .reader h2 {font-size:18px; margin:0;overflow-wrap:anywhere}
 .reader small,.reader p {color:var(--muted);font-size:13px;font-weight:400;margin:0}
 .reader a {color:var(--accent-text);font-size:14px}
-.empty {display:grid;justify-items:center;align-content:center;min-height:360px;gap:14px}
+.empty {border-top:1px solid var(--line);margin-top:14px;padding-top:18px;display:grid;gap:8px}
+.empty h2 {display:flex;align-items:center;gap:8px;font-size:16px}
+.empty h2 svg {color:var(--accent-text)}
+.choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:12px;max-width:820px;margin-top:6px}
+.choices button {display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 12px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;font-size:14px;color:inherit;cursor:pointer}
+.choices button::after {content:'→';grid-area:1/2/3/3;color:var(--accent-text);font-size:18px}
+.choices button:enabled:is(:hover,:focus-visible) {background:var(--accent-soft);border-color:var(--accent-text)}
+.choices button:disabled {opacity:.6;cursor:default}
 .grid {display:grid;grid-template-columns: minmax(230px,26%) minmax(0,1fr);border-top:1px solid var(--line);margin-top:16px;height:calc(100vh - 230px);min-height:340px}
 .grid nav {overflow:auto;border-right:1px solid var(--line);padding:12px 12px 12px 0}
 .grid nav button {width:100%;padding:14px;text-align:left;background:transparent;color:inherit;line-height:1.6;border:0;border-radius:6px;overflow-wrap:anywhere;cursor:pointer}
@@ -11,16 +18,32 @@
 .grid small {display:block;margin-top:6px}
 .grid article {padding:20px 8px 0 24px;display:flex;flex-direction:column;gap:16px;min-height:0}
 .text {white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;line-height:1.9;font-size:16px;padding-right:20px}
-.reader dialog {background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:10px;margin:auto;width:700px;max-height:86vh;padding:20px}
+.reader dialog {background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:10px;margin:auto;width:min(880px,94vw);max-height:92vh;padding:18px 20px}
 .reader dialog::backdrop {background:#14203666}
 .reader form,.reader label {display:grid;gap:8px;font-size:14px}
 .reader label {gap:5px}
 .reader input,.reader textarea {width:100%;padding:9px;border:1px solid var(--line);border-radius:5px;color:inherit;background:var(--surface);font:inherit}
 .pair {display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .reader [role=status] {color:var(--accent-text)}
-.modeTabs {display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px}
-.modeTabs button {padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
-.modeTabs button[aria-pressed=true] {background:var(--accent-soft);border-color:var(--accent-text);color:var(--accent-text)}
+.importBody {display:grid;grid-template-columns:164px minmax(0,1fr);min-height:min(300px,52vh);max-height:min(480px,60vh);grid-template-rows:minmax(0,1fr)}
+.importNav {display:flex;flex-direction:column;gap:4px;padding:8px 14px 8px 0;border-right:1px solid var(--line);overflow:auto}
+.importNav small {margin:4px 10px;color:var(--muted)}
+.importNav small:not(:first-child) {border-top:1px solid var(--line);padding-top:16px;margin-top:12px}
+.importNav button {display:flex;align-items:center;gap:9px;padding:10px;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit}
+.importNav button:hover:not(:disabled),.importNav button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent-text)}
+.importNav button[aria-pressed=true] {font-weight:600}
+.importNav button:disabled {opacity:.5;cursor:not-allowed}
+.importPane {display:grid;align-content:start;gap:12px;overflow:auto;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr);padding:12px 8px 12px 20px;overflow-wrap:anywhere}
+.importPane>button {justify-self:start}
+.importPane .linkHint {margin-top:-6px}
+.importPane input,.importPane textarea {min-width:0;box-sizing:border-box}
+@media (max-width:640px) {
+ .importBody {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .importNav {display:grid;grid-template-columns:1fr 1fr;border:0;border-bottom:1px solid var(--line);padding:0 0 6px}
+ .importNav small {display:none}
+ .importNav button {padding:6px;gap:4px}
+ .importPane {padding:8px 2px}
+}
 
 .task {display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .task header {display:flex;align-items:center;justify-content:space-between}
@@ -57,8 +80,7 @@
 .connections>div:last-child {border:0}
 .connections p {line-height:1.5;overflow-wrap:anywhere}
 .connections button {justify-self:start}
-.pipeline>summary,.preview>summary {cursor:pointer;font-weight:500;padding:3px 4px}
-.pipeline:not([open]) {display:block}
+.preview>summary {cursor:pointer;font-weight:500;padding:3px 4px}
 .preview textarea {margin-top:8px}
 .reader form>header:last-child {border-top:1px solid var(--line);padding-top:10px}
 @media (max-width:540px){.linkRow {grid-template-columns:1fr}.linkRow button {justify-self:start}}
