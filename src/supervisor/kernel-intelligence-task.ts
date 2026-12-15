@@ -184,7 +184,9 @@ class BoundRefreshSupervisor extends FilesystemSupervisor{
  }
 }
 export async function planIntelligenceTask(staticRoot:string){
- const plan=await new FilesystemSupervisor(staticRoot).staticRefreshPlan(plugin);
+ // Concurrent workspace and schedule reads can briefly own the static lock.
+ // Only preview acquisition waits; execution and publication gates are unchanged.
+ const plan=await new FilesystemSupervisor(staticRoot,undefined,undefined,500).staticRefreshPlan(plugin);
  return {task,...plan};
 }
 /** Trusted local operator entry, one fixed in-repo handler. No caller-supplied

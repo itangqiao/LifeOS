@@ -307,7 +307,9 @@ try{
 
   await openAdvanced('业务任务');
   const previewPanel=page.getByRole('region',{name:'业务任务记录'});
+  const previewResponse=page.waitForResponse(r=>r.url().endsWith('/api/kernel-tasks')&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='preview');
   await previewPanel.getByRole('button',{name:'发起情报刷新'}).click();
+  assert.equal((await previewResponse).status(),200,'intelligence preview must bind to the active installation');
   await previewPanel.getByRole('button',{name:'确认执行'}).waitFor();
   await previewPanel.getByRole('button',{name:'返回',exact:true}).click();
   assert.equal((await taskPost({action:'run',task:'ai.intelligence.refresh',token:'0'.repeat(64),sha256:'0'.repeat(64),confirm:'ai.intelligence.refresh'})).status,409);
