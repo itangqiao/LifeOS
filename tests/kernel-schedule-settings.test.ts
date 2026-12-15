@@ -1,6 +1,7 @@
+import {setTimeout as delay} from 'node:timers/promises';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,mkdir} from 'node:fs/promises';
+import {mkdtemp,rm,mkdir,rmdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
@@ -41,5 +42,19 @@ test('stale preview cannot approve after intervening grant; legacy grant never s
   await assert.rejects(approveDailySchedule(root,p.revision,p.priorGrantId),/stale schedule approval preview/);
   const next=await previewDailySchedule(root);assert.equal(next.priorGrantId,legacy.id);
   const g=await approveDailySchedule(root,next.revision,next.priorGrantId);assert.equal(g.scope,'daily-local-inbox');
+ }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test('one schedule read tolerates a short static reader but never steals a persistent lock',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'lifeos-schedule-reader-'));
+ try{
+  await setup(root);
+  const lock=join(root,'.lock');
+  await mkdir(lock,{mode:0o700});
+  const [observed]=await Promise.all([observeScheduleSettings(root),delay(50).then(()=>rmdir(lock))]);
+  assert.equal(observed.installation,'enabled');
+  await mkdir(lock,{mode:0o700});
+  assert.equal((await observeScheduleSettings(root)).installation,'unconfirmed');
+  await rmdir(lock); // Only the simulated owner may release this lock.
  }finally{await rm(root,{recursive:true,force:true});}
 });

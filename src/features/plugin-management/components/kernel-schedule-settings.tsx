@@ -8,18 +8,20 @@ const outcomes={running:'执行记录未终结',cancelled:'已取消',unconfirme
 export default function KernelScheduleSettings(){
  const [data,setData]=useState<ScheduleSettingsSnapshot|null>(null),[loading,setLoading]=useState(true),[readError,setReadError]=useState(''),[opError,setOpError]=useState(''),[notice,setNotice]=useState('');
  const [plan,setPlan]=useState<Plan|null>(null),[revokeId,setRevokeId]=useState<string|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false);
- const alive=useRef(false),reading=useRef(false),operation=useRef(false),epoch=useRef(0);
+ const alive=useRef(false),readVersion=useRef(0),operation=useRef(false),epoch=useRef(0);
  const healthy=!!data&&!readError,grant=data?.grant,approved=grant?.state==='approved',canApprove=healthy&&data?.installation==='enabled'&&!approved;
  function clearConfirmation(){setPlan(null);setRevokeId(null);setConfirmed(false);}
  async function load(){
-  if(reading.current)return;
-  reading.current=true;setLoading(true);
+  // A completed action must supersede an older in-flight read.
+  const version=++readVersion.current;
+  const current=()=>alive.current&&readVersion.current===version;
+  setLoading(true);
   try{
    const res=await fetch('/api/kernel-schedule',{cache:'no-store'});if(!res.ok)throw Error('调度状态暂不可读取');
    const next=await res.json() as ScheduleSettingsSnapshot;
-   if(alive.current){setData(next);setReadError('');}
-  }catch(e){if(alive.current){epoch.current++;clearConfirmation();setReadError(e instanceof Error?e.message:'调度查询失败');}}
-  finally{reading.current=false;if(alive.current)setLoading(false);}
+   if(current()){setData(next);setReadError('');}
+  }catch(e){if(current()){epoch.current++;clearConfirmation();setReadError(e instanceof Error?e.message:'调度查询失败');}}
+  finally{if(current())setLoading(false);}
  }
  useEffect(()=>{alive.current=true;void load();return()=>{alive.current=false;epoch.current++;};},[]);
  async function post(body:unknown){

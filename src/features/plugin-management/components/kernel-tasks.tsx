@@ -9,17 +9,19 @@ export default function KernelTasks(){
  const [filter,setFilter]=useState('all'),[query,setQuery]=useState('');
  const readHealthy=!!data&&!error;
  const [plan,setPlan]=useState<{token:string;sha256:string}|null>(null),[executing,setExecuting]=useState(false),[preparing,setPreparing]=useState(false),[cancelId,setCancelId]=useState<string|null>(null),[cancelBusy,setCancelBusy]=useState(false),[notice,setNotice]=useState(''),[operationError,setOperationError]=useState('');
- const inflight=useRef(false),alive=useRef(false);
+ const readVersion=useRef(0),alive=useRef(false);
  async function load(){
-  if(inflight.current)return;
-  inflight.current=true;setLoading(true);
+  // A completed action must supersede an older in-flight read.
+  const version=++readVersion.current;
+  const current=()=>alive.current&&readVersion.current===version;
+  setLoading(true);
   try{
    const res=await fetch('/api/kernel-tasks',{cache:'no-store'});
    if(!res.ok)throw Error('任务记录暂不可读取');
    const next=await res.json() as KernelTaskSnapshot;
-   if(alive.current){setData(next);setError('');}
-  }catch(e){if(alive.current){setError(e instanceof Error?e.message:'查询失败');setPlan(null);setCancelId(null);}}
-  finally{inflight.current=false;if(alive.current)setLoading(false);}
+   if(current()){setData(next);setError('');}
+  }catch(e){if(current()){setError(e instanceof Error?e.message:'查询失败');setPlan(null);setCancelId(null);}}
+  finally{if(current())setLoading(false);}
  }
  useEffect(()=>{alive.current=true;void load();return()=>{alive.current=false;};},[]);
  async function post(body:unknown){
@@ -52,7 +54,7 @@ export default function KernelTasks(){
  return <section className="panel table-panel" aria-label="业务任务记录">
  <div className="toolbar"><div><h2>业务任务记录</h2><p className="muted">AI 情报刷新 · 本机操作 · 按需刷新</p></div><button className="btn" disabled={loading} onClick={()=>void load()}><RefreshCw size={15}/>刷新任务</button></div>
  <KernelScheduleSettings/>
- <div className="toolbar"><button className="btn primary" disabled={!readHealthy||!data||data.locked||data.running>0||executing||preparing||!!plan} onClick={()=>void preview()}>发起情报刷新</button>{executing&&<span role="status">等待任务结果，请勿重复提交</span>}</div>
+ <div className="toolbar"><button className="btn primary" disabled={!readHealthy||!data||data.locked||data.running>0||executing||preparing||!!plan} onClick={()=>void preview()}>发起情报刷新</button>{executing&&<span role="status">任务执行中，可点“刷新任务”查看进度或取消。</span>}</div>
  {plan&&<div className="alert info"><strong>确认刷新 AI 情报</strong><p>采集官方来源并更新已启用的情报页面；当前版本已绑定。采集阶段可请求取消，提交阶段不可撤销。</p><button className="btn primary" disabled={!readHealthy||data?.locked||!!data?.running} onClick={()=>void execute()}>确认执行</button> <button className="btn" onClick={()=>setPlan(null)}>返回</button></div>}
  {cancelId&&<div className="alert info"><strong>确认取消当前任务</strong><p>已开始的请求可能继续到结束；接受取消后本任务禁止发布。</p><button className="btn" disabled={cancelBusy||!readHealthy} onClick={()=>void cancel()}>确认取消</button> <button className="btn" disabled={cancelBusy} onClick={()=>setCancelId(null)}>返回</button></div>}
  {notice&&<p role="status" className="alert info">{notice}</p>}{operationError&&<p role="alert" className="alert error">{operationError}</p>}

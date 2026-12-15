@@ -154,7 +154,11 @@ try{
  const aiTasks=ai.getByRole('region',{name:'业务任务记录'});await aiTasks.waitFor();
  const failHealth=route=>route.fulfill({status:503,contentType:'application/json',body:'{}'});
  await ai.route(base+'/api/plugins?health=static',failHealth);
- await ai.waitForResponse(r=>r.url()===base+'/api/plugins?health=static'&&r.status()===503);
+ // Invalidate via real sibling operations, not a timer or a fabricated storage event.
+ const healthFailure=ai.waitForResponse(r=>r.url()===base+'/api/plugins?health=static'&&r.status()===503);
+ await row(manager,apps[1]).getByRole('button',{name:'停用',exact:true}).click();
+ await healthFailure;
+ await row(other,apps[1]).getByText('已停用',{exact:true}).waitFor();
  await aiTasks.waitFor();assert.equal(await aiTasks.count(),1);
  await ai.getByRole('button',{name:'情报报告',exact:true}).click();
  await ai.getByText('独立页面服务不可用或存储不匹配。',{exact:false}).waitFor();
@@ -162,9 +166,16 @@ try{
  await ai.unroute(base+'/api/plugins?health=static',failHealth);
  const failStatus=route=>route.fulfill({status:503,contentType:'application/json',body:'{}'});
  await ai.route(base+'/api/plugins',failStatus);
+ const statusFailure=ai.waitForResponse(r=>r.url()===base+'/api/plugins'&&r.status()===503);
+ await row(manager,apps[1]).getByRole('button',{name:'启用',exact:true}).click();
+ await statusFailure;
+ await row(other,apps[1]).getByText('已启用',{exact:true}).waitFor();
  await ai.getByRole('heading',{name:'应用状态暂不可用'}).waitFor({timeout:15000});
  assert.equal(await aiTasks.count(),0);
  await ai.unroute(base+'/api/plugins',failStatus);
+ const restored=ai.waitForResponse(r=>r.url()===base+'/api/plugins'&&r.status()===200);
+ await ai.getByRole('button',{name:'重新读取应用状态',exact:true}).click();
+ await restored;
  await aiTasks.waitFor({timeout:15000});
  await row(manager,apps[0]).getByRole('button',{name:'停用',exact:true}).click();
  await row(other,apps[0]).getByText('已停用',{exact:true}).waitFor();

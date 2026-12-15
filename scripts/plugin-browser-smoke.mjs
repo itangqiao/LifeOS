@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { readFile,writeFile,access,rm,mkdir } from 'node:fs/promises';
+import { readFile,writeFile,access,rm,mkdir,watch } from 'node:fs/promises';
 const require=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'));
 const {chromium}=require('playwright');
 let received=0;
@@ -319,6 +319,7 @@ try{
   const schedulePost=body=>fetch(scheduleUrl,{method:'POST',headers:{Origin:'http://127.0.0.1:3000','Content-Type':'application/json'},body:JSON.stringify(body)});
   const scheduleButton=schedulePanel.getByRole('button',{name:'授权每日情报',exact:true});
   await schedulePanel.getByText('未授权',{exact:true}).waitFor();
+  await schedulePanel.getByText('已启用',{exact:true}).waitFor();
   assert.equal((await fetch(scheduleUrl,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json'},body:'{"action":"preview"}'})).status,403);
   assert.equal((await schedulePost({action:'start-worker',command:'whoami'})).status,400);
   await scheduleButton.click();
@@ -367,7 +368,17 @@ try{
   try{
    await taskPanel.getByRole('button',{name:'发起情报刷新'}).click();
    cancelledReply=taskRunReply();
-   await taskPanel.getByRole('button',{name:'确认执行'}).click();
+   // The POST stays open during collection. Observe the next atomic receipt,
+   // then request the running state once through the real manual refresh.
+   const collecting=async()=>{
+    const dir=join(process.env.LIFEOS_PLUGIN_HOME,'.kernel-tasks');
+    for await(const event of watch(dir,{signal:AbortSignal.timeout(10000)})){
+     if(event.filename?.endsWith('.json'))return;
+    }
+    throw Error('task receipt watcher closed before publication');
+   };
+   await Promise.all([collecting(),taskPanel.getByRole('button',{name:'确认执行'}).click()]);
+   await taskPanel.getByRole('button',{name:'刷新任务',exact:true}).click();
    const cancelButton=taskPanel.getByRole('button',{name:'取消任务',exact:true});
    await cancelButton.waitFor({timeout:10000});
    const during=await taskState(),running=during.records.find(x=>x.state==='running');
