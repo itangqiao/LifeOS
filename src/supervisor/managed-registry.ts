@@ -24,6 +24,22 @@ export function validateManagedReceipt(v:unknown):ManagedTool{
  const normalized=admitManagedTool(r.manifest,r.approval);
  return {...r,...normalized};
 }
+// Both targeted lifecycle reads and full catalog scans enforce the same receipt rules.
+async function readReceipt(root:string,name:string){
+ const path=join(root,name),s=await lstat(path);
+ if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>65536)throw Error('unsafe managed receipt');
+ const record=validateManagedReceipt(JSON.parse(await readFile(path,'utf8')));
+ if(managedReceiptKey(record.manifest.id)+'.json'!==name)throw Error('managed owner mismatch');
+ return record;
+}
+export async function requireManagedRecord(root:string,id:string){
+ const name=managedReceiptKey(id)+'.json';
+ try{
+  const record=await readReceipt(root,name);
+  if(record.manifest.id!==id)throw Error('managed owner mismatch');
+  return record;
+ }catch(e){if(missing(e))throw Error('managed tool not installed');throw e;}
+}
 export async function readManagedRecords(root:string){
    const out:ManagedTool[]=[];
    for(const name of (await readdir(root)).sort()){
@@ -32,15 +48,16 @@ export async function readManagedRecords(root:string){
      const marker=await lstat(join(root,name));if(!marker.isDirectory()||marker.isSymbolicLink())throw Error('unsafe managed drain marker');continue;
     }
     if(!/^[a-f0-9]{64}\.json$/.test(name))throw Error('unexpected managed receipt');
-    const p=join(root,name),s=await lstat(p);
-    if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>65536)throw Error('unsafe managed receipt');
-    const r=validateManagedReceipt(JSON.parse(await readFile(p,'utf8')));
-    if(managedReceiptKey(r.manifest.id)+'.json'!==name)throw Error('managed owner mismatch');out.push(r);
+    out.push(await readReceipt(root,name));
    }return out;
  }
 
+export const managedRevision=(tool:ManagedTool)=>tool.installationId+':'+tool.stateVersion;
+export function managedCatalogRecord(tool:ManagedTool):CatalogWriteRecord{
+ return {manifest:tool.manifest,source:'managed',revision:managedRevision(tool),desiredEnabled:tool.enabled};
+}
 export function managedCatalogRecords(records:readonly ManagedTool[]):CatalogWriteRecord[]{
- return records.map(r=>({manifest:r.manifest,source:'managed',revision:r.installationId+':'+r.stateVersion,desiredEnabled:r.enabled}));
+ return records.map(managedCatalogRecord);
 }
 /** Caller owns the common catalog write lock. A legacy/stale managed lock blocks
  * the preflight. Read-only list operations may cause harmless retryable contention. */

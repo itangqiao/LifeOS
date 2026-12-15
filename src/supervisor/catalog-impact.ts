@@ -1,8 +1,9 @@
+import type { ManagedApprovalStatus } from './managed-approval.ts';
 import type { PluginManifest } from '../../packages/plugin-sdk/src/index.ts';
 export type CatalogEntry={
  id:string;name:string;version:string;kind:PluginManifest['kind'];source:'static'|'managed';
  parent?:string;dependencies:{id:string;version:string}[];children:string[];dependents:string[];
- desiredEnabled:boolean;staticEffective?:boolean;approval?:'matched'|'revoked'|'missing'|'changed';
+ desiredEnabled:boolean;staticEffective?:boolean;approval?:ManagedApprovalStatus;
  businessResources:number;
  /** Read-only graph observation, never an execution authorization. */
  eligibility?:'eligible'|'blocked'|'unknown';blockedBy?:string[];draining?:boolean;

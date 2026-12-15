@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp,rm,readdir } from 'node:fs/promises';
+import { mkdtemp,rm,readdir,writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ManagedTools } from '../src/supervisor/managed-tools.ts';
+import { managedReceiptKey } from '../src/supervisor/managed-registry.ts';
+import { buildCatalog } from '../src/supervisor/unified-catalog.ts';
 import { RuntimeApprovals } from '../src/supervisor/runtime-approvals.ts';
 import { readManagedSnapshot } from '../src/supervisor/managed-query.ts';
 import { assertDaemonBaseline } from '../src/supervisor/daemon-policy.ts';
@@ -80,6 +82,28 @@ test('read-only managed summary shows activation and approval separately without
  assert.deepEqual(Object.keys(q.records[0]).sort(),['approval','enabled','id','name','updatedAt','version']);
  await approvals.revoke(manifest.id);assert.equal((await readManagedSnapshot(tools,approvals)).records[0].approval,'revoked');
  await approvals.approve(manifest,approval);assert.equal((await readManagedSnapshot(tools,approvals)).records[0].approval,'changed');
+}));
+test('a matching approval ID cannot mask a changed manifest or image in either view or at execution',()=>fixture(async({tools,approvals,home,calls})=>{
+ const approved=await approvals.approve(manifest,approval);
+ const installed=await tools.install(manifest,approval);
+ const enabled=await tools.setEnabled(manifest.id,true,installed.stateVersion);
+ const file=join(home,managedReceiptKey(manifest.id)+'.json');
+ for(const changed of [
+  {...enabled,manifest:{...enabled.manifest,name:'Changed worker'}},
+  {...enabled,approval:{...enabled.approval,image:'ghcr.io/example/worker@sha256:'+'b'.repeat(64)}},
+ ]){
+  // A partial restore can leave a valid record bound to the wrong approval.
+  await writeFile(file,JSON.stringify(changed));
+  const summary=await readManagedSnapshot(tools,approvals);
+  const {records}=await tools.snapshot();
+  const catalog=buildCatalog({plugins:[],statuses:[],token:'fixture'},records,[approved],undefined,
+   {drainingIds:[],receipts:[],runtimeLocked:false});
+  assert.equal(summary.records[0].approval,'changed');
+  assert.equal(catalog.entries[0].approval,'changed');
+  assert.equal(catalog.entries[0].eligibility,'blocked');
+  await assert.rejects(tools.run(manifest.id),/matching active/);
+  assert.ok(!calls.includes('run'));
+ }
 }));
 test('static ID collision rejects installation before image preflight',()=>fixture(async({approvals,home})=>{
  await approvals.approve(manifest,approval);
