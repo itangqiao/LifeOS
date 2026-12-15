@@ -1,5 +1,11 @@
 # LifeOS — 当前开发交接
 
+## 2026-12-15 · 插件 HTTP 重构（首批）
+
+- 基于 main 5e0c8f2。21 个 route.ts 中 5 个已有三行。此次只收敛 plugins、plugin-catalog、plugin-delivery、plugin-removal-status 的本机校验、响应头与请求错误，管理动作在 src/server/http/plugin-management.ts。继续沿用 web-policy。保留错误白名单、各请求大小限制和卸载二次确认。
+- 隔离验证通过 typecheck、生产构建、插件边界 2/2、插件 HTTP 生命周期及新增四接口断言。Chromium 已验证交付记录、筛选和跨窗口冲突。全套 592/597，网络诊断 5 项在原始主线同样因 uv_interface_addresses 受限失败。
+- 待核对完整 L3（含浏览器和 OCI）、知识精读并行分支与 Mac 43127 本机差异。未部署。下一批优先拆分 components/plugin-apps.tsx 的工作台请求与轮询，保持旧导入兼容。
+
 ## 2026-12-14 · 家谱 #178（Draft）
 
 - 目标：将 6cdc7c6 与主线 4695138 对齐，保留 #179 的工作台、插件操作、卸载二次确认及受信 UI 校验。仅交接和变更日志冲突，家谱浏览器脚本自动合并。

@@ -7,6 +7,32 @@ async function post(action,body,headers={},expected=200){
  const value=await r.json();assert.equal(r.status,expected,JSON.stringify(value));return value;
 }
 assert.match(await (await fetch(base+'/plugins')).text(),/插件管理/);
+// Exercise the shared HTTP boundary through the real Next.js route exports.
+for (const path of ['plugins', 'plugin-catalog', 'plugin-delivery', 'plugin-removal-status']) {
+  const endpoint = base + '/api/' + path;
+  const denied = await fetch(endpoint, { headers: { 'sec-fetch-site': 'cross-site' } });
+  assert.equal(denied.status, 403, path);
+  assert.deepEqual(await denied.json(), { error: '拒绝跨来源请求' });
+  const allowed = await fetch(endpoint);
+  assert.equal(allowed.status, 200, path);
+  for (const response of [denied, allowed]) {
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  }
+}
+const delivery = base + '/api/plugin-delivery';
+for (const [origin, body, expected] of [
+  ['https://example.com', '{', 403],
+  [base, '{', 400],
+  [base, 'x'.repeat(16385), 413],
+]) {
+  const res = await fetch(delivery, {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' }, body,
+  });
+  assert.equal(res.status, expected);
+}
+await post('builtin-install', '{', { 'content-type': 'application/json' }, 400);
+await post('webdeck-start', 'x'.repeat(1025), { 'content-type': 'application/json' }, 413);
 const oct={'content-type':'application/octet-stream'};
 await post('inspect',bytes,{...oct,origin:'https://example.com'},403);
 const preview=await post('inspect',bytes,oct);
