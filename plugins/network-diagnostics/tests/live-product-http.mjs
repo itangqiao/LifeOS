@@ -3,7 +3,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {FilesystemSupervisor} from '../../../src/supervisor/filesystem.ts';
 
-const origin='http://127.0.0.1:3000', endpoint=origin+'/api/network-task';
+const origin='http://127.0.0.1:43127', endpoint=origin+'/api/network-task';
 const root=process.env.LIFEOS_PLUGIN_HOME;
 if(!root||!process.argv[2])throw Error('isolated fixture package and store required');
 const manager=new FilesystemSupervisor(root),plugin='network.diagnostics';

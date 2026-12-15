@@ -9,12 +9,12 @@ try{
  const unexpected=[];
  await page.route('**/*',route=>{
   const u=new URL(route.request().url());
-  if(u.protocol==='http:'&&u.hostname==='127.0.0.1'&&['3000','3001'].includes(u.port))return route.continue();
+  if(u.protocol==='http:'&&u.hostname==='127.0.0.1'&&['43127','3001'].includes(u.port))return route.continue();
   unexpected.push(u.origin);return route.abort();
  });
- await page.goto('http://127.0.0.1:3000/?page=settings&section=services');
+ await page.goto('http://127.0.0.1:43127/?page=settings&section=services');
  await page.getByText('页面服务就绪',{exact:true}).waitFor();
- await page.goto('http://127.0.0.1:3000/plugins');
+ await page.goto('http://127.0.0.1:43127/plugins');
  await page.getByRole('button',{name:'插件目录',exact:true}).click();
  await page.locator('input[type=file]').setInputFiles(process.argv[2]);
  await page.getByRole('button',{name:'检查安装包',exact:true}).click();

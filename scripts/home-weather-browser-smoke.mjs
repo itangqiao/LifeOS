@@ -5,7 +5,7 @@ const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.js
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
- await page.goto('http://127.0.0.1:3000/');
+ await page.goto('http://127.0.0.1:43127/');
  // The dashboard no longer exposes the weather widget. Exercise the retained
  // endpoint from the same browser origin, with the actual upstream and no mock.
  assert.equal(await page.getByRole('region',{name:'天气',exact:true}).count(),0);

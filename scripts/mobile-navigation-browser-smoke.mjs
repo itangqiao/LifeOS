@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {join} from 'node:path';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const browser=await chromium.launch({headless:true,executablePath:process.env.LIFEOS_CHROMIUM_PATH});
-const base=process.env.LIFEOS_WORKBENCH_URL||'http://127.0.0.1:3000/';
+const base=process.env.LIFEOS_WORKBENCH_URL||'http://127.0.0.1:43127/';
 try {
  const page=await browser.newPage({viewport:{width:1280,height:800},hasTouch:true});
  page.setDefaultTimeout(5000);

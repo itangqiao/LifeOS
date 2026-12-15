@@ -34,7 +34,7 @@ npm ci --prefix plugins/webdeck/runtime
 |---|---|
 | LIFEOS_HTTPS_ORIGIN | 规范 HTTPS origin（例如 https://localhost:3444，末尾无斜杠）；端口 >=1024 且不同于内部 Shell 和 3001 |
 | LIFEOS_HTTPS_KEY / LIFEOS_HTTPS_CERT | 对应该主机名的有效 PEM 私钥和证书，浏览器须正常信任；私钥保持私有 |
-| LIFEOS_SHELL_PORT | 保留已有内部 Shell 端口（默认 3000，已有本机使用 3002 可沿用）；不能为 3001 |
+| LIFEOS_SHELL_PORT | 保留已有内部 Shell 端口（默认 43127，若占用可选其他空闲端口）；不能为 3001 |
 | LIFEOS_PLUGIN_HOME | 保留已有私有插件存储路径（默认 .lifeos/plugin-store） |
 | WEBDECK_DATABASE_URL | 原 webdeck 专用库的 webdeck_runtime 连接 URL |
 | WEBDECK_AUTH_DATABASE_URL | 原 webdeck 专用库的 webdeck_auth_runtime 连接 URL |
@@ -60,8 +60,8 @@ pnpm start
 
 ## 普通本机开发
 - Node.js >=22.16；pnpm 10.11.0（可通过 Corepack 或已安装的 pnpm 使用）。
-- `pnpm install --frozen-lockfile`、`pnpm dev`，打开 http://127.0.0.1:3000。
-- 3000 被占用时，运行 `LIFEOS_SHELL_PORT=3002 pnpm dev` 并打开 http://127.0.0.1:3002。生产构建使用同样的变量运行 `pnpm start`。分开调试时分别运行 `pnpm dev:shell --port 3002` 和 `LIFEOS_SHELL_PORT=3002 pnpm plugin:serve`。两个进程应共享同一插件存储，独立预览服务固定监听 3001。
+- `pnpm install --frozen-lockfile`、`pnpm dev`，打开 http://127.0.0.1:43127。静态预览继续使用回环端口 3001。
+- 43127 被占用时，运行 `LIFEOS_SHELL_PORT=43129 pnpm dev` 并打开 http://127.0.0.1:43129。生产构建使用同样的变量运行 `pnpm start`。分开调试时运行 `LIFEOS_SHELL_PORT=43129 pnpm dev:shell` 和 `LIFEOS_SHELL_PORT=43129 pnpm plugin:serve`。两个进程应共享同一插件存储，独立预览服务固定监听 3001。
 - `pnpm test` 使用 Node 内置测试运行器；`pnpm typecheck` 与 `pnpm build` 依赖安装成功后执行。
 - 数据默认在 .lifeos/modules.json，可通过 LIFEOS_DATA_DIR 指定。不要把目录或真实日志提交到 Git。测试使用临时目录。
 - pnpm-lock.yaml 已从成功 CI 的 artifact 对应日志导入（SHA-256：be101146458b66b046803b1daabbc90f97ec04d952778ce8dcbe59eca2f24f88）。本地及 CI 均使用 frozen 安装。依赖更新须同步提交锁文件。
@@ -76,7 +76,7 @@ pnpm start
 
 - 文件事务已增加持久化 journal；遗留 .lock 必须确认无活跃持有者并备份后人工解除，下一次 CLI 操作恢复已知事务。见 docs/SUPERVISOR.md；PR #5 CI 48561274191 通过。
 
-- 开发分支提供 http://127.0.0.1:3000/plugins（文件管理 UI）；与 CLI 共用 LIFEOS_PLUGIN_HOME，不需要额外依赖。仅本地回环，禁止公网及反代。
+- 开发分支提供 http://127.0.0.1:43127/plugins（文件管理 UI）；与 CLI 共用 LIFEOS_PLUGIN_HOME，不需要额外依赖。仅本地回环，禁止公网及反代。
 
 - PR #6 本机 Web 管理 CI 已通过。静态启停状态保存在既有私有插件收据中；旧记录默认停用。CI 独立安装固定版本 Playwright 1.56.1 与 Chromium，应用依赖和锁文件不变；首次浏览器 CI 待确认。
 

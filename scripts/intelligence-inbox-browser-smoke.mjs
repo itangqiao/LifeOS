@@ -8,7 +8,7 @@ import {buildDailyDigest} from '../plugins/ai-intelligence/src/daily-digest.ts';
 import {makeProductAttempt} from '../plugins/ai-intelligence/src/product-history.ts';
 import {fixtureWithChatGPT} from '../tests/fixtures/ai-release-fixture.ts';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
-const base='http://127.0.0.1:3000',root=process.env.LIFEOS_PLUGIN_HOME,id='ai.intelligence';
+const base='http://127.0.0.1:43127',root=process.env.LIFEOS_PLUGIN_HOME,id='ai.intelligence';
 assert.ok(root&&process.argv[2]);
 const m=new FilesystemSupervisor(root);
 assert.equal((await fetch(base+'/api/intelligence-inbox')).status,403);
