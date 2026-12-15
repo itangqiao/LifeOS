@@ -25,12 +25,23 @@ try{
   await a.goto(base);
   const seed=JSON.stringify({note:'existing note',tasks:[{id:'existing-task',text:'existing task',day:'2026-12-13',done:false}],goals:[],links:[],city:''});
   await a.evaluate(({key,seed})=>localStorage.setItem(key,seed),{key,seed});
+  await shared.addInitScript(key=>{
+   window.dashboardAccess=[];
+   for(const method of ['getItem','setItem','removeItem','clear']){
+    const original=Storage.prototype[method];
+    Storage.prototype[method]=function(...args){
+     if(this===localStorage&&(method==='clear'||args[0]===key))window.dashboardAccess.push(method);
+     return original.apply(this,args);
+    };
+   }
+  },key);
   await Promise.all([a.reload(),b.goto(base)]);
   for(const page of [a,b]){
    const panel=page.getByRole('region',{name:'生活仪表盘'});
    await panel.getByRole('progressbar',{name:'今年'}).waitFor();
    assert.deepEqual(await panel.locator('.life-widget').evaluateAll(items=>items.map(item=>item.getAttribute('aria-label'))),['时间进度']);
    assert.equal(await panel.getByRole('progressbar').count(),4);
+   assert.deepEqual(await page.evaluate(()=>window.dashboardAccess),[]);
    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),seed);
   }
  }finally{await shared.close();}
