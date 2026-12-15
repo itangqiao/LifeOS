@@ -18,6 +18,7 @@ export async function verifyInstallReceipts(browser, origin) {
 
 async function checkInstallReceipts(page, origin) {
   page.setDefaultTimeout(6000);
+  await page.addInitScript(() => localStorage.setItem('lifeos-theme', 'light'));
   const manifest={apiVersion:1,resources:[],capabilities:[],id:'demo.fixture',name:'示例',version:'1.0.0',kind:'native',dependencies:[],entrypoints:{ui:'dist/index.html'}};
   let selected,live,mode,writes,reads;
   const unexpected=[];
@@ -65,6 +66,7 @@ async function checkInstallReceipts(page, origin) {
     live=undefined;writes=0;reads=0;
     await page.goto(origin+'/plugins');
     await page.locator('#installed-plugins table').waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
     await catalog.click();
     await choose(manifest.id);
     await submit.click();
