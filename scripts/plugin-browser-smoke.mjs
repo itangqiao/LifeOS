@@ -1,3 +1,5 @@
+import {verifyInstallReceipts} from './install-receipt-browser-smoke.mjs';
+import {verifyPluginCenterSync} from '../tests/browser/plugin-center-sync.mjs';
 import { execFileSync as runFixtureRefresh } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -17,6 +19,9 @@ try{
  const control=await fetch('http://127.0.0.1:3002/blocked-plugin-resource.png');
  assert.equal(control.status,200);await control.arrayBuffer();assert.equal(received,1);received=0;
  browser=await chromium.launch({headless:true});
+ // Reuse this browser, with separate contexts and intercepted transport.
+ await verifyInstallReceipts(browser, 'http://127.0.0.1:3000');
+ await verifyPluginCenterSync(browser, 'http://127.0.0.1:3000');
  const session=await browser.newContext({viewport:{width:1440,height:900},colorScheme:'light'});
  const page=await session.newPage();
  async function openAdvanced(label){const routes={'服务管理':'settings&section=services','交付协调':'settings&section=delivery','动态工具':'settings&section=managed','权限审批':'settings&section=approvals','运行记录':'audit&section=runs','卸载事务':'audit&section=removal','业务任务':'audit&section=tasks'};if(new URL(page.url()).pathname==='/plugins'){const disclosure=page.locator('details.manager-help');if(await disclosure.getAttribute('open')===null)await disclosure.locator('summary').click();await disclosure.getByRole('link',{name:label,exact:true}).click();await page.waitForURL('**/?page='+routes[label]);}else await page.goto('http://127.0.0.1:3000/?page='+routes[label]);}

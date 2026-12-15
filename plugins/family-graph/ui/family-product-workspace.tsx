@@ -69,7 +69,7 @@ export default function FamilyProductWorkspace(){
  useEffect(()=>{if(drawerOpen)detailRef.current?.focus({preventScroll:true});},[drawerOpen]);
  useEffect(()=>{if(!drawerOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setDrawerOpen(false);lastCard.current?.focus({preventScroll:true});}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[drawerOpen]);
  const active=useRef(false),locked=useRef(false),epoch=useRef(0);
- function clear(){setDraft(null);setPlan(null);setSecret('');setBackup('');}
+ function clear(){dialogRef.current?.close();setDraft(null);setPlan(null);setSecret('');setBackup('');}
  function adopt(s:Snapshot){setData(s);setFocus(old=>s.family?.people.some(p=>p.id===old)?old:s.family?.focus??'');setSelected(old=>s.family?.people.some(p=>p.id===old)?old:s.family?.focus??'');}
  async function reload(){const s=snapshot(await request());if(active.current)adopt(s);return s;}
  useEffect(()=>{active.current=true;const e=++epoch.current;setBusy(true);
