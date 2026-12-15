@@ -3,7 +3,6 @@ import { useEffect,useState,useRef } from 'react';
 import Link from 'next/link';
 import {ProductSidebar} from './product-shell';
 import {ProductSkeleton,ProductStatus,ProductTabs} from './product-ui';
-import {PluginAppLinks} from './plugin-apps';
 import {AppInstallGuide} from './app-install-guide';
 import {useStaticServiceHealth} from '@/src/features/plugin-management/hooks/use-static-service-health';
 import UnifiedCatalog from './unified-catalog';
