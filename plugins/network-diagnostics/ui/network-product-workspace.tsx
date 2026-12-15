@@ -1,7 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import NetworkProduct from './network-product';
-import type {ProductRequest,ProductResult,StageEvent} from '@/plugins/network-diagnostics/src/product-probe';
+import type {ProductRequest,ProductResult,StageEvent} from '../src/product-probe';
 type State='preview'|'running'|'cancel-requested'|'cancelled'|'unconfirmed'|'completed'|'partial'|'failed';
 type Receipt={id:string;revision:string;request:ProductRequest;state:State;events:StageEvent[];result?:ProductResult};
 const key='lifeos.network.current-task.v1';

@@ -1,7 +1,7 @@
 'use client';
 import { usePluginWorkspace } from '@/src/features/plugin-management/hooks/use-plugin-workspace';
 import {enabledPluginApps} from '@/src/modules/plugin-apps';
-import IntelligenceProduct from './intelligence-product';
+import {IntelligenceProduct} from '@/plugins/ai-intelligence/ui';
 export default function IntelligenceHistoryPage(){
  const state=usePluginWorkspace();
  if(state.loading)return <div className="plugin-skeleton" aria-label="加载应用" aria-busy="true"><div/><div/><div/></div>;

@@ -1,8 +1,8 @@
 'use client';
 import {useMemo,useState} from 'react';
-import type {Family} from '@/plugins/family-graph/src/model';
-import {projectGraph} from '@/plugins/family-graph/src/projection';
-import {groupPedigreeRows,type PedigreeRow} from '../model/pedigree-groups';
+import type {Family} from '../src/model';
+import {projectGraph} from '../src/projection';
+import {groupPedigreeRows,type PedigreeRow} from '../src/pedigree-groups';
 import styles from './family-product-workspace.module.css';
 
 type FamilyConnectionsProps={

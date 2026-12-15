@@ -1,9 +1,9 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {Activity,CheckCircle2,CircleAlert,Clock3,Globe,Monitor,Network,Router} from 'lucide-react';
-import type {NetworkReport,Result} from '@/plugins/network-diagnostics/src/diagnostics';
-import type {Hop,TraceEvidence} from '@/plugins/network-diagnostics/src/route-trace';
-import type {ProductStage,StageEvent} from '@/plugins/network-diagnostics/src/product-probe';
+import type {NetworkReport,Result} from '../src/diagnostics';
+import type {Hop,TraceEvidence} from '../src/route-trace';
+import type {ProductStage,StageEvent} from '../src/product-probe';
 import styles from './network-visuals.module.css';
 import NetworkRegionEvidence from './network-region-evidence';
 

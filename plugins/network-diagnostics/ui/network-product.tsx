@@ -2,8 +2,8 @@
 import {useState} from 'react';
 import NetworkVisuals,{NetworkStages} from './network-visuals';
 import styles from './network-visuals.module.css';
-import type {ProductRequest,ProductResult,StageEvent} from '@/plugins/network-diagnostics/src/product-probe';
-import type {Result} from '@/plugins/network-diagnostics/src/diagnostics';
+import type {ProductRequest,ProductResult,StageEvent} from '../src/product-probe';
+import type {Result} from '../src/diagnostics';
 function evidence<T>(r:Result<T>,format:(x:T)=>string){return r.status==='ok'?'成功 · '+r.elapsedMs+' ms · '+format(r.value):(r.status==='failed'?'失败':'未确认')+' · '+r.reason+' · '+r.elapsedMs+' ms';}
 const labels={basic:'基础检测',proxy:'代理质量',route:'路由与地区探针'} as const;
 /** Host supplies an authorized transport and real receipts. Missing transport disables execution. */

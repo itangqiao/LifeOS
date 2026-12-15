@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import type {IntelligenceProductResponse} from '@/plugins/ai-intelligence/src/product-workspace';
+import type {IntelligenceProductResponse} from '../src/product-workspace';
 const topics=['ChatGPT','会员政策','Codex','OpenAI 模型'] as const;
 const sourceStates={first:'首次有效观测',changed:'索引变化',unchanged:'未发现索引变化',unavailable:'采集失败','not-collected':'未采集'};
 const precision={day:'公告日期',timestamp:'发布时间',observation:'观测时间'};

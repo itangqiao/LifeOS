@@ -3,7 +3,7 @@ import {useState,type ReactNode} from 'react';
 import type {ActivationSnapshot} from '@/src/supervisor/filesystem';
 import {useStaticServiceHealth} from '../hooks/use-static-service-health';
 import {ProductTabs} from '@/src/components/product-ui';
-import {WebdeckServiceControls} from '@/components/webdeck-service-controls';
+import {WebdeckServiceControls} from '@/plugins/webdeck/ui';
 import RuntimeRuns from './runtime-runs';
 import ManagedTools from './managed-tools';
 import PluginDeliveryCenter from './plugin-delivery-center';

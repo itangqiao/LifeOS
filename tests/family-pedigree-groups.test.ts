@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type {Link} from '../plugins/family-graph/src/model.ts';
-import {groupPedigreeRows,pedigreeSides,type PedigreeRow} from '../src/features/family/model/pedigree-groups.ts';
+import {groupPedigreeRows,pedigreeSides,type PedigreeRow} from '../plugins/family-graph/src/pedigree-groups.ts';
 
 const row=(id:string,generation:PedigreeRow['generation'],side:PedigreeRow['side']='core',birthYear?:number):PedigreeRow=>({
  id,name:id,generation,side,birthYear,confirmed:null,titles:[],status:'disconnected',path:[],comparison:{status:'uncertain',left:[],right:[]},

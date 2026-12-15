@@ -74,3 +74,18 @@ test('static edge and routing regressions are detected, not comments or own modu
   assert.equal(boundaries('plugins/example/src/a.ts', "import '../../other/private';").length, 1);
   assert.equal(boundaries('plugins/example/src/a.ts', "import '@/src/supervisor/filesystem';").length, 1);
 });
+
+test('business UI entry points stay public and independent of host internals', () => {
+  const plugins = ['family-graph', 'ai-intelligence', 'webdeck', 'network-diagnostics'];
+  const workspace = 'src/features/plugin-management/components/plugin-workspace.tsx';
+  const edges = boundaries(workspace, readFileSync(workspace, 'utf8'));
+  for (const name of plugins) {
+    const ui = 'plugins/' + name + '/ui';
+    assert.ok(edges.includes(workspace + ' load ' + ui), name);
+    const files = execFileSync('git', ['ls-files','-z','--',ui], {encoding:'utf8'}).split('\0');
+    assert.ok(files.includes(ui + '/index.ts'));
+    for (const file of files.filter(p => /\.[cm]?[jt]sx?$/.test(p))) {
+      assert.deepEqual(boundaries(file, readFileSync(file, 'utf8')), [], file);
+    }
+  }
+});

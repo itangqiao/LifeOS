@@ -8,8 +8,8 @@ export function classifyChanges(entries){
  if(!Array.isArray(entries)||!entries.length||entries.some(e=>!Array.isArray(e)||e.length!==2||!['A','M'].includes(e[0])||typeof e[1]!=='string'||!e[1]||e[1].includes('..')))return full;
  const paths=entries.map(e=>e[1]);
  const doc=p=>/^(?:AGENTS|README|ROADMAP|CHANGELOG)\.md$/.test(p)||/^docs\/[^\\\r\n]+\.md$/.test(p);
- const css=p=>['app/globals.css','components/network-visuals.module.css','src/features/plugin-management/components/plugin-delivery-center.module.css','src/features/plugin-management/components/plugin-lifecycle.module.css','src/features/plugin-management/components/plugin-workspace.module.css'].includes(p);
- const display=p=>['components/network-visuals.tsx','components/network-region-evidence.tsx'].includes(p);
+ const css=p=>['app/globals.css','plugins/network-diagnostics/ui/network-visuals.module.css','src/features/plugin-management/components/plugin-delivery-center.module.css','src/features/plugin-management/components/plugin-lifecycle.module.css','src/features/plugin-management/components/plugin-workspace.module.css'].includes(p);
+ const display=p=>['plugins/network-diagnostics/ui/network-visuals.tsx','plugins/network-diagnostics/ui/network-region-evidence.tsx'].includes(p);
  const delivery=paths.some(p=>/plugin-delivery|delivery-live-probe/.test(p)||p==='.github/workflows/ci.yml'||p.startsWith('src/supervisor/')||p.startsWith('packages/')||p==='package.json'||p==='pnpm-lock.yaml');
  if(paths.every(doc))return {level:'L1',kind:'docs',delivery:false};
  if(paths.every(p=>doc(p)||css(p)))return {level:'L1',kind:'visual',delivery};
