@@ -39,8 +39,10 @@ export async function verifyPluginCenterSync(browser, origin) {
       }
       return route.fulfill({ status: 404, json: {} });
     });
+    await other.evaluate(() => localStorage.setItem('lifeos-theme', 'light'));
     await page.goto(origin + '/plugins');
     await button('启用').waitFor();
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
     for (const success of [true, false]) {
       const before = reads;
       mutation = Promise.withResolvers();
