@@ -21,7 +21,7 @@ export default function KernelScheduleSettings(){
   }catch(e){if(alive.current){epoch.current++;clearConfirmation();setReadError(e instanceof Error?e.message:'调度查询失败');}}
   finally{reading.current=false;if(alive.current)setLoading(false);}
  }
- useEffect(()=>{alive.current=true;void load();const timer=setInterval(()=>void load(),5000);return()=>{alive.current=false;epoch.current++;clearInterval(timer);};},[]);
+ useEffect(()=>{alive.current=true;void load();return()=>{alive.current=false;epoch.current++;};},[]);
  async function post(body:unknown){
   const res=await fetch('/api/kernel-schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!res.ok)throw Error('调度操作未确认，请刷新并核查。');

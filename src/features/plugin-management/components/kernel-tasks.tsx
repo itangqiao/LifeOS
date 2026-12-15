@@ -21,7 +21,7 @@ export default function KernelTasks(){
   }catch(e){if(alive.current){setError(e instanceof Error?e.message:'查询失败');setPlan(null);setCancelId(null);}}
   finally{inflight.current=false;if(alive.current)setLoading(false);}
  }
- useEffect(()=>{alive.current=true;void load();const timer=setInterval(()=>void load(),5000);return()=>{alive.current=false;clearInterval(timer);};},[]);
+ useEffect(()=>{alive.current=true;void load();return()=>{alive.current=false;};},[]);
  async function post(body:unknown){
   const res=await fetch('/api/kernel-tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!res.ok)throw Error('任务操作未确认，请刷新状态后核查。');
@@ -50,7 +50,7 @@ export default function KernelTasks(){
  }
  const rows=data?.records.filter(r=>(filter==='all'||r.state===filter)&&('AI 情报刷新 '+(r.mode==='daily'?'AI 每日情报 ':'')+r.task+' '+r.id).toLowerCase().includes(query.trim().toLowerCase()))??[];
  return <section className="panel table-panel" aria-label="业务任务记录">
- <div className="toolbar"><div><h2>业务任务记录</h2><p className="muted">AI 情报刷新 · 本机操作 · 每 5 秒刷新</p></div><button className="btn" disabled={loading} onClick={()=>void load()}><RefreshCw size={15}/>刷新任务</button></div>
+ <div className="toolbar"><div><h2>业务任务记录</h2><p className="muted">AI 情报刷新 · 本机操作 · 按需刷新</p></div><button className="btn" disabled={loading} onClick={()=>void load()}><RefreshCw size={15}/>刷新任务</button></div>
  <KernelScheduleSettings/>
  <div className="toolbar"><button className="btn primary" disabled={!readHealthy||!data||data.locked||data.running>0||executing||preparing||!!plan} onClick={()=>void preview()}>发起情报刷新</button>{executing&&<span role="status">等待任务结果，请勿重复提交</span>}</div>
  {plan&&<div className="alert info"><strong>确认刷新 AI 情报</strong><p>采集官方来源并更新已启用的情报页面；当前版本已绑定。采集阶段可请求取消，提交阶段不可撤销。</p><button className="btn primary" disabled={!readHealthy||data?.locked||!!data?.running} onClick={()=>void execute()}>确认执行</button> <button className="btn" onClick={()=>setPlan(null)}>返回</button></div>}

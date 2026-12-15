@@ -218,7 +218,7 @@ try{
  // Actual workspace navigation: management state, home, direct route and disable in another tab.
  const appNav=page.getByRole('navigation',{name:'已启用应用'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor();
- const workspace=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ const workspace=await page.context().newPage(); // a real sibling tab shares same-origin storage
  await workspace.goto('http://127.0.0.1:3000/');await workspace.getByRole('radio',{name:'浅色主题'}).check();
  await workspace.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'Web smoke',exact:true}).click();
  const appFrame=workspace.locator('iframe[title="Web smoke 应用页面"]');
@@ -248,6 +248,12 @@ try{
  assert.equal(await image.evaluate(el=>el.naturalWidth),0);
  assert.equal(received,0,'CSP-blocked resource must never reach the destination server');
  assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,200);
+ const idleReads=[];
+ const observeIdle=request=>{if(request.method()==='GET'&&new URL(request.url()).pathname==='/api/plugins')idleReads.push(request.url());};
+ page.on('request',observeIdle);workspace.on('request',observeIdle);
+ await new Promise(resolve=>setTimeout(resolve,3400));
+ page.off('request',observeIdle);workspace.off('request',observeIdle);
+ assert.deepEqual(idleReads,[],'mounted plugin pages must not poll at idle');
  await row.getByRole('button',{name:'停用',exact:true}).click();
  await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor({state:'detached'});
