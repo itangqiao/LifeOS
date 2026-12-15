@@ -69,6 +69,13 @@ async function checkInstallReceipts(page, origin) {
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
     await catalog.click();
     await choose(manifest.id);
+    if(mode==='normal'){
+      await page.mouse.move(0,0);
+      const labelColor=() => submit.evaluate(el=>getComputedStyle(el).color);
+      const resting=await labelColor();
+      await submit.hover();
+      assert.equal(await labelColor(),resting,'a filled button must retain its contrasting label on hover');
+    }
     await submit.click();
     if(mode==='normal'){
       await page.getByText('已安装 demo.fixture').waitFor();
