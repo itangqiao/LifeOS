@@ -43,7 +43,7 @@ try{
    await w.getByRole('button',{name:'3D 关系图',exact:true}).click();await w.locator('canvas').waitFor();await capture(page,'family-3d');
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  await manager.setEnabled(id,false,(await manager.status()).token);await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
+  await manager.setEnabled(id,false,(await manager.status()).token);await page.reload();await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();
   await manager.setEnabled(id,true,(await manager.status()).token);
   console.log('HTTPS existing native workspace and disable gate passed',id);
  }

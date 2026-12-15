@@ -18,10 +18,8 @@ export function useStaticServiceHealth() {
   }, []);
   useEffect(() => {
     void refreshHealth();
-    const t = setInterval(() => void refreshHealth(), 15000);
     return () => {
       seq.current++;
-      clearInterval(t);
     };
   }, [refreshHealth]);
   return { health, refreshHealth };

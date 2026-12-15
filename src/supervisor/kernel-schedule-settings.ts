@@ -24,7 +24,9 @@ export async function observeScheduleSettings(root:string){
  const {grant,cron,timezone}=await inspectIntelligenceSchedule(root);
  let installation:'enabled'|'disabled'|'missing'|'unconfirmed'='unconfirmed',matches=false;
  try{
-  const records=await new FilesystemSupervisor(root).catalogWriteRecords();
+  // The schedule and workspace can mount together. Wait only for acquisition
+  // using the web catalog budget; never retry a grant or clear a peer lock.
+  const records=await new FilesystemSupervisor(root,undefined,undefined,500).catalogWriteRecords();
   const item=records.find(r=>r.source==='static'&&r.manifest.id==='ai.intelligence');
   installation=!item?'missing':item.desiredEnabled?'enabled':'disabled';
   matches=!!item&&!!grant&&item.revision===grant.revision&&item.desiredEnabled;

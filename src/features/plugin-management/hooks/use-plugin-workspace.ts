@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ActivationSnapshot } from '@/src/supervisor/filesystem';
 import type { ServiceHealth } from '@/src/supervisor/service-health';
 import { readWorkspace } from '../api/workspace';
+import { onPluginChange } from '../api/workspace-change';
 
 export type AppWorkspaceState = {
   snapshot: ActivationSnapshot | null;
@@ -11,17 +12,18 @@ export type AppWorkspaceState = {
   error: boolean;
 };
 const initial: AppWorkspaceState = { snapshot: null, health: null, loading: true, error: false };
-/** Poll while mounted, recheck on focus; only one request pair in flight.
+/** Refresh on entry, explicit action or a confirmed change in another tab.
  * A failed status read removes entries rather than serving stale eligibility. */
 export function usePluginWorkspace() {
   const [state, setState] = useState<AppWorkspaceState>(initial);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true,
-      busy = false;
+      busy = false, pending = false;
     let controller: AbortController | undefined;
     const refresh = async () => {
-      if (!active || busy) return;
+      if (!active) return;
+      if (busy) { pending = true; return; }
       busy = true;
       const request = new AbortController();
       controller = request;
@@ -36,17 +38,15 @@ export function usePluginWorkspace() {
         clearTimeout(timeout);
         controller = undefined;
         busy = false;
+        if (active && pending) { pending = false; void refresh(); }
       }
     };
     void refresh();
-    const timer = setInterval(() => void refresh(), 3000);
-    const focus = () => void refresh();
-    window.addEventListener('focus', focus);
+    const unsubscribe = onPluginChange(() => void refresh());
     return () => {
       active = false;
       controller?.abort();
-      clearInterval(timer);
-      window.removeEventListener('focus', focus);
+      unsubscribe();
     };
   }, [revision]);
   return {

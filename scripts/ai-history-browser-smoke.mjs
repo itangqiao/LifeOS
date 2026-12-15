@@ -78,6 +78,7 @@ try{
  const state=await (await fetch(base+'/api/plugins')).json();
  const changed=await fetch(base+'/api/plugins?action=activate',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({id:'ai.intelligence',enabled:false,token:state.token})});
  assert.equal(changed.status,200);assert.equal((await fetch(api)).status,403);assert.equal((await fetch(base+'/api/intelligence-inbox')).status,403);
+ await page.reload();
  await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor();assert.equal(await region.count(),0);
  console.log('Native AI history: invalid query, cross-site, busy archive/recovery and disable gate passed.');
 }finally{await browser.close();}

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { readFile,writeFile,access,rm,mkdir } from 'node:fs/promises';
+import { readFile,writeFile,access,rm,mkdir,watch } from 'node:fs/promises';
 const require=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'));
 const {chromium}=require('playwright');
 let received=0;
@@ -17,7 +17,8 @@ try{
  const control=await fetch('http://127.0.0.1:3002/blocked-plugin-resource.png');
  assert.equal(control.status,200);await control.arrayBuffer();assert.equal(received,1);received=0;
  browser=await chromium.launch({headless:true});
- const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ const session=await browser.newContext({viewport:{width:1440,height:900},colorScheme:'light'});
+ const page=await session.newPage();
  async function openAdvanced(label){const routes={'服务管理':'settings&section=services','交付协调':'settings&section=delivery','动态工具':'settings&section=managed','权限审批':'settings&section=approvals','运行记录':'audit&section=runs','卸载事务':'audit&section=removal','业务任务':'audit&section=tasks'};if(new URL(page.url()).pathname==='/plugins'){const disclosure=page.locator('details.manager-help');if(await disclosure.getAttribute('open')===null)await disclosure.locator('summary').click();await disclosure.getByRole('link',{name:label,exact:true}).click();await page.waitForURL('**/?page='+routes[label]);}else await page.goto('http://127.0.0.1:3000/?page='+routes[label]);}
 
  await page.goto('http://127.0.0.1:3000/plugins');
@@ -218,7 +219,7 @@ try{
  // Actual workspace navigation: management state, home, direct route and disable in another tab.
  const appNav=page.getByRole('navigation',{name:'已启用应用'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor();
- const workspace=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ const workspace=await session.newPage(); // a real sibling tab shares same-origin storage
  await workspace.goto('http://127.0.0.1:3000/');await workspace.getByRole('radio',{name:'浅色主题'}).check();
  await workspace.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'Web smoke',exact:true}).click();
  const appFrame=workspace.locator('iframe[title="Web smoke 应用页面"]');
@@ -248,6 +249,12 @@ try{
  assert.equal(await image.evaluate(el=>el.naturalWidth),0);
  assert.equal(received,0,'CSP-blocked resource must never reach the destination server');
  assert.equal((await fetch('http://127.0.0.1:3001/view/ci.web')).status,200);
+ const idleReads=[];
+ const observeIdle=request=>{if(request.method()==='GET'&&new URL(request.url()).pathname==='/api/plugins')idleReads.push(request.url());};
+ page.on('request',observeIdle);workspace.on('request',observeIdle);
+ await new Promise(resolve=>setTimeout(resolve,3400));
+ page.off('request',observeIdle);workspace.off('request',observeIdle);
+ assert.deepEqual(idleReads,[],'mounted plugin pages must not poll at idle');
  await row.getByRole('button',{name:'停用',exact:true}).click();
  await row.getByText('已停用',{exact:true}).waitFor();await iframe.waitFor({state:'detached'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor({state:'detached'});
@@ -312,6 +319,7 @@ try{
   const schedulePost=body=>fetch(scheduleUrl,{method:'POST',headers:{Origin:'http://127.0.0.1:3000','Content-Type':'application/json'},body:JSON.stringify(body)});
   const scheduleButton=schedulePanel.getByRole('button',{name:'授权每日情报',exact:true});
   await schedulePanel.getByText('未授权',{exact:true}).waitFor();
+  await schedulePanel.getByText('已启用',{exact:true}).waitFor();
   assert.equal((await fetch(scheduleUrl,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json'},body:'{"action":"preview"}'})).status,403);
   assert.equal((await schedulePost({action:'start-worker',command:'whoami'})).status,400);
   await scheduleButton.click();
@@ -360,7 +368,17 @@ try{
   try{
    await taskPanel.getByRole('button',{name:'发起情报刷新'}).click();
    cancelledReply=taskRunReply();
-   await taskPanel.getByRole('button',{name:'确认执行'}).click();
+   // The POST stays open during collection. Observe the next atomic receipt,
+   // then request the running state once through the real manual refresh.
+   const collecting=async()=>{
+    const dir=join(process.env.LIFEOS_PLUGIN_HOME,'.kernel-tasks');
+    for await(const event of watch(dir,{signal:AbortSignal.timeout(10000)})){
+     if(event.filename?.endsWith('.json'))return;
+    }
+    throw Error('task receipt watcher closed before publication');
+   };
+   await Promise.all([collecting(),taskPanel.getByRole('button',{name:'确认执行'}).click()]);
+   await taskPanel.getByRole('button',{name:'刷新任务',exact:true}).click();
    const cancelButton=taskPanel.getByRole('button',{name:'取消任务',exact:true});
    await cancelButton.waitFor({timeout:10000});
    const during=await taskState(),running=during.records.find(x=>x.state==='running');
