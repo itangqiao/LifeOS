@@ -1,18 +1,18 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Table2,GitFork,Users,Plus,Settings2,Search} from 'lucide-react';
-import {parseFamily,queryPair,memoizeCalculator,type Family,type Person,type Sex,type Link,type ParentType} from '@/plugins/family-graph/src/model';
-import {projectPedigree} from '@/plugins/family-graph/src/pedigree';
-import {groupPedigreeRows,pedigreeSides as sides,type PedigreeRow} from '../model/pedigree-groups';
+import {parseFamily,queryPair,memoizeCalculator,type Family,type Person,type Sex,type Link,type ParentType} from '../src/model';
+import {projectPedigree} from '../src/pedigree';
+import {groupPedigreeRows,pedigreeSides as sides,type PedigreeRow} from '../src/pedigree-groups';
 import FamilyConnections from './family-connections';
-import {compareRelationDialect,searchDialect,SOURCES,type Region} from '@/plugins/family-graph/src/dialect';
-import relationship from '@/plugins/family-graph/vendor/relationship.min.mjs';
+import {compareRelationDialect,searchDialect,SOURCES,type Region} from '../src/dialect';
+import relationship from '../vendor/relationship.min.mjs';
 import styles from './family-product-workspace.module.css';
 import FamilyKinshipCalculator from './family-kinship-calculator';
 import FamilyThreeGraph from './family-three-graph';
 import {Box as CubeIcon} from 'lucide-react';
 import {X} from 'lucide-react';
-import {recordedParents,siblingPatch} from '@/plugins/family-graph/src/relative-entry';
+import {recordedParents,siblingPatch} from '../src/relative-entry';
 
 type Snapshot={installationRevision:string;version:string|null;family:Family|null};
 type Scope='all'|'modern'|'historical';

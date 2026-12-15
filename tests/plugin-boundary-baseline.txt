@@ -1,15 +1,6 @@
 app/api/family-archive/route.ts load plugins/family-graph/src/resource-port
 app/api/network-task/route.ts load plugins/network-diagnostics/src/product-probe
-components/network-product-workspace.tsx type plugins/network-diagnostics/src/product-probe
-components/network-product.tsx type plugins/network-diagnostics/src/diagnostics
-components/network-product.tsx type plugins/network-diagnostics/src/product-probe
-components/network-region-evidence.tsx type plugins/network-diagnostics/src/asn-evidence
-components/network-region-evidence.tsx type plugins/network-diagnostics/src/diagnostics
-components/network-region-evidence.tsx type plugins/network-diagnostics/src/globalping
-components/network-visuals.tsx type plugins/network-diagnostics/src/diagnostics
-components/network-visuals.tsx type plugins/network-diagnostics/src/product-probe
-components/network-visuals.tsx type plugins/network-diagnostics/src/route-trace
-components/webdeck-entry.tsx load plugins/webdeck/ui/NativeWorkspace
+app/apps/ai.intelligence/inbox/page.tsx load plugins/ai-intelligence/ui
 plugins/ai-intelligence/src/refresh.ts load src/supervisor/filesystem.ts
 plugins/family-graph/browser-smoke.mjs load src/supervisor/filesystem.ts
 plugins/family-graph/browser-smoke.mjs load src/supervisor/static-origin.ts
@@ -30,28 +21,19 @@ plugins/webdeck/server/native-runtime.mjs load src/supervisor/https-host.mjs
 plugins/webdeck/server/native-runtime.mjs load src/supervisor/webdeck-control-server.mjs
 plugins/webdeck/server/repository.ts type src/supervisor/database-transaction.ts
 src/builtin-ui/policy.ts literal id: 'knowledge.reading'
-src/features/family/components/family-connections.tsx load plugins/family-graph/src/projection
-src/features/family/components/family-connections.tsx type plugins/family-graph/src/model
-src/features/family/components/family-kinship-calculator.tsx load plugins/family-graph/src/kinship-calculator
-src/features/family/components/family-kinship-calculator.tsx type plugins/family-graph/src/dialect
-src/features/family/components/family-product-workspace.tsx load plugins/family-graph/src/dialect
-src/features/family/components/family-product-workspace.tsx load plugins/family-graph/src/model
-src/features/family/components/family-product-workspace.tsx load plugins/family-graph/src/pedigree
-src/features/family/components/family-product-workspace.tsx load plugins/family-graph/src/relative-entry
-src/features/family/components/family-product-workspace.tsx load plugins/family-graph/vendor/relationship.min.mjs
-src/features/family/components/family-three-graph.tsx load plugins/family-graph/src/g3d-adapter.mjs
-src/features/family/components/family-three-graph.tsx load plugins/family-graph/src/three-projection
-src/features/family/components/family-three-graph.tsx type plugins/family-graph/src/g3d-adapter.mjs
-src/features/family/components/family-three-graph.tsx type plugins/family-graph/src/model
-src/features/family/components/family-three-graph.tsx type plugins/family-graph/src/pedigree
-src/features/family/model/pedigree-groups.ts type plugins/family-graph/src/model.ts
-src/features/family/model/pedigree-groups.ts type plugins/family-graph/src/pedigree.ts
-src/features/intelligence/components/intelligence-product.tsx type plugins/ai-intelligence/src/product-workspace
+src/features/intelligence/components/intelligence-history-page.tsx load plugins/ai-intelligence/ui
 src/features/plugin-management/components/app-install-guide.tsx literal ['webdeck.bookmarks', 'knowledge.reading']
+src/features/plugin-management/components/app-install-guide.tsx load plugins/webdeck/ui
+src/features/plugin-management/components/plugin-admin-tools.tsx load plugins/webdeck/ui
 src/features/plugin-management/components/plugin-apps.tsx literal 'knowledge.reading': BookOpen
 src/features/plugin-management/components/plugin-center.tsx literal ['webdeck.bookmarks', 'knowledge.reading']
 src/features/plugin-management/components/plugin-center.tsx literal r.id === 'knowledge.reading'
+src/features/plugin-management/components/plugin-workspace.tsx load plugins/ai-intelligence/ui
+src/features/plugin-management/components/plugin-workspace.tsx load plugins/family-graph/ui
+src/features/plugin-management/components/plugin-workspace.tsx load plugins/network-diagnostics/ui
+src/features/plugin-management/components/plugin-workspace.tsx load plugins/webdeck/ui
 src/modules/plugin-apps.ts literal id: 'knowledge.reading'
+src/modules/webdeck-readiness.ts type plugins/webdeck/core/service-contract.ts
 src/server/http/plugin-dispatch.ts load plugins/knowledge-reading/server/notes-http
 src/server/http/plugin-dispatch.ts load plugins/knowledge-reading/server/transcribe-http
 src/server/http/plugin-dispatch.ts load plugins/knowledge-reading/server/transcribe-task-http
@@ -83,3 +65,4 @@ src/supervisor/kernel-intelligence-task.ts type plugins/ai-intelligence/src/rele
 src/supervisor/kernel-network-task.ts load plugins/network-diagnostics/src/product-probe.ts
 src/supervisor/kernel-schedule-authority.ts type plugins/ai-intelligence/src/releases.ts
 src/supervisor/kernel-scheduled-task.ts type plugins/ai-intelligence/src/releases.ts
+src/supervisor/webdeck-control.ts type plugins/webdeck/core/service-contract.ts

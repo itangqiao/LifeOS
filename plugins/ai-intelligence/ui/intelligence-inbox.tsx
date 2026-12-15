@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import {Inbox,RefreshCw,Search} from 'lucide-react';
 import Link from 'next/link';
-import type {IntelligenceInboxView} from '@/src/supervisor/intelligence-inbox-view';
+import type {IntelligenceInboxView} from '../src/local-inbox';
 const size=30;
 export default function IntelligenceInbox(){
  const [data,setData]=useState<IntelligenceInboxView|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0);

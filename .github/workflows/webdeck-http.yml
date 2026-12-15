@@ -2,7 +2,7 @@ name: WebDeck W1 authenticated HTTPS
 on:
   pull_request:
     branches: [main]
-    paths: ['plugins/webdeck/**','plugins/webdeck/runtime/**','tests/fixtures/webdeck-browser/**','src/supervisor/https-host.mjs','scripts/lifeos.mjs','src/supervisor/webdeck-control-server.mjs','components/webdeck-entry.tsx','src/modules/webdeck-entry.ts','app/api/webdeck/entry/route.ts','.github/workflows/webdeck-http.yml']
+    paths: ['plugins/webdeck/**','plugins/webdeck/runtime/**','tests/fixtures/webdeck-browser/**','src/supervisor/https-host.mjs','scripts/lifeos.mjs','src/supervisor/webdeck-control-server.mjs','src/modules/webdeck-readiness.ts','src/modules/webdeck-entry.ts','app/api/webdeck/entry/route.ts','.github/workflows/webdeck-http.yml']
   workflow_dispatch:
 permissions:
   contents: read

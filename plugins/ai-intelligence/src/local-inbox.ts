@@ -79,3 +79,9 @@ export function renderLocalInbox(rows:readonly Receipt[]){
  return '<section id="intelligence-inbox" aria-label="本地情报收件箱"><h2>本地情报收件箱</h2><p class="muted">已写入本地收件箱 '+rows.length+' 条 · 最近 30 条 · 独立于人工确认状态及外部通知。</p>'+
  (visible.length?'<details open><summary>查看已入箱情报</summary>'+visible.map(r=>'<article><small>'+esc(r.day)+' · '+esc(r.candidate.event.source)+'</small><p><strong>'+esc(r.candidate.event.title)+'</strong></p><small>入箱时间（UTC）：'+esc(r.publishedAt)+'</small></article>').join('')+'</details>':'<p class="muted">暂无已入箱情报。</p>')+'</section>';
 }
+
+// Public response contains display fields only, never the complete archive receipt.
+export function projectInbox(initialized: boolean, rows: readonly InboxReceipt[]) {
+  return {initialized,checkedAt:new Date().toISOString(),rows:rows.map(r=>({id:r.candidate.id,day:r.day,source:r.candidate.event.source,title:r.candidate.event.title,kind:r.candidate.event.kind,date:r.candidate.event.date,precision:r.candidate.event.precision,publishedAt:r.publishedAt}))};
+}
+export type IntelligenceInboxView = ReturnType<typeof projectInbox>;

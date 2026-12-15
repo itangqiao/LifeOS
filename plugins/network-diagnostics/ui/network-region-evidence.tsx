@@ -1,7 +1,7 @@
 'use client';
-import type {NetworkReport} from '@/plugins/network-diagnostics/src/diagnostics';
-import type {AsnHop} from '@/plugins/network-diagnostics/src/asn-evidence';
-import type {RemoteProbe} from '@/plugins/network-diagnostics/src/globalping';
+import type {NetworkReport} from '../src/diagnostics';
+import type {AsnHop} from '../src/asn-evidence';
+import type {RemoteProbe} from '../src/globalping';
 import styles from './network-visuals.module.css';
 type Open=(d:{title:string;value:unknown})=>void;
 const probeStatus:Record<RemoteProbe['status'],string>={finished:'采集返回',failed:'失败',offline:'离线','in-progress':'未完成',invalid:'响应无效'};

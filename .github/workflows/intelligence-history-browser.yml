@@ -8,6 +8,7 @@ on:
       - 'app/apps/ai.intelligence/history/**'
       - 'app/api/intelligence-history/**'
       - 'src/features/intelligence/**'
+      - 'plugins/ai-intelligence/ui/**'
       - 'src/supervisor/intelligence-history-view.ts'
       - 'plugins/ai-intelligence/src/product-workspace.ts'
       - 'scripts/ai-history-browser-*'

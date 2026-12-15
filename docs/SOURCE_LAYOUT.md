@@ -36,7 +36,7 @@
 
 插件管理页面、应用导航、安装引导、任务和审计视图归入 `src/features/plugin-management/components/`，同域请求和状态分别从 `api/` 和 `hooks/` 导入。公共 UI 直接引用 `src/components/product-ui.tsx`，宿主外壳直接引用 `src/shell/components/product-shell.tsx`。
 
-根 `components/` 只保留情报、家谱、网络诊断和 WebDeck 的 11 个在迁文件。新增业务实现归属对应插件。迁移后同步缩减 `tests/source-placement.test.ts` 的名单，检查插件边界、样式和 CI 路径。根 `.gitignore` 已覆盖各层 `.DS_Store`，目录测试阻止它进入 Git index；Finder 仍可能本地生成该文件。
+根 `components/` 已退役，目录测试拒绝在此新增受版本控制的文件。家谱、网络诊断、情报和 WebDeck 的业务视图与样式由各自的 `plugins/<plugin>/ui/` 管理。宿主通过各自的 `ui/index.ts` 引用视图。宿主负责启用状态、导航和 WebDeck 地址检查，插件 UI 不得导入宿主内部实现。WebDeck 的状态类型放在 `plugins/webdeck/core/service-contract.ts`。根 `.gitignore` 已覆盖各层 `.DS_Store`，目录测试阻止它进入 Git index；Finder 仍可能本地生成该文件。
 
 `pnpm test` 会验证 App Router 目录、业务特性分层、共享 UI 边界、遗留清单和 Finder 元数据；业务 CI 的路径过滤包含新目录。移动现有代码时须同时核对 URL、权限、测试/CI 路径以及部署脚本，不能只检查 import 通过。
 

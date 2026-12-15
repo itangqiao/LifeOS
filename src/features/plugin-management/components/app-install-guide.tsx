@@ -1,7 +1,7 @@
 'use client';
-import {WebdeckLaunch} from '@/components/webdeck-readiness';
+import {WebdeckLaunch, WebdeckServiceControls} from '@/plugins/webdeck/ui';
+import {probeWebdeck} from '@/src/modules/webdeck-readiness';
 import {useEffect,useState} from 'react';
-import {WebdeckServiceControls} from '@/components/webdeck-service-controls';
 import Link from 'next/link';
 import {Copy,Package,Terminal} from 'lucide-react';
 import {businessAppRecipes,businessAppState,pluginAppHref} from '@/src/modules/plugin-apps';
@@ -59,7 +59,7 @@ export function AppInstallGuide({snapshot,manager=false,onInstallBuiltin,onUpgra
   </>:<p className="muted" role="status">{entry?'内置版本 '+entry.availableVersion+' · '+(entry.installedVersion?'已安装 '+entry.installedVersion:'未安装'):token?'正在读取内置目录…':'等待插件状态确认'}</p>)}
   {manager&&mode==='all'&&r.id==='webdeck.bookmarks'&&builtin?.canUpgrade&&onUpgradeBuiltin&&<button className="btn primary" disabled={busy||builtin.token!==token} onClick={()=>onUpgradeBuiltin({id:builtin.id,token:builtin.token,sha256:builtin.sha256})}>更新网页收藏</button>}
   {manager&&mode==='all'&&r.id==='webdeck.bookmarks'&&builtin?.canRollback&&onRollbackBuiltin&&<button className="btn" disabled={busy||builtin.token!==token||!builtin.rollbackSha256} onClick={()=>{if(builtin.rollbackSha256)onRollbackBuiltin({id:builtin.id,token:builtin.token,sha256:builtin.rollbackSha256});}}>回滚网页收藏注册包至 0.1.0</button>}
-  {manager&&state==='missing'&&trusted&&onInstallBuiltin?<button className="btn primary" disabled={busy||!entry||entry.token!==token} onClick={()=>{if(entry)onInstallBuiltin({id:entry.id,token:entry.token,sha256:entry.sha256});}}>一键安装{r.name}</button>:state==='ready'?(r.id==='webdeck.bookmarks'?<WebdeckLaunch key={token}/>:<Link className="btn primary" href={pluginAppHref(r.id)}>打开应用</Link>):manager&&state!=='missing'&&onManage?<button className="btn" onClick={onManage}>查看安装状态</button>:manager?<a className="btn" href={state==='missing'?'#install-local-plugin':'#installed-plugins'}>{state==='missing'?'导入安装包':'查看安装状态'}</a>:<Link className="btn" href={'/plugins#'+(state==='missing'?'install-guide':'installed-plugins')}>{state==='missing'?'安装引导':'管理应用'}</Link>}
+  {manager&&state==='missing'&&trusted&&onInstallBuiltin?<button className="btn primary" disabled={busy||!entry||entry.token!==token} onClick={()=>{if(entry)onInstallBuiltin({id:entry.id,token:entry.token,sha256:entry.sha256});}}>一键安装{r.name}</button>:state==='ready'?(r.id==='webdeck.bookmarks'?<WebdeckLaunch key={token} probe={probeWebdeck} href={pluginAppHref(r.id)}/>:<Link className="btn primary" href={pluginAppHref(r.id)}>打开应用</Link>):manager&&state!=='missing'&&onManage?<button className="btn" onClick={onManage}>查看安装状态</button>:manager?<a className="btn" href={state==='missing'?'#install-local-plugin':'#installed-plugins'}>{state==='missing'?'导入安装包':'查看安装状态'}</a>:<Link className="btn" href={'/plugins#'+(state==='missing'?'install-guide':'installed-plugins')}>{state==='missing'?'安装引导':'管理应用'}</Link>}
   {manager&&mode==='all'&&r.id==='webdeck.bookmarks'&&<WebdeckServiceControls enabled={state==='ready'} locked={busy}/>}
   </div>;
  })}</div>{message&&<p role="status" className="muted">{message}</p>}</section>;

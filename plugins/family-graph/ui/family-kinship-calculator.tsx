@@ -1,7 +1,7 @@
 'use client';
 import {useMemo,useState} from 'react';
-import {calculateKinship,regionalKinship,relationKeys,kinshipPresets} from '@/plugins/family-graph/src/kinship-calculator';
-import type {Region} from '@/plugins/family-graph/src/dialect';
+import {calculateKinship,regionalKinship,relationKeys,kinshipPresets} from '../src/kinship-calculator';
+import type {Region} from '../src/dialect';
 import styles from './family-product-workspace.module.css';
 type Word=typeof relationKeys[number][1][number];
 export default function FamilyKinshipCalculator({region,compare,initialSex}:{region?:Region;compare?:Region;initialSex?:'male'|'female'|'unknown'}){

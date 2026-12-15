@@ -28,15 +28,9 @@ test('feature source sits under a real role; React hooks use use-*.ts',()=>{
  }
 });
 
-test('root components cannot grow outside known compatibility or active migration files',()=>{
- const pending=new Set([
-  'family-product-workspace.tsx',
-  'intelligence-inbox.tsx', 'intelligence-product.tsx',
-  'network-product-workspace.tsx', 'network-product.tsx', 'network-visuals.tsx',
-  'network-region-evidence.tsx', 'network-visuals.module.css',
-  'webdeck-entry.tsx', 'webdeck-readiness.tsx', 'webdeck-service-controls.tsx',
- ]);
- assert.deepEqual(files(path('components')).map(file=>relative(path('components'),file)).filter(file=>!pending.has(file)),[]);
+test('the retired root components directory has no tracked files',()=>{
+ const tracked=execFileSync('git',['ls-files','-z','--','components'],{cwd:root,encoding:'utf8'});
+ assert.equal(tracked,'');
 });
 
 test('generic shared UI depends on neither features nor server internals',()=>{

@@ -1,5 +1,5 @@
-import type {Family} from '../../../../plugins/family-graph/src/model.ts';
-import type {projectPedigree} from '../../../../plugins/family-graph/src/pedigree.ts';
+import type {Family} from './model.ts';
+import type {projectPedigree} from './pedigree.ts';
 
 export type PedigreeRow=ReturnType<typeof projectPedigree>[number];
 export const pedigreeSides=[['pat','父系'],['core','本家'],['mat','母系'],['inlaw','姻亲'],['unknown','待归类']] as const;

@@ -2,7 +2,7 @@ import {lstat,realpath} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {FilesystemSupervisor} from './filesystem.ts';
 import {withCatalogWriteLock} from './catalog-write-lock.ts';
-import {readLocalInbox} from '../../plugins/ai-intelligence/src/local-inbox.ts';
+import {projectInbox,readLocalInbox} from '../../plugins/ai-intelligence/src/local-inbox.ts';
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 async function privateDirectory(path:string){
  try{
@@ -21,7 +21,6 @@ export async function observeIntelligenceInbox(staticRoot:string){
   const root=join(await realpath(resolve(staticRoot)),'.kernel-daily'),inbox=join(root,'inbox');
   const initialized=await privateDirectory(root)&&await privateDirectory(inbox);
   const rows=initialized?await readLocalInbox(inbox):[];
-  return {initialized,checkedAt:new Date().toISOString(),rows:rows.map(r=>({id:r.candidate.id,day:r.day,source:r.candidate.event.source,title:r.candidate.event.title,kind:r.candidate.event.kind,date:r.candidate.event.date,precision:r.candidate.event.precision,publishedAt:r.publishedAt}))};
+  return projectInbox(initialized,rows);
  });
 }
-export type IntelligenceInboxView=Awaited<ReturnType<typeof observeIntelligenceInbox>>;

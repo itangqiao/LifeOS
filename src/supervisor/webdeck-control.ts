@@ -1,5 +1,5 @@
-export type WebdeckServiceState='unmanaged'|'configuration-required'|'stopped'|'starting'|'running'|'degraded'|'stopping'|'failed'|'unavailable';
-export type WebdeckServiceStatus={state:WebdeckServiceState;stage:string|null;missing:string[];checkedAt:string};
+import type {WebdeckServiceState, WebdeckServiceStatus} from '../../plugins/webdeck/core/service-contract.ts';
+export type {WebdeckServiceState, WebdeckServiceStatus};
 export async function webdeckControl(action:'status'|'start'|'stop'='status'):Promise<WebdeckServiceStatus>{
  const port=process.env.LIFEOS_WEBDECK_CONTROL_PORT,token=process.env.LIFEOS_WEBDECK_CONTROL_TOKEN;
  const unavailable=(state:WebdeckServiceState):WebdeckServiceStatus=>({state,stage:null,missing:[],checkedAt:new Date().toISOString()});
