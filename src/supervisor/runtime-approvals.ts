@@ -1,14 +1,13 @@
 import { createHash,randomUUID } from 'node:crypto';
 import { mkdir,lstat,realpath,readFile,writeFile,rename,rm,readdir } from 'node:fs/promises';
 import { join,resolve } from 'node:path';
-import { parseManifest } from '../../packages/plugin-sdk/src/index.ts';
+import { approvalManifestHash, matchesActiveApproval } from './managed-approval.ts';
 import { RunReceipts,assertNoUnresolvedRuns } from './run-receipts.ts';
 import { planOfflineRuntime,type RuntimeApproval } from './runtime-policy.ts';
 
 export type ApprovalRecord={schema:1;approvalId:string;approval:RuntimeApproval;manifestHash:string;state:'approved'|'revoked';updatedAt:string};
 const validId=(id:string)=>typeof id==='string'&&id.length<=96&&id===id.trim()&&/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(id);
 const key=(id:string)=>{if(!validId(id))throw Error('invalid plugin ID');return createHash('sha256').update(id).digest('hex');};
-const hash=(manifest:unknown)=>createHash('sha256').update(JSON.stringify(parseManifest(manifest))).digest('hex');
 const missing=(e:unknown)=>(e as NodeJS.ErrnoException)?.code==='ENOENT';
 function parseRecord(raw:unknown):ApprovalRecord{
  const r=raw as ApprovalRecord,a=r?.approval;
@@ -47,7 +46,7 @@ export class RuntimeApprovals{
   return this.locked(async root=>{
    const old=await this.read(root,p.pluginId);
    if(old?.state==='approved')throw Error('existing approval must be revoked before replacement');
-   const record:ApprovalRecord={schema:1,approvalId:randomUUID(),approval,manifestHash:hash(manifest),state:'approved',updatedAt:new Date().toISOString()};
+   const record:ApprovalRecord={schema:1,approvalId:randomUUID(),approval,manifestHash:approvalManifestHash(manifest),state:'approved',updatedAt:new Date().toISOString()};
    await this.write(root,record);return record;
   });
  }
@@ -96,7 +95,7 @@ export class RuntimeApprovals{
   const p=planOfflineRuntime(manifest,input);
   return this.locked(async root=>{
    const record=await this.read(root,p.pluginId);
-   if(!record||record.state!=='approved'||record.approval.version!==p.version||record.approval.image!==p.image||record.approval.profile!==p.profile||record.manifestHash!==hash(manifest))throw Error('matching active operator approval required');
+   if(!record||!matchesActiveApproval(record,manifest,p))throw Error('matching active operator approval required');
    return fn(record);
   });
  }

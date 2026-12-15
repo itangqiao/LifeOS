@@ -1,8 +1,9 @@
 import { resolve } from 'node:path';
-import { createHash } from 'node:crypto';
-import { validateManifestSet,parseManifest } from '../../packages/plugin-sdk/src/index.ts';
+import { managedApprovalStatus } from './managed-approval.ts';
+import { validateManifestSet } from '../../packages/plugin-sdk/src/index.ts';
 import { FilesystemSupervisor,type ActivationSnapshot } from './filesystem.ts';
-import { localManagedTools,type ManagedTool } from './managed-tools.ts';
+import { localManagedTools } from './managed-tools.ts';
+import { managedCatalogRecord,type ManagedTool } from './managed-registry.ts';
 import { localApprovals,type ApprovalRecord } from './runtime-approvals.ts';
 
 import type { CatalogEntry,CatalogSnapshot } from './catalog-impact.ts';
@@ -15,31 +16,25 @@ export function buildCatalog(staticStatus:ActivationSnapshot,managed:readonly Ma
  if(all.length>MAX_ENTRIES)throw Error('unified catalog exceeds 200 installed plugins');
  const ordered=validateManifestSet(all);
  const statics=new Map(staticStatus.statuses.map(s=>[s.manifest.id,s]));
- const tools=new Map(managed.map(r=>[r.manifest.id,r]));
  const current=new Map(approvals.map(r=>[r.approval.pluginId,r]));
+ const tools=new Map(managed.map(tool=>[tool.manifest.id,{
+  record:managedCatalogRecord(tool),approval:managedApprovalStatus(tool,current.get(tool.manifest.id))
+ }] as const));
  const children=new Map<string,string[]>(),dependents=new Map<string,string[]>();
  const add=(map:Map<string,string[]>,id:string,child:string)=>{const list=map.get(id)??[];list.push(child);map.set(id,list);};
  for(const m of ordered){
   if(m.parent)add(children,m.parent,m.id);
   for(const d of m.dependencies)add(dependents,d.id,m.id);
  }
- const approvalFor=(t:ManagedTool):NonNullable<CatalogEntry['approval']>=>{
-  const a=current.get(t.manifest.id);
-  if(!a)return 'missing';
-  if(a.approvalId!==t.approvalId)return 'changed';
-  if(a.state==='revoked')return 'revoked';
-  const manifestHash=createHash('sha256').update(JSON.stringify(parseManifest(t.manifest))).digest('hex');
-  return a.manifestHash===manifestHash&&a.approval.pluginId===t.manifest.id&&a.approval.version===t.manifest.version&&a.approval.image===t.approval.image&&a.approval.profile===t.approval.profile?'matched':'changed';
- };
  const draining=new Set(observation?.drainingIds??[]);
  const unresolved=new Set((observation?.receipts??[]).filter(r=>r.state!=='cleaned').map(r=>r.pluginId));
  const records:CatalogActivationRecord[]=ordered.map(m=>{
   const s=statics.get(m.id),t=tools.get(m.id);
   if(s)return {manifest:m,source:'static',revision:'observed',desiredEnabled:s.desiredEnabled};
   if(!t)throw Error('catalog installation missing');
-  const admission=approvalFor(t)!=='matched'||draining.has(m.id)||unresolved.has(m.id)?'blocked':
+  const admission=t.approval!=='matched'||draining.has(m.id)||unresolved.has(m.id)?'blocked':
    !observation||locks.managedLocked||locks.approvalLocked||observation.runtimeLocked?'unknown':'ready';
-  return {manifest:m,source:'managed',revision:t.installationId+':'+t.stateVersion,desiredEnabled:t.enabled,admission};
+  return {...t.record,admission};
  });
  const states=new Map(catalogEligibility(records).map(s=>[s.id,s]));
  const entries:CatalogEntry[]=ordered.map(m=>{
@@ -50,7 +45,7 @@ export function buildCatalog(staticStatus:ActivationSnapshot,managed:readonly Ma
    children:(children.get(m.id)??[]).sort(),dependents:(dependents.get(m.id)??[]).sort(),businessResources:m.resources.filter(r=>r.retention==='business').length};
   if(s)return {...common,source:'static',desiredEnabled:s.desiredEnabled,staticEffective:s.effective};
   if(!t)throw Error('catalog installation missing');
-  return {...common,source:'managed',desiredEnabled:t.enabled,approval:approvalFor(t),draining:observation?draining.has(m.id):undefined};
+  return {...common,source:'managed',desiredEnabled:t.record.desiredEnabled,approval:t.approval,draining:observation?draining.has(m.id):undefined};
  });
  return {entries,checkedAt:new Date().toISOString(),...locks,...(observation?{runtimeLocked:observation.runtimeLocked}:{})};
 }
