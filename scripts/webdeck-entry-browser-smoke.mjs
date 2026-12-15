@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';import {createRequire} from 'node:module
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
 const base='http://127.0.0.1:3000',browser=await chromium.launch({headless:true});
 try{
- const manager=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'}),home=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ const context=await browser.newContext({viewport:{width:1440,height:900},colorScheme:'light'});
+ const manager=await context.newPage(),home=await context.newPage();
  await manager.goto(base+'/?page=settings&section=services');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await manager.goto(base+'/plugins');await home.goto(base);await manager.getByRole('radio',{name:'浅色主题'}).check();await home.getByRole('radio',{name:'浅色主题'}).check();
  assert.equal((await fetch(base+'/api/webdeck/entry')).status,403);
  const catalog=await (await fetch(base+'/api/plugins?builtin=catalog')).json();assert.equal(catalog.entries.length,5);

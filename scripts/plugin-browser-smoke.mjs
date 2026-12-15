@@ -17,7 +17,8 @@ try{
  const control=await fetch('http://127.0.0.1:3002/blocked-plugin-resource.png');
  assert.equal(control.status,200);await control.arrayBuffer();assert.equal(received,1);received=0;
  browser=await chromium.launch({headless:true});
- const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ const session=await browser.newContext({viewport:{width:1440,height:900},colorScheme:'light'});
+ const page=await session.newPage();
  async function openAdvanced(label){const routes={'服务管理':'settings&section=services','交付协调':'settings&section=delivery','动态工具':'settings&section=managed','权限审批':'settings&section=approvals','运行记录':'audit&section=runs','卸载事务':'audit&section=removal','业务任务':'audit&section=tasks'};if(new URL(page.url()).pathname==='/plugins'){const disclosure=page.locator('details.manager-help');if(await disclosure.getAttribute('open')===null)await disclosure.locator('summary').click();await disclosure.getByRole('link',{name:label,exact:true}).click();await page.waitForURL('**/?page='+routes[label]);}else await page.goto('http://127.0.0.1:3000/?page='+routes[label]);}
 
  await page.goto('http://127.0.0.1:3000/plugins');
@@ -218,7 +219,7 @@ try{
  // Actual workspace navigation: management state, home, direct route and disable in another tab.
  const appNav=page.getByRole('navigation',{name:'已启用应用'});
  await appNav.getByRole('link',{name:'Web smoke',exact:true}).waitFor();
- const workspace=await page.context().newPage(); // a real sibling tab shares same-origin storage
+ const workspace=await session.newPage(); // a real sibling tab shares same-origin storage
  await workspace.goto('http://127.0.0.1:3000/');await workspace.getByRole('radio',{name:'浅色主题'}).check();
  await workspace.getByRole('navigation',{name:'已启用应用'}).getByRole('link',{name:'Web smoke',exact:true}).click();
  const appFrame=workspace.locator('iframe[title="Web smoke 应用页面"]');

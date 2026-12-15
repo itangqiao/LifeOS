@@ -241,6 +241,7 @@ try{
  assert.deepEqual(extraRequests,[],'regional and ASN result rendering must not initiate extra network requests or mutations');
  await page.unroute(receiptUrl); // Restore authoritative read before disable.
  await manager.setEnabled(id,false,(await manager.status()).token);
+ await page.reload();
  await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});
  assert.equal(await region.count(),0);
  assert.ok(!(await page.request.get(base+'/api/network-task?id='+plan.id)).ok());

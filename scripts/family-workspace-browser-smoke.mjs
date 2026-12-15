@@ -5,10 +5,11 @@ import {createRequire} from 'node:module';
 import {join} from 'node:path';
 import {readFile,mkdtemp,rm,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
+import {parseShellPort} from '../src/supervisor/shell-port.mjs';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
 import {encryptBackup} from '../plugins/family-graph/src/encrypted-backup.ts';
 const {chromium}=createRequire(join(process.env.LIFEOS_BROWSER_TOOLS,'package.json'))('playwright');
-const base='http://127.0.0.1:3000',id='family.graph',root=process.env.LIFEOS_PLUGIN_HOME;
+const base='http://127.0.0.1:'+parseShellPort(process.env.LIFEOS_SHELL_PORT),id='family.graph',root=process.env.LIFEOS_PLUGIN_HOME;
 assert.ok(root&&process.argv[2]&&process.env.LIFEOS_DATA_DIR,'isolated store required');
 assert.equal(root,join(process.env.LIFEOS_DATA_DIR,'plugin-store'));
 const manager=new FilesystemSupervisor(root,undefined,undefined,500),pkg=await readFile(process.argv[2]);
@@ -60,7 +61,9 @@ try{
  await edit(w,'虚构恢复前');await save(w);
  await w.getByLabel('恢复文件').setInputFiles(backup);await w.getByLabel('备份口令').fill(password);await w.getByRole('button',{name:'预检恢复'}).click();await w.getByRole('button',{name:'确认覆盖恢复'}).waitFor();await w.getByRole('button',{name:'确认覆盖恢复'}).click();await w.getByText('加密档案已恢复并重新读取。',{exact:true}).waitFor();
  const restored=await snap(page);assert.equal(restored.family.people.find(p=>p.id==='ego').name,'虚构更新本人');assert.equal(restored.family.people.length,2);
- await disable();await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});assert.equal(await scope(page).count(),0);assert.equal((await page.request.get(base+'/api/family-archive')).status(),403);
+ await other.close();
+ // A separate process changed state, so verify by explicit reopening, not polling.
+ await disable();await page.reload();await page.getByRole('heading',{name:'应用未启用或不可用'}).waitFor({timeout:15000});assert.equal(await scope(page).count(),0);assert.equal((await page.request.get(base+'/api/family-archive')).status(),403);
  await keep();installed=false;await manager.install(pkg);installed=true;await enable();w=await open(page);await w.locator('[data-person="ego"]').filter({hasText:'虚构更新本人'}).waitFor();assert.notEqual((await snap(page)).version,restored.version);
  // Purge only the explicitly isolated fictional store, through the real management UI.
  const manage=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});await manage.goto(base+'/plugins');await manage.getByRole('radio',{name:'浅色主题'}).check();
@@ -68,8 +71,14 @@ try{
  await row.getByRole('button',{name:'卸载',exact:true}).click();await manage.getByRole('button',{name:'下一步',exact:true}).click();
  await manage.getByRole('radio',{name:'彻底删除受影响插件的专属业务文件'}).check();
  const purge=manage.getByRole('button',{name:'确认卸载并删除数据',exact:true});assert.ok(await purge.isDisabled());
- await manage.getByLabel('输入插件 ID '+id+' 以二次确认删除').fill(id);await purge.click();await row.waitFor({state:'detached'});installed=false;
- await manager.install(pkg);installed=true;await enable();w=await open(page);await w.getByRole('button',{name:'新建我的家谱'}).waitFor();assert.equal((await snap(page)).family,null);await manage.close();
+ await manage.getByLabel('输入插件 ID '+id+' 以二次确认删除').fill(id);const purgeReceipt=manage.waitForResponse(r=>r.url()===base+'/api/plugins?action=uninstall'&&r.request().method()==='POST');
+ await purge.click();const purgeResponse=await purgeReceipt;assert.equal(purgeResponse.status(),200);
+ const removal=await purgeResponse.json();assert.ok(removal.purged.includes(id));
+ await row.waitFor({state:'detached'});installed=false;
+ // Hand off from browser mutation and its state reconciliation to the CLI.
+ await manage.locator('button[aria-label="刷新列表"]:enabled').waitFor();
+ await manage.close();
+ await manager.install(pkg);installed=true;await enable();w=await open(page);await w.getByRole('button',{name:'新建我的家谱'}).waitFor();assert.equal((await snap(page)).family,null);
  // A separate, explicitly fictional full pedigree on the isolated test store.
  // Use the production encrypted restore flow, not a mock or direct file write.
  const fixture={focus:'ego',people:[

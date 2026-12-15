@@ -12,9 +12,8 @@ const apps=[{id:'ai.intelligence',name:'AI 产品情报',file:process.argv[2],he
 assert.ok(apps.every(a=>a.file));
 const browser=await chromium.launch({headless:true});
 try{
- const manager=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
- const home=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
- const other=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});
+ const session=await browser.newContext({viewport:{width:1440,height:900},colorScheme:'light'});
+ const manager=await session.newPage(),home=await session.newPage(),other=await session.newPage();
  await manager.goto(base+'/?page=settings&section=services');await manager.getByText('页面服务就绪',{exact:true}).waitFor();await manager.goto(base+'/plugins');
  await home.goto(base);await other.goto(base+'/plugins');
  for(const p of [manager,home,other]){await p.getByRole('radio',{name:'浅色主题'}).check();await p.waitForFunction(()=>document.documentElement.dataset.theme==='light');}
@@ -150,7 +149,7 @@ try{
  await home.getByText('历史规划目录仅供查阅',{exact:false}).waitFor();
  assert.equal(await home.getByRole('switch').count(),0);assert.equal(await home.getByRole('button',{name:'安装登记',exact:true}).count(),0);
  // Native task UI remains subject to actual installed/effective status.
- const ai=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});await ai.goto(base+'/apps/'+apps[0].id);
+ const ai=await session.newPage();await ai.goto(base+'/apps/'+apps[0].id);
  await ai.getByRole('button',{name:'任务与每日调度',exact:true}).click();
  const aiTasks=ai.getByRole('region',{name:'业务任务记录'});await aiTasks.waitFor();
  const failHealth=route=>route.fulfill({status:503,contentType:'application/json',body:'{}'});
@@ -174,7 +173,7 @@ try{
  await row(manager,apps[0]).getByRole('button',{name:'启用',exact:true}).click();
  await aiTasks.waitFor({timeout:15000});await ai.close();
  // Explicitly observe a concurrent disable in an already-open app and management tab.
- const active=await browser.newPage({viewport:{width:1440,height:900},colorScheme:'light'});await active.goto(base+'/apps/'+apps[1].id);
+ const active=await session.newPage();await active.goto(base+'/apps/'+apps[1].id);
  await active.getByRole('region',{name:'网络诊断',exact:true}).waitFor();
  await row(manager,apps[1]).getByRole('button',{name:'停用',exact:true}).click();
  await row(other,apps[1]).getByText('已停用',{exact:true}).waitFor();
