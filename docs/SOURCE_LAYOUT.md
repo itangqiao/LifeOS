@@ -32,7 +32,7 @@
 | 数据访问、插件协调、安全和运行时权限 | `src/supervisor/`，不移入客户端组件 |
 | 测试、运维入口、源工作 | `tests/`、`scripts/`、`docs/workstreams/`；运维命令留在 `scripts/`，新浏览器测试按领域归至 `tests/browser/`；现有路径由对应 CI 逐批迁移。用户数据、秘密和运行产物不进 Git |
 
-例如：`app/page.tsx` → `src/features/home/components/workbench.tsx` → 仪表盘；便签、本地待办持久化在 `home/hooks/use-home-dashboard-storage.ts`，天气请求在 `home/api/weather.ts`，日期及持久化数据校验在 `home/model/dashboard.ts`。不创空目录、万能 `utils` 或没有复用价值的全局 store。
+例如：`app/page.tsx` → `src/features/home/components/workbench.tsx` → `time-progress-panel.tsx`。时间计算和天气兼容接口的城市清单在 `home/model/dashboard.ts`。旧记录的格式及并发保护模型仅供兼容检查，首页不再挂载持久化逻辑。不创空目录、万能 `utils` 或没有复用价值的全局 store。
 
 插件管理页面、应用导航、安装引导、任务和审计视图归入 `src/features/plugin-management/components/`，同域请求和状态分别从 `api/` 和 `hooks/` 导入。公共 UI 直接引用 `src/components/product-ui.tsx`，宿主外壳直接引用 `src/shell/components/product-shell.tsx`。
 

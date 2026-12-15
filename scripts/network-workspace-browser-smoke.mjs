@@ -46,7 +46,13 @@ try{
  // it again via Playwright/CDP has intermittently hung after response headers.
  // Assert the actual confirmed request and status, the application's own
  // successful response consumption, and the authoritative exact-ID receipt.
- const run=page.waitForResponse(r=>r.url()===base+'/api/network-task'&&r.request().method()==='POST'&&r.request().postDataJSON().action==='run',{timeout:180000});
+ const receiptUrl=base+'/api/network-task?id='+plan.id;
+ const observed=[];
+ let replied=false;
+ page.on('request',request=>{
+  if(request.method()==='GET'&&request.url()===receiptUrl)observed.push(replied?'after':'before');
+ });
+ const run=page.waitForResponse(r=>r.url()===base+'/api/network-task'&&r.request().method()==='POST'&&r.request().postDataJSON().action==='run',{timeout:180000}).then(response=>{replied=true;return response;});
  await confirm.click();const response=await run;
  assert.deepEqual(response.request().postDataJSON(),{action:'run',id:plan.id,confirm:plan.id});
  assert.equal(response.status(),200,'network runner rejected');
@@ -56,6 +62,7 @@ try{
  // matching terminal receipt is healthy. A failed POST must not be hidden.
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent?.trim()==='开始检测'&&!b.disabled),undefined,{timeout:30000});
  assert.equal(await region.getByText('执行响应未确认；请查看真实任务收据，不要重复提交。',{exact:true}).count(),0);
+ assert.deepEqual(observed,['after'],'read the authoritative receipt once, after the run response');
  stage('runner response received');
  const persisted=await page.request.get(base+'/api/network-task?id='+plan.id,{timeout:15000});
  assert.equal(persisted.status(),200);
@@ -107,8 +114,9 @@ try{
  ]};
  report.asn={checkedAt:report.checkedAt,lookupEnabled:false,eligible:0,queried:0,lookups:[],paths:[{label:'mtr IPv4',target:'192.0.2.8',hops:[{hop:1,ip:'192.0.2.1',asns:[],source:'unconfirmed',networks:[]}],recognized:[],commercialGrade:'unconfirmed',returnPath:'unconfirmed'},{label:'Globalping HK Fixture HK',target:'192.0.2.8',hops:[{hop:1,ip:'192.0.2.1',asns:[64512],source:'Globalping',networks:[]},{hop:2,ip:null,asns:[],source:'unconfirmed',networks:[]},{hop:3,ip:'192.0.2.8',asns:[64513,64514],source:'Globalping',networks:[]}],recognized:[],commercialGrade:'unconfirmed',returnPath:'unconfirmed'}]};
  let fixture={...receipt,events,result:{request:receipt.request,state:'completed',events,report}};
- const receiptUrl=base+'/api/network-task?id='+plan.id;
+ const refreshReceipt=()=>page.getByRole('button',{name:'重新读取任务收据',exact:true}).click();
  await page.route(receiptUrl,route=>route.fulfill({json:fixture}));
+ await refreshReceipt();
  await region.getByText('隔离测试样本',{exact:true}).first().waitFor();
  await resultTabs.getByRole('button',{name:'代理与多目标'}).click();
  await region.getByRole('heading',{name:'多目标检测矩阵'}).waitFor();
@@ -213,6 +221,7 @@ try{
  ]};
  const authorizedReport={...report,asn:{...report.asn,lookupEnabled:true,eligible:2,queried:2,lookups:lookupRows,paths:[localPath,...report.asn.paths.slice(1)]}};
  fixture={...fixture,request:authorizedRequest,result:{...fixture.result,request:authorizedRequest,report:authorizedReport}};
+ await refreshReceipt();
  await page.setViewportSize({width:1440,height:900});
  await resultTabs.getByRole('button',{name:'地区与 ASN'}).click();
  await asn.getByText('RIPEstat 已授权 · 查询 2 / 2',{exact:true}).waitFor();

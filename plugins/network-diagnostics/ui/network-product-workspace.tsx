@@ -25,33 +25,42 @@ function remember(id:string|null){try{if(id)sessionStorage.setItem(key,id);else 
  * evidence and stop mutations. All actual admission remains in the host route. */
 export default function NetworkProductWorkspace(){
  const [id,setId]=useState<string|null>(null),[data,setData]=useState<Receipt|null>(null),[healthy,setHealthy]=useState(false),[ready,setReady]=useState(false),[submitting,setSubmitting]=useState(false),[cancelBusy,setCancelBusy]=useState(false),[readError,setReadError]=useState(''),[actionError,setActionError]=useState('');
- const alive=useRef(false),plan=useRef<Receipt|null>(null),mutation=useRef(false),current=useRef<string|null>(null),reading=useRef(false);
- const read=useCallback(async(taskId:string,signal?:AbortSignal)=>{
-  if(reading.current)return;
-  reading.current=true;
-  try{
-   const res=await fetch('/api/network-task?id='+encodeURIComponent(taskId),{cache:'no-store',signal});
-   if(!res.ok)throw Error('当前任务暂不可读取，执行操作已暂停。');
-   const next=receipt(await res.json(),taskId);
-   if(alive.current&&!signal?.aborted&&current.current===taskId){setData(next);setHealthy(true);setReadError('');}
-  }catch{
-   if(alive.current&&!signal?.aborted&&current.current===taskId){setData(null);setHealthy(false);setReadError('当前任务不可读取；已隐藏私有结果，请刷新核查。');}
-  }finally{reading.current=false;}
+ const alive=useRef(false),plan=useRef<Receipt|null>(null),mutation=useRef(false),current=useRef<string|null>(null);
+ const [reading,setReading]=useState(false);
+ const reads=useRef(Promise.resolve()),sequence=useRef(0);
+ // Observation and mutation use the same fail-fast catalog lock. Never read
+ // just because a new run ID was assigned. A final read supersedes (but
+ // cannot race or be dropped by) an explicit progress request still in flight.
+ const read=useCallback((taskId:string,signal?:AbortSignal)=>{
+  const version=++sequence.current;
+  const valid=()=>alive.current&&!signal?.aborted&&current.current===taskId&&version===sequence.current;
+  setReading(true);
+  reads.current=reads.current.then(async()=>{
+   if(!valid())return;
+   try{
+    const timeout=AbortSignal.timeout(5000);
+    const res=await fetch('/api/network-task?id='+encodeURIComponent(taskId),{
+     cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout,
+    });
+    if(!res.ok)throw Error('当前任务暂不可读取，执行操作已暂停。');
+    const next=receipt(await res.json(),taskId);
+    if(valid()){setData(next);setHealthy(true);setReadError('');}
+   }catch{
+    if(valid()){setData(null);setHealthy(false);setReadError('当前任务不可读取；已隐藏私有结果，请刷新核查。');}
+   }finally{if(valid())setReading(false);}
+  });
  },[]);
  useEffect(()=>{
   alive.current=true;
-  try{const saved=sessionStorage.getItem(key);if(saved&&uuid.test(saved)){current.current=saved;setId(saved);}}catch{/* no persisted tracking */}
-  setReady(true);
-  return()=>{alive.current=false;plan.current=null;};
- },[]);
- useEffect(()=>{
-  if(!id)return;
   const controller=new AbortController();
-  void read(id,controller.signal);
-  const timer=setInterval(()=>void read(id,controller.signal),1500);
-  return()=>{controller.abort();clearInterval(timer);};
- },[id,read]);
- const mayStart=ready&&(!id||healthy&&!!data&&terminal(data.state))&&!submitting&&!cancelBusy;
+  try{
+   const saved=sessionStorage.getItem(key);
+   if(saved&&uuid.test(saved)){current.current=saved;setId(saved);read(saved,controller.signal);}
+  }catch{/* no persisted tracking */}
+  setReady(true);
+  return()=>{alive.current=false;plan.current=null;controller.abort();};
+ },[read]);
+ const mayStart=ready&&(!id||healthy&&!!data&&terminal(data.state))&&!submitting&&!cancelBusy&&!reading;
  async function prepare(request:ProductRequest):Promise<ProductRequest|null>{
   if(mutation.current||!mayStart)return null;
   mutation.current=true;plan.current=null;setActionError('');
@@ -73,7 +82,7 @@ export default function NetworkProductWorkspace(){
   finally{mutation.current=false;if(alive.current){setSubmitting(false);void read(p.id);}}
  }
  async function cancel(){
-  if(mutation.current&& !submitting||!id||!healthy||data?.state!=='running'||cancelBusy)return;
+  if(mutation.current&&!submitting||!id||!healthy||data?.state!=='running'||cancelBusy||reading)return;
   // Run POST may still be awaiting the collector, so cancellation is independent.
   setCancelBusy(true);setActionError('');
   try{await post({action:'cancel',id,confirm:id});}
@@ -83,12 +92,12 @@ export default function NetworkProductWorkspace(){
  const [forgetConfirm,setForgetConfirm]=useState(false);
  function forget(){
   if(submitting||cancelBusy||mutation.current)return;
-  current.current=null;plan.current=null;remember(null);setId(null);setData(null);setHealthy(false);setReadError('');setActionError('');setForgetConfirm(false);
+  sequence.current++;setReading(false);current.current=null;plan.current=null;remember(null);setId(null);setData(null);setHealthy(false);setReadError('');setActionError('');setForgetConfirm(false);
  }
  const busy=submitting||!!id&&(!healthy||!data||!terminal(data.state));
  return <>
- <NetworkProduct start={mayStart?request=>void start(request):undefined} prepare={prepare} busy={busy} events={healthy?data?.events:[]} result={healthy?data?.result??null:null} error={[readError,actionError].filter(Boolean).join(' ')} status={healthy&&data?labels[data.state]:''} cancel={healthy&&data?.state==='running'?()=>void cancel():undefined} cancelBusy={cancelBusy}/>
- {id&&<div className="toolbar"><button className="btn" onClick={()=>void read(id)}>重新读取任务收据</button>{(!healthy||data?.state==='preview'||data?.state==='unconfirmed')&&!submitting&&<button className="btn" onClick={()=>setForgetConfirm(true)}>停止本页跟踪</button>}</div>}
+ <NetworkProduct start={mayStart?request=>void start(request):undefined} prepare={prepare} busy={busy} events={healthy?data?.events:[]} result={healthy?data?.result??null:null} error={[readError,actionError].filter(Boolean).join(' ')} status={healthy&&data?labels[data.state]:submitting&&!readError?'已提交，重新读取任务收据可查看进度或取消':''} cancel={healthy&&data?.state==='running'?()=>void cancel():undefined} cancelBusy={cancelBusy||reading}/>
+ {id&&<div className="toolbar"><button className="btn" disabled={reading||cancelBusy} onClick={()=>read(id)}>重新读取任务收据</button>{(!healthy||data?.state==='preview'||data?.state==='unconfirmed')&&!submitting&&<button className="btn" onClick={()=>setForgetConfirm(true)}>停止本页跟踪</button>}</div>}
  {forgetConfirm&&<div className="alert info"><p>仅清除本标签页的任务 ID，不取消、删除或重试服务器任务。请先核实本机执行锁。</p><button className="btn" disabled={submitting||cancelBusy} onClick={forget}>确认停止跟踪</button> <button className="btn" onClick={()=>setForgetConfirm(false)}>返回</button></div>}
  </>;
 }

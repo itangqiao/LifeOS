@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,readFile,readdir,mkdir,rmdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {FilesystemSupervisor} from '../src/supervisor/filesystem.ts';
@@ -16,6 +17,19 @@ async function fixture(root:string){
  await s.setEnabled(manifest.id,true,(await s.status()).token);
  return s;
 }
+test('preview shares bounded static reads but never removes a persistent owner',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'lifeos-preview-'));
+ try{
+  const store=await fixture(root),expected=await store.staticRefreshPlan(manifest.id);
+  const lock=join(root,'.lock');
+  await mkdir(lock,{mode:0o700});
+  const [plan]=await Promise.all([planIntelligenceTask(root),delay(60).then(()=>rmdir(lock))]);
+  assert.equal(plan.token,expected.token);assert.equal(plan.sha256,expected.sha256);
+  await mkdir(lock,{mode:0o700});
+  await assert.rejects(planIntelligenceTask(root),/store locked/);
+  await rmdir(lock);
+ }finally{await rm(root,{recursive:true,force:true});}
+});
 test('real intelligence refresh records task, publishes changed report and persists receipt',async()=>{
  const root=await mkdtemp(join(tmpdir(),'lifeos-task-'));
  try{

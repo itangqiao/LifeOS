@@ -6,12 +6,11 @@ import {enabledPluginApps} from '@/src/modules/plugin-apps';
 import TimeProgressPanel from './time-progress-panel';
 import {PluginSettingsTools,PluginAuditTools} from '@/src/features/plugin-management/components/plugin-admin-tools';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Blocks, LayoutDashboard, History, Settings, ChevronDown, ChevronRight, Search, RefreshCw, PanelLeftClose, PanelLeftOpen, Package, Rss, Network, Server } from 'lucide-react';
+import { ChevronDown, ChevronRight, Search, RefreshCw, PanelLeftClose, PanelLeftOpen, Package, Rss, Network, Server } from 'lucide-react';
 import type { Manifest } from '@/src/modules/catalog';
 import { createEngine, type State, type Action } from '@/src/modules/engine';
 const icons={情报:Rss,工具:Network,资产:Server};
 const actions={install:'安装登记',enable:'启用',disable:'禁用',uninstall:'卸载登记'};
-const pages=[{name:'概览',icon:LayoutDashboard},{name:'规划目录',icon:Blocks},{name:'操作日志',icon:History},{name:'系统设置',icon:Settings}];
 export default function Workbench({catalog,initial,page='概览',section}:{catalog:readonly Manifest[];initial:State;page?:string;section?:string}){
  const {collapsed,toggleCollapsed}=useProductShell();
  const workspace=usePluginWorkspace();
