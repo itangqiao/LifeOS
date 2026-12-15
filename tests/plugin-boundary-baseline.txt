@@ -22,12 +22,9 @@ plugins/webdeck/server/native-runtime.mjs load src/supervisor/webdeck-control-se
 plugins/webdeck/server/repository.ts type src/supervisor/database-transaction.ts
 src/builtin-ui/policy.ts literal id: 'knowledge.reading'
 src/features/intelligence/components/intelligence-history-page.tsx load plugins/ai-intelligence/ui
-src/features/plugin-management/components/app-install-guide.tsx literal ['webdeck.bookmarks', 'knowledge.reading']
 src/features/plugin-management/components/app-install-guide.tsx load plugins/webdeck/ui
 src/features/plugin-management/components/plugin-admin-tools.tsx load plugins/webdeck/ui
 src/features/plugin-management/components/plugin-apps.tsx literal 'knowledge.reading': BookOpen
-src/features/plugin-management/components/plugin-center.tsx literal ['webdeck.bookmarks', 'knowledge.reading']
-src/features/plugin-management/components/plugin-center.tsx literal r.id === 'knowledge.reading'
 src/features/plugin-management/components/plugin-workspace.tsx load plugins/ai-intelligence/ui
 src/features/plugin-management/components/plugin-workspace.tsx load plugins/family-graph/ui
 src/features/plugin-management/components/plugin-workspace.tsx load plugins/network-diagnostics/ui

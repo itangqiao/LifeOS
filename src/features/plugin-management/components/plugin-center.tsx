@@ -4,6 +4,9 @@ import Link from 'next/link';
 import {ProductSidebar} from '@/src/shell/components/product-shell';
 import {ProductSkeleton,ProductStatus,ProductTabs} from '@/src/components/product-ui';
 import {AppInstallGuide} from './app-install-guide';
+import {builtinApps} from '@/src/modules/plugin-apps';
+import {useBuiltinCatalog} from '../hooks/use-builtin-catalog';
+import type {BuiltinPlan} from '../model/builtin-catalog';
 import {useStaticServiceHealth} from '../hooks/use-static-service-health';
 import UnifiedCatalog from './unified-catalog';
 import { Blocks, Package, RefreshCw, Search, Upload, ChevronRight, ArrowLeft } from 'lucide-react';
@@ -13,7 +16,6 @@ import {removalNotice,removalScope} from '@/src/modules/removal-scope';
 import {notifyPluginChange,onPluginChange} from '../api/workspace-change';
 type Preview={manifest:PluginManifest;files:number;bytes:number;sha256:string};
 type Removal={removed:string[];retained:string[];purged:string[]};
-type TrustedUpdate={id:string;token:string;sha256:string;installedVersion:string;availableVersion:string};
 const endpoint='/api/plugins';
 const errorMessage=(e:unknown)=>e instanceof Error?e.message:String(e);
 async function request<T>(url:string,init?:RequestInit):Promise<T>{
@@ -27,25 +29,9 @@ export default function PluginCenter(){
  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState<Preview|null>(null),[plan,setPlan]=useState<UninstallPlan|null>(null),[stage,setStage]=useState<1|2>(1),[data,setData]=useState<'keep'|'purge'>('keep'),[confirmation,setConfirmation]=useState('');
  const [activation,setActivation]=useState<ActivationSnapshot|null>(null),[view,setView]=useState<{id:string;html:string;rendered?:boolean}|null>(null);
  const [activeTab,setActiveTab]=useState<'manage'|'catalog'|'updates'>('manage');
- const [update,setUpdate]=useState<TrustedUpdate|null>(null);
+ const builtins=useBuiltinCatalog(activation);
+ const update=builtins.catalog?.previews.find(item=>item.canUpgrade);
  const currentToken=activation?.token;
- useEffect(()=>{
-  if(!currentToken||activeTab!=='manage')return;
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),5000);
-  void request<{token:string;entries:unknown[]}>(endpoint+'?builtin=catalog',{signal:controller.signal}).then(result=>{
-   if(controller.signal.aborted)return;
-   const entries=Array.isArray(result.entries)?result.entries.filter((entry):entry is TrustedUpdate=>{
-    if(!entry||typeof entry!=='object')return false;
-    const item=entry as Record<string,unknown>;
-    return item.id==='webdeck.bookmarks'&&item.mode==='trusted-local-package'&&item.canUpgrade===true&&
-     item.token===currentToken&&typeof item.sha256==='string'&&/^[a-f0-9]{64}$/.test(item.sha256)&&
-     typeof item.installedVersion==='string'&&typeof item.availableVersion==='string'&&item.installedVersion!==item.availableVersion;
-   }):[];
-   setUpdate(result.token===currentToken&&entries.length===1?entries[0]:null);
-  }).catch(()=>{if(!controller.signal.aborted)setUpdate(null);}).finally(()=>clearTimeout(timeout));
-  return()=>{clearTimeout(timeout);controller.abort();};
- },[currentToken,activeTab]);
  const [detailId,setDetailId]=useState<string|null>(null);
  const {health,refreshHealth}=useStaticServiceHealth();
  const [statusFilter,setStatusFilter]=useState<'all'|'enabled'|'disabled'|'blocked'>('all');
@@ -104,11 +90,18 @@ export default function PluginCenter(){
    await refreshHealth();
   });
  }
- async function installBuiltin(p:{id:string;token:string;sha256:string}){if(!activation||statusError||plan||p.token!==activation.token||!['webdeck.bookmarks','knowledge.reading'].includes(p.id))return;await run('安装内置插件',async()=>{
+ async function installBuiltin(p:BuiltinPlan){
+   const entry=builtins.catalog?.previews.find(item=>item.id===p.id);
+   if(!activation||statusError||plan||p.token!==activation.token||!entry||entry.installedVersion!==null||entry.sha256!==p.sha256)return;
+   await run('安装内置插件',async()=>{
    const r=await request<{id:string;restoredData:boolean}>(endpoint+'?action=builtin-install',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
-   notifyPluginChange();setNotice('已安装 '+r.id+'；默认停用。'+(r.id==='knowledge.reading'?'请启用后从侧栏打开知识精读。':'请启用后检查 LifeOS HTTPS 工作台入口。'));await load();setQuery('');setStatusFilter('all');setActiveTab('manage');
+   notifyPluginChange();setNotice('已安装 '+r.id+'；默认停用。'+(r.id===builtinApps.reading.id?'请启用后从侧栏打开知识精读。':'请启用后检查 LifeOS HTTPS 工作台入口。'));await load();setQuery('');setStatusFilter('all');setActiveTab('manage');
  });}
- async function upgradeBuiltin(p:{id:string;token:string;sha256:string},rollback=false){if(!activation||statusError||plan||p.token!==activation.token)return;await run(rollback?'回滚内置插件注册包':'更新内置插件',async()=>{
+ async function upgradeBuiltin(p:BuiltinPlan,rollback=false){
+   const entry=builtins.catalog?.previews.find(item=>item.id===p.id);
+   if(!activation||statusError||plan||p.token!==activation.token||!entry)return;
+   if(rollback?!entry.canRollback||entry.rollbackSha256!==p.sha256:!entry.canUpgrade||entry.sha256!==p.sha256)return;
+   await run(rollback?'回滚内置插件注册包':'更新内置插件',async()=>{
    applySnapshot(await request<ActivationSnapshot>(endpoint+(rollback?'?action=builtin-rollback':'?action=builtin-upgrade'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)}));
    notifyPluginChange();setNotice('网页收藏注册包已'+(rollback?'回滚':'更新')+'；启用状态和独立业务数据保持不变。');
  });}
@@ -131,14 +124,14 @@ export default function PluginCenter(){
  {preview&&<div className="plugin-preview"><strong>{preview.manifest.name} · {preview.manifest.version}</strong><p className="muted">{preview.manifest.id} · {kindLabel[preview.manifest.kind]} · {preview.files} 个文件 · {preview.bytes} 字节</p><p>父模块：{preview.manifest.parent??'无'}；依赖：{preview.manifest.dependencies.map(d=>d.id+'@'+d.version).join('、')||'无'}</p><p>请求能力：{preview.manifest.capabilities.join('、')||'无'}</p><p>业务资源：{preview.manifest.resources.filter(r=>r.retention==='business').map(r=>r.kind+':'+r.key).join('、')||'无'}</p>{existing&&<p role="status">列表中已有 {existing.id}（{existing.version}），请核对版本。为避免重复安装，已保留所选文件。</p>}
  <button className="btn primary" disabled={stateLocked||!!plan||!!existing} onClick={install}>确认安装文件</button> <button className="btn" disabled={locked} onClick={clearFile}>取消</button></div>}
  </section>
- <div id="install-guide"><AppInstallGuide snapshot={activation} manager mode="install" onManage={()=>{setQuery('');setStatusFilter('all');setActiveTab('manage');}} onInstallBuiltin={id=>void installBuiltin(id)} busy={stateLocked||!!plan}/></div></>;
+ <div id="install-guide"><AppInstallGuide snapshot={activation} builtins={builtins} mode="install" onManage={()=>{setQuery('');setStatusFilter('all');setActiveTab('manage');}} onInstallBuiltin={id=>void installBuiltin(id)} busy={stateLocked||!!plan}/></div></>;
  return <div className="shell"><ProductSidebar snapshot={activation} pending={loading} page="插件管理"/>
  <main className="main"><header className="topbar"><div><Link href="/" className="muted">工作台</Link><ChevronRight size={14}/><strong>插件管理</strong></div><span className="local-label">本地实例</span></header>
  <div className="content plugin-manager-compact">
  <div className="manager-heading"><div className="manager-summary" aria-label="插件状态概览"><span>已安装 <strong>{activation?plugins.length:'—'}</strong></span><span>已启用 <strong>{enabledCount??'—'}</strong></span><span>依赖暂停 <strong>{blockedCount??'—'}</strong></span><span>已停用 <strong>{activation?plugins.length-(enabledCount??0)-(blockedCount??0):'—'}</strong></span></div><details className="manager-help"><summary>高级管理</summary><div className="actions"><Link className="btn" href="/?page=settings&amp;section=services">服务管理</Link><Link className="btn" href="/?page=settings&amp;section=managed">动态工具</Link><Link className="btn" href="/?page=settings&amp;section=approvals">权限审批</Link><Link className="btn" href="/?page=settings&amp;section=delivery">交付协调</Link><Link className="btn" href="/?page=audit&amp;section=runs">运行记录</Link><Link className="btn" href="/?page=audit&amp;section=removal">卸载事务</Link><Link className="btn" href="/?page=audit&amp;section=tasks">业务任务</Link></div><p className="muted">仅可信本机使用。安装包完整性校验不代表发布者可信。</p></details></div>
  {statusError&&<div role="alert" className="alert error">插件状态暂不可用，应用入口已隐藏；请在服务恢复后点击刷新列表。</div>}{busy&&<p role="status" className="plugin-working">{busy}…</p>}{error&&!plan&&<div role="alert" className="alert error">{error}</div>}{notice&&<div role="status" className="alert success">{notice}</div>}
  <ProductTabs items={managementTabs} value={activeTab} onChange={tab=>{if(tab!=='catalog')clearFile();setView(null);setActiveTab(tab);}} disabled={!!plan||locked} label="插件管理分类"/>
- {activeTab==='updates'?<AppInstallGuide snapshot={activation} manager mode="updates" onUpgradeBuiltin={p=>void upgradeBuiltin(p)} onRollbackBuiltin={p=>void upgradeBuiltin(p,true)} busy={stateLocked||!!plan}/>:activeTab==='catalog'?<><UnifiedCatalog snapshot={activation} health={health} onManage={(id,source)=>{setQuery(source==='discovered'?'':id);setStatusFilter('all');if(source==='managed'){window.location.assign('/?page=settings&section=managed');}else if(source==='discovered'){document.getElementById('install-guide')?.scrollIntoView({block:'start'});}else setActiveTab('manage');}}/>{installation}</>:<>
+ {activeTab==='updates'?<AppInstallGuide snapshot={activation} builtins={builtins} mode="updates" onUpgradeBuiltin={p=>void upgradeBuiltin(p)} onRollbackBuiltin={p=>void upgradeBuiltin(p,true)} busy={stateLocked||!!plan}/>:activeTab==='catalog'?<><UnifiedCatalog builtin={builtins.catalog} refreshBuiltin={builtins.refresh} snapshot={activation} health={health} onManage={(id,source)=>{setQuery(source==='discovered'?'':id);setStatusFilter('all');if(source==='managed'){window.location.assign('/?page=settings&section=managed');}else if(source==='discovered'){document.getElementById('install-guide')?.scrollIntoView({block:'start'});}else setActiveTab('manage');}}/>{installation}</>:<>
  <section id="installed-plugins" className="panel table-panel"><div className="toolbar"><h2 className="table-title">已安装插件 ({activation?plugins.length:"—"})</h2><button className="btn" aria-label="刷新列表" disabled={locked} onClick={()=>run('刷新列表',load)}><RefreshCw size={15}/></button><label className="manager-filter"><span className="muted">状态</span><select aria-label="筛选插件状态" value={statusFilter} disabled={stateLocked} onChange={e=>setStatusFilter(e.target.value as typeof statusFilter)}><option value="all">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option><option value="blocked">依赖暂停</option></select></label><label className="search"><Search size={16}/><input aria-label="搜索插件" placeholder="搜索插件" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
  {loading?<ProductSkeleton label="加载插件"/>:<><p className="manager-scroll-hint muted">横向滑动查看完整状态及操作。</p><div className="table-scroll manager-table-scroll" tabIndex={0} role="region" aria-label="已安装插件表格，可横向滚动"><table className="plugin-table manager-table"><thead><tr><th>插件名称</th><th>版本</th><th>状态</th><th>操作</th></tr></thead><tbody>{filtered.map(m=><tr key={m.id}><td><strong title={m.id}>{m.name}</strong><small className="sr-only">{m.id}</small></td><td>{m.version}</td><td><ProductStatus tone={statusError?'neutral':statuses.get(m.id)?.effective?'success':statuses.get(m.id)?.desiredEnabled?'warning':'neutral'}>{statusError?'状态未知':statuses.get(m.id)?.effective?'已启用':statuses.get(m.id)?.desiredEnabled?'依赖暂停':'已停用'}</ProductStatus>{!!statuses.get(m.id)?.blockedBy.length&&<small>{statuses.get(m.id)?.blockedBy.join('、')}</small>}</td><td><div className="actions plugin-row-actions">
  {statuses.get(m.id)?.desiredEnabled
@@ -151,7 +144,7 @@ export default function PluginCenter(){
  <button className="text-danger" disabled={stateLocked||!!plan} onClick={()=>begin(m.id)}>卸载</button>
  </div></td></tr>)}</tbody></table>{filtered.length===0&&<p className="empty">{plugins.length?'没有匹配插件':'暂无已安装插件，请查看内置插件安装引导或选择安装包。'}</p>}</div></>}
  </section>
- {detailId&&<UnifiedCatalog key={detailId} detailId={detailId} onCloseDetail={()=>setDetailId(null)} onDeveloperPreview={!stateLocked&&!plan&&statuses.get(detailId)?.effective&&plugins.find(m=>m.id===detailId)?.entrypoints.ui?()=>void openView(detailId):undefined} snapshot={activation} health={health}/>}
+ {detailId&&<UnifiedCatalog builtin={builtins.catalog} refreshBuiltin={builtins.refresh} key={detailId} detailId={detailId} onCloseDetail={()=>setDetailId(null)} onDeveloperPreview={!stateLocked&&!plan&&statuses.get(detailId)?.effective&&plugins.find(m=>m.id===detailId)?.entrypoints.ui?()=>void openView(detailId):undefined} snapshot={activation} health={health}/>}
 {view&&<section className="panel"><div className="plugin-view-head"><h2>开发者预览 · {view.id}</h2><button className="btn" onClick={()=>setView(null)}>关闭预览</button></div><div className="tabs plugin-view-tabs"><button className={!view.rendered?'active':''} onClick={()=>setView(v=>v?{...v,rendered:false}:v)}>HTML 源码</button><button disabled={health?.state!=='ready'} className={view.rendered?'active':''} onClick={()=>setView(v=>v?{...v,rendered:true}:v)}>独立页面</button></div>{view.rendered?<><p className="muted">页面使用独立来源与沙箱；脚本、表单提交和外部子资源受限。仅预览可信内容。</p><iframe key={view.id} title="插件独立页面" className="plugin-frame" sandbox="" referrerPolicy="no-referrer" src={'http://127.0.0.1:3001/view/'+encodeURIComponent(view.id)}/></>:<><p className="muted">纯文本检查 HTML 入口。{health?.state!=='ready'?' 独立页面需启动匹配的服务（pnpm dev / pnpm start 或 pnpm plugin:serve）。':''}</p><pre className="plugin-source">{view.html}</pre></>}</section>}
  {plan&&<section className="panel plugin-preview removal-confirmation" aria-label="卸载确认"><h2>{stage===1?'卸载影响检查':'业务数据处理确认'}</h2><p>目标：<strong>{plan.id}</strong></p>{scope&&<>
   <p>{scope.program}</p>
