@@ -51,7 +51,7 @@ export function ProductSidebar({snapshot,pending=false,currentId,page}:{snapshot
   mobile.addEventListener('change',resize);
   return ()=>{openDrawer.current=null;mobile.removeEventListener('change',resize);};
  },[openDrawer]);
- const links=<><Link href="/" className="brand" aria-label="LifeOS 首页"><span className="brand-mark"><Blocks size={22}/></span><div className="brand-copy"><strong>LifeOS</strong><small>个人工作台</small></div></Link>
+ const links=<><Link href="/" className="brand" aria-label="LifeOS 首页"><span className="brand-mark" aria-hidden="true" style={{width:38,height:38,padding:0,background:'center / 32px 32px no-repeat url("/brand/lifeos-sidebar-logomark.svg")'}}/><div className="brand-copy"><strong>LifeOS</strong></div></Link>
  <nav className="primary-navigation" aria-label="工作空间"><p className="nav-caption">工作空间</p>{item(homeItems[0])}</nav>
  <PluginAppLinks snapshot={visible} currentId={currentId} pending={pending&&!visible}/>
  <nav className="management-navigation" aria-label="管理"><p className="nav-caption">管理</p><Link href="/plugins" aria-label="插件管理" title="插件管理" className={'nav-item '+(page==='插件管理'?'selected':'')} aria-current={page==='插件管理'?'page':undefined}><Package size={18}/><span>插件管理</span></Link>{homeItems.slice(1).map(item)}</nav>
